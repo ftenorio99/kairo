@@ -41,7 +41,7 @@ Qualquer pessoa (ou agente) consegue clonar o repositório, instalar as dependê
 ## Fora de escopo
 
 - Banco de dados e Drizzle, login, Playwright, Docker e deploy: cada um tem issue própria no fatiamento.
-- Componentes do shadcn/ui além da configuração base: cada componente entra com a issue de tela que o usar.
+- Componentes do shadcn/ui além dos que o `shadcn init` instala (o `Button`): cada componente entra com a issue de tela que o usar.
 - Build de produção no CI: entra com a issue de deploy; aqui o CI fica em lint e testes, como pede a issue.
 - Regra de proteção de branch exigindo o check verde: é configuração do repositório no GitHub, feita pelo usuário se quiser.
 - Página inicial com conteúdo além do nome **kairo** (a visão do dia como tela inicial vem com F4).
@@ -59,9 +59,10 @@ Qualquer pessoa (ou agente) consegue clonar o repositório, instalar as dependê
 - `src/app/page.tsx`: página inicial com `<main>` e `<h1>kairo</h1>`.
 - `src/app/page.test.tsx`: teste de exemplo da página inicial.
 - `src/app/globals.css`: importa o Tailwind e define os tokens de tema (variáveis CSS) gerados pelo `shadcn init`.
-- `postcss.config.mjs`: plugin `@tailwindcss/postcss` (Tailwind v4, configurado em CSS, sem `tailwind.config`).
+- `next.config.ts`: além do padrão gerado, a regra do Turbopack que aplica o loader `@tailwindcss/turbopack` aos arquivos CSS (Tailwind v4, configurado em CSS, sem `tailwind.config` nem `postcss.config`).
 - `components.json`: configuração do shadcn/ui (estilo, cor base, aliases `@/components`, `@/components/ui`, `@/lib/utils`).
-- `src/lib/utils.ts`: função `cn` (`clsx` + `tailwind-merge`) usada pelos componentes do shadcn/ui.
+- `src/lib/utils.ts`: função `cn` usada pelos componentes do shadcn/ui.
+- `src/components/ui/button.tsx`: componente `Button` instalado pelo `shadcn init`.
 - `eslint.config.mjs`: flat config com `eslint-config-next` (core-web-vitals + typescript) e `eslint-config-prettier` por último, ignorando `.next/`, `node_modules/` e `next-env.d.ts`.
 - `.prettierrc.json` e `.prettierignore`: padrão do Prettier com `singleQuote: false`, `semi: true` e `trailingComma: "all"`; o ignore cobre `.next/`, `node_modules/`, `coverage/`, `pnpm-lock.yaml`.
 - `vitest.config.ts`: `@vitejs/plugin-react`, ambiente `jsdom`, alias `@` → `src`, `include: ["src/**/*.test.{ts,tsx}"]`, `setupFiles` com `src/test/setup.ts`.
