@@ -31,11 +31,11 @@ Documentos: `docs/prd.md` (produto), `specs/` (uma spec por issue), `docs/adr/` 
 - Antes de cada commit, revise o que está em stage (`git diff --staged`).
 
 ## Projeto
-Projeto piloto da fábrica. O produto ainda está sendo definido com `/fabrica:prd`; o nome do repositório sai do PRD.
+kairo: agenda pessoal e lista de tarefas, projeto piloto da fábrica. Requisitos do produto em `docs/prd.md`.
 
 ### Stack
 - Next.js (App Router) + TypeScript
-- PostgreSQL + Drizzle ou Prisma (decisão em aberto)
+- PostgreSQL + Drizzle
 - Testes: Vitest (unitários) e Playwright (ponta a ponta e prints)
 - Lint e formatação: ESLint + Prettier, rodando no CI
 - Deploy: Docker no Hetzner, com preview por PR em subdomínio
