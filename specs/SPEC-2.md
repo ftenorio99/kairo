@@ -1,7 +1,7 @@
 # SPEC-2: Criar o app Next.js com TypeScript, ESLint, Prettier, Vitest, Makefile e CI
 
 **Issue:** #2 · **PRD:** base (item 1 do fatiamento) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-10-28
+**Status:** aprovada · **Atualizada em:** 2026-10-28
 
 ## Contexto
 O repositório ainda não tem código: só `README.md`, `.gitignore`, `CLAUDE.md` e `docs/prd.md`. Esta issue cria a base sobre a qual todas as funcionalidades do PRD serão construídas, com a stack definida em "Restrições e premissas" (Next.js App Router + TypeScript, Vitest, ESLint + Prettier). O `CLAUDE.md` exige que `make test`, `make lint` e `make e2e` sejam o jeito único de testar o projeto e que o lint rode no CI; a fábrica depende desses comandos para validar cada implementação.
@@ -94,3 +94,4 @@ Qualquer pessoa (ou agente) consegue clonar o repositório, instalar as dependê
 
 ## Histórico
 - 2026-10-28: criação.
+- 2026-10-28: aprovada (label `spec-aprovada`).

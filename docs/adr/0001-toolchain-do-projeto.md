@@ -1,6 +1,6 @@
 # ADR 0001: Toolchain do projeto (pnpm, Node 24, src/ e lint com tipos)
 
-**Status:** proposto · **Data:** 2026-10-28 · **Origem:** issue #2
+**Status:** aceito · **Data:** 2026-10-28 · **Origem:** issue #2
 
 ## Contexto
 O PRD fixa a stack (Next.js App Router + TypeScript, Vitest, Playwright, ESLint + Prettier, Docker no Hetzner), mas não define gerenciador de pacotes, versão do Node nem organização das pastas. Essas escolhas valem para todas as issues seguintes, para o CI e para a imagem Docker do deploy, e o `CLAUDE.md` exige que `make test`, `make lint` e `make e2e` sejam o jeito único de testar o projeto.
