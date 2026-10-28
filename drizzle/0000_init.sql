@@ -1,0 +1,2 @@
+-- Migração inicial do kairo: marco do fluxo de migrações, sem DDL.
+-- As tabelas de cada funcionalidade entram nas migrações seguintes (make db-generate).
