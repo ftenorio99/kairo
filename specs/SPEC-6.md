@@ -1,7 +1,7 @@
 # SPEC-6: Configurar Postgres com Drizzle e ambiente local em Docker
 
 **Issue:** #6 · **PRD:** base (item 2 do fatiamento) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-10-28
+**Status:** aprovada · **Atualizada em:** 2026-10-28
 
 ## Contexto
 
@@ -118,3 +118,4 @@ Quem clona o repositório sobe um Postgres local com um comando, aplica as migra
 ## Histórico
 
 - 2026-10-28: criação.
+- 2026-10-28: aprovada.

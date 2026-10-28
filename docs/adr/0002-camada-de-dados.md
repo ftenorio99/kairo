@@ -1,6 +1,6 @@
 # ADR 0002: Camada de dados (postgres.js, migrações versionadas, Postgres 18 e banco real nos testes)
 
-**Status:** proposto · **Data:** 2026-10-28 · **Origem:** issue #6
+**Status:** aceito · **Data:** 2026-10-28 · **Origem:** issue #6
 
 ## Contexto
 
