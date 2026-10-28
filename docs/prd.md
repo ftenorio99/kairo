@@ -3,46 +3,52 @@
 **Status:** aprovado · **Atualizado em:** 2026-10-28
 
 ## Resumo
+
 O kairo é um web app pessoal que junta compromissos e tarefas numa visão única de dia, semana e mês. Substitui o Google Agenda e o app de tarefas atual do usuário. Uso por uma pessoa só, no celular (Android) e no computador, com uma API de leitura para que outro aplicativo do usuário consulte a agenda e as tarefas.
 
 ## Problema
+
 Os compromissos ficam no Google Agenda e as tarefas num app separado. Para saber o que precisa ser feito no dia, é preciso olhar dois lugares, e o que está num não aparece no outro. O objetivo é ter um lugar só, que também avise na hora certa, como o Google Agenda faz hoje.
 
 ## Público
+
 Um usuário: o próprio autor do projeto. Usa o celular Android ao longo do dia e o computador para planejar. Não há compartilhamento nem outros perfis.
 
 ## Objetivos e métricas de sucesso
-| Objetivo | Como medir | Meta do MVP |
-|---|---|---|
-| Trocar de app de verdade | Dias seguidos usando só o app, sem abrir o Google Agenda nem o app de tarefas antigo (registro do próprio usuário) | 14 dias seguidos |
-| Não perder compromissos | Lembretes push entregues no horário ÷ lembretes agendados (log de envio do servidor) | ≥ 99%, com atraso ≤ 1 minuto |
-| Uso diário | Dias com pelo menos um acesso, nas duas semanas de teste | 14 de 14 |
+
+| Objetivo                 | Como medir                                                                                                         | Meta do MVP                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| Trocar de app de verdade | Dias seguidos usando só o app, sem abrir o Google Agenda nem o app de tarefas antigo (registro do próprio usuário) | 14 dias seguidos             |
+| Não perder compromissos  | Lembretes push entregues no horário ÷ lembretes agendados (log de envio do servidor)                               | ≥ 99%, com atraso ≤ 1 minuto |
+| Uso diário               | Dias com pelo menos um acesso, nas duas semanas de teste                                                           | 14 de 14                     |
 
 ## Escopo do MVP
-| ID | Funcionalidade | Prioridade | Descrição |
-|---|---|---|---|
-| F1 | Login | obrigatória | Acesso protegido por login de um único usuário. Sem cadastro público. |
-| F2 | Tarefas | obrigatória | Criar, editar, concluir e excluir tarefas, com data e hora de vencimento opcionais. |
-| F3 | Eventos | obrigatória | Criar, editar e excluir eventos com início, fim, local e descrição. |
-| F4 | Visão do dia e da semana | obrigatória | Eventos e tarefas juntos, em ordem de horário; tarefas sem hora aparecem no topo do dia. |
-| F5 | Lembretes por push | obrigatória | Notificação no celular e no navegador no horário do lembrete de um evento ou tarefa. |
-| F6 | PWA responsivo | obrigatória | Telas que funcionam no celular e no computador; instalável na tela inicial do Android. |
-| F7 | Eventos recorrentes | obrigatória | Repetição diária, semanal, mensal e anual, com fim opcional. Editar ou excluir "só este" ou "este e os próximos". |
-| F8 | Visão mensal | obrigatória | Calendário do mês com eventos e tarefas com data. |
-| F9 | Vários lembretes por item | obrigatória | Mais de um lembrete por evento ou tarefa (ex.: 1 dia antes e 15 minutos antes). |
-| F10 | Tarefas recorrentes | obrigatória | Ao concluir uma tarefa recorrente, a próxima ocorrência é criada com a nova data. |
-| F11 | Listas | obrigatória | Agrupar tarefas em listas (ex.: Casa, Trabalho, Compras) e filtrar por lista. |
-| F12 | Prioridade | obrigatória | Prioridade alta, média ou baixa em tarefas, com ordenação por prioridade. |
-| F13 | Captura rápida | obrigatória | Campo sempre visível para anotar uma tarefa só com o título; ela vai para uma caixa de entrada para ser organizada depois. |
-| F14 | Linguagem natural | obrigatória | Na captura rápida, interpretar frases como "dentista amanhã 15h" e preencher título, data, hora e tipo (evento ou tarefa) usando IA via API. O usuário confirma antes de salvar. |
-| F15 | Busca | obrigatória | Buscar tarefas e eventos por texto no título e na descrição. |
-| F16 | Modo escuro | obrigatória | Tema claro e escuro, seguindo o sistema por padrão. |
-| F20 | API de leitura | obrigatória | API REST em JSON, só de leitura, para outro aplicativo do usuário consultar tarefas, eventos e listas. Autenticação por token de API (`Authorization: Bearer`), gerado e revogado nas configurações. Eventos e tarefas recorrentes são entregues como ocorrências expandidas dentro de um intervalo de datas. Filtro "alterados desde" para o outro app consultar só o que mudou. |
-| F17 | Time blocking | desejável | Arrastar uma tarefa para um horário da agenda, reservando o tempo para ela. |
-| F18 | Subtarefas | desejável | Checklist dentro de uma tarefa. |
-| F19 | Importar convite .ics | desejável | Importar o arquivo .ics anexado a convites recebidos por e-mail. |
+
+| ID  | Funcionalidade            | Prioridade  | Descrição                                                                                                                                                                                                                                                                                                                                                                         |
+| --- | ------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1  | Login                     | obrigatória | Acesso protegido por login de um único usuário. Sem cadastro público.                                                                                                                                                                                                                                                                                                             |
+| F2  | Tarefas                   | obrigatória | Criar, editar, concluir e excluir tarefas, com data e hora de vencimento opcionais.                                                                                                                                                                                                                                                                                               |
+| F3  | Eventos                   | obrigatória | Criar, editar e excluir eventos com início, fim, local e descrição.                                                                                                                                                                                                                                                                                                               |
+| F4  | Visão do dia e da semana  | obrigatória | Eventos e tarefas juntos, em ordem de horário; tarefas sem hora aparecem no topo do dia.                                                                                                                                                                                                                                                                                          |
+| F5  | Lembretes por push        | obrigatória | Notificação no celular e no navegador no horário do lembrete de um evento ou tarefa.                                                                                                                                                                                                                                                                                              |
+| F6  | PWA responsivo            | obrigatória | Telas que funcionam no celular e no computador; instalável na tela inicial do Android.                                                                                                                                                                                                                                                                                            |
+| F7  | Eventos recorrentes       | obrigatória | Repetição diária, semanal, mensal e anual, com fim opcional. Editar ou excluir "só este" ou "este e os próximos".                                                                                                                                                                                                                                                                 |
+| F8  | Visão mensal              | obrigatória | Calendário do mês com eventos e tarefas com data.                                                                                                                                                                                                                                                                                                                                 |
+| F9  | Vários lembretes por item | obrigatória | Mais de um lembrete por evento ou tarefa (ex.: 1 dia antes e 15 minutos antes).                                                                                                                                                                                                                                                                                                   |
+| F10 | Tarefas recorrentes       | obrigatória | Ao concluir uma tarefa recorrente, a próxima ocorrência é criada com a nova data.                                                                                                                                                                                                                                                                                                 |
+| F11 | Listas                    | obrigatória | Agrupar tarefas em listas (ex.: Casa, Trabalho, Compras) e filtrar por lista.                                                                                                                                                                                                                                                                                                     |
+| F12 | Prioridade                | obrigatória | Prioridade alta, média ou baixa em tarefas, com ordenação por prioridade.                                                                                                                                                                                                                                                                                                         |
+| F13 | Captura rápida            | obrigatória | Campo sempre visível para anotar uma tarefa só com o título; ela vai para uma caixa de entrada para ser organizada depois.                                                                                                                                                                                                                                                        |
+| F14 | Linguagem natural         | obrigatória | Na captura rápida, interpretar frases como "dentista amanhã 15h" e preencher título, data, hora e tipo (evento ou tarefa) usando IA via API. O usuário confirma antes de salvar.                                                                                                                                                                                                  |
+| F15 | Busca                     | obrigatória | Buscar tarefas e eventos por texto no título e na descrição.                                                                                                                                                                                                                                                                                                                      |
+| F16 | Modo escuro               | obrigatória | Tema claro e escuro, seguindo o sistema por padrão.                                                                                                                                                                                                                                                                                                                               |
+| F20 | API de leitura            | obrigatória | API REST em JSON, só de leitura, para outro aplicativo do usuário consultar tarefas, eventos e listas. Autenticação por token de API (`Authorization: Bearer`), gerado e revogado nas configurações. Eventos e tarefas recorrentes são entregues como ocorrências expandidas dentro de um intervalo de datas. Filtro "alterados desde" para o outro app consultar só o que mudou. |
+| F17 | Time blocking             | desejável   | Arrastar uma tarefa para um horário da agenda, reservando o tempo para ela.                                                                                                                                                                                                                                                                                                       |
+| F18 | Subtarefas                | desejável   | Checklist dentro de uma tarefa.                                                                                                                                                                                                                                                                                                                                                   |
+| F19 | Importar convite .ics     | desejável   | Importar o arquivo .ics anexado a convites recebidos por e-mail.                                                                                                                                                                                                                                                                                                                  |
 
 ## Fora de escopo
+
 - Compartilhamento, convites e mais de um usuário: o app é de uma pessoa só.
 - Integração ou sincronização com o Google Agenda: o app substitui o Google em vez de conversar com ele.
 - Importação de dados antigos do Google Agenda ou do app de tarefas: o uso começa do zero.
@@ -54,6 +60,7 @@ Um usuário: o próprio autor do projeto. Usa o celular Android ao longo do dia 
 - Escrita pela API (criar, editar ou excluir), webhooks e OAuth: a API do MVP é só de leitura, autenticada por token, e o outro app consulta quando precisa.
 
 ## Requisitos não funcionais
+
 - **Lembretes:** entregues com atraso de no máximo 1 minuto; cada envio é registrado em log (horário previsto, horário enviado, resultado).
 - **Dispositivos:** Chrome no Android (instalado como PWA ou não) e navegadores de computador atuais.
 - **Desempenho:** as visões de dia, semana e mês carregam em menos de 1 segundo com um ano de dados.
@@ -63,6 +70,7 @@ Um usuário: o próprio autor do projeto. Usa o celular Android ao longo do dia 
 - **Dados:** backup diário automático do Postgres, guardado no próprio servidor, com retenção de 30 dias.
 
 ## Restrições e premissas
+
 - Stack do piloto: Next.js (App Router) + TypeScript, PostgreSQL com **Drizzle**, Vitest e Playwright, ESLint + Prettier, Docker no Hetzner.
 - Fuso horário único: America/Sao_Paulo.
 - F14 usa um modelo de linguagem via API. Só o texto digitado na captura rápida é enviado, com teto de custo mensal.
@@ -70,18 +78,20 @@ Um usuário: o próprio autor do projeto. Usa o celular Android ao longo do dia 
 - Sem dados sensíveis de saúde ou pagamento.
 
 ## Riscos
-| Risco | Impacto | Mitigação |
-|---|---|---|
-| Escopo passa das 6 semanas do piloto | médio | F14 fica por último no fatiamento e pode ser cortada sem afetar o resto; reavaliar o escopo ao fim da semana 3. |
-| Lembrete não chega ou chega atrasado, e um compromisso é perdido | alto | Agendador com log de cada envio, teste ponta a ponta do fluxo de lembrete e alerta quando um envio falhar. |
-| Perda do servidor leva junto os dados e o backup (risco aceito) | alto | Backup diário com retenção de 30 dias e teste de restauração; revisar a opção de backup externo depois do MVP. |
-| Recorrência com exceções gera bugs ("só este", "este e os próximos") | médio | Usar uma biblioteca de regras de recorrência (padrão RRULE) e cobrir os casos de exceção com testes unitários. |
-| Custo ou erro de interpretação na linguagem natural | baixo | Teto de custo mensal, confirmação antes de salvar e volta para o formulário normal se a IA falhar. |
-| Convites copiados à mão são esquecidos | médio | Hábito de copiar ao receber; F19 como próxima funcionalidade depois do MVP. |
-| Abandono por fricção no uso diário | médio | Captura rápida sempre visível e visão do dia como tela inicial. |
-| Token de API vazado expõe a agenda e as tarefas | médio | API só de leitura, token guardado como hash, revogação individual, HTTPS e registro do último uso para notar acesso estranho. |
+
+| Risco                                                                | Impacto | Mitigação                                                                                                                     |
+| -------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Escopo passa das 6 semanas do piloto                                 | médio   | F14 fica por último no fatiamento e pode ser cortada sem afetar o resto; reavaliar o escopo ao fim da semana 3.               |
+| Lembrete não chega ou chega atrasado, e um compromisso é perdido     | alto    | Agendador com log de cada envio, teste ponta a ponta do fluxo de lembrete e alerta quando um envio falhar.                    |
+| Perda do servidor leva junto os dados e o backup (risco aceito)      | alto    | Backup diário com retenção de 30 dias e teste de restauração; revisar a opção de backup externo depois do MVP.                |
+| Recorrência com exceções gera bugs ("só este", "este e os próximos") | médio   | Usar uma biblioteca de regras de recorrência (padrão RRULE) e cobrir os casos de exceção com testes unitários.                |
+| Custo ou erro de interpretação na linguagem natural                  | baixo   | Teto de custo mensal, confirmação antes de salvar e volta para o formulário normal se a IA falhar.                            |
+| Convites copiados à mão são esquecidos                               | médio   | Hábito de copiar ao receber; F19 como próxima funcionalidade depois do MVP.                                                   |
+| Abandono por fricção no uso diário                                   | médio   | Captura rápida sempre visível e visão do dia como tela inicial.                                                               |
+| Token de API vazado expõe a agenda e as tarefas                      | médio   | API só de leitura, token guardado como hash, revogação individual, HTTPS e registro do último uso para notar acesso estranho. |
 
 ## Perguntas em aberto
+
 - Método de login de F1 (senha, passkey ou link mágico por e-mail): decidir na spec de F1.
 - Provedor, modelo e teto de custo da IA de F14 (preferência pelo OpenRouter da fábrica).
 - Domínio ou subdomínio de produção.
@@ -89,6 +99,7 @@ Um usuário: o próprio autor do projeto. Usa o celular Android ao longo do dia 
 - Qual é o aplicativo que vai consumir a API de F20 e de quais campos ele precisa? Define o formato final das respostas na spec de F20.
 
 ## Fatiamento inicial
+
 Candidatas a issue, em ordem de dependência, cada uma com 1 a 2 dias de trabalho humano.
 
 1. Criar o app Next.js com TypeScript, ESLint, Prettier, Vitest, Makefile e CI (base)
@@ -116,6 +127,7 @@ Candidatas a issue, em ordem de dependência, cada uma com 1 a 2 dias de trabalh
 23. Linguagem natural na captura rápida (F14)
 
 ## Histórico
+
 - 2026-10-28: criação.
 - 2026-10-28: inclui a API de leitura para outro aplicativo (F20) como obrigatória.
 - 2026-10-28: produto batizado de kairo; PRD aprovado.

@@ -3,6 +3,7 @@
 Regras deste projeto para o Claude Code. Base mantida no repositório `fabrica` (`templates/CLAUDE.md`); ajustes específicos do projeto ficam na seção "Projeto", no fim do arquivo.
 
 ## Fluxo da fábrica
+
 Toda tarefa segue o mesmo loop, com duas aprovações humanas: a spec antes de qualquer código e o PR antes do merge.
 
 1. Issue com a label `agente` → triagem (`/fabrica:triagem`). Se faltar informação: perguntas na issue + `precisa-info`.
@@ -15,10 +16,12 @@ Toda tarefa segue o mesmo loop, com duas aprovações humanas: a spec antes de q
 Documentos: `docs/prd.md` (produto), `specs/` (uma spec por issue), `docs/adr/` (decisões de arquitetura).
 
 ## Idioma
+
 - Código em **inglês**: nomes de variáveis, funções, classes, arquivos e pastas.
 - Em **português**: comentários, documentação, issues, specs, PRs e descrições de commit.
 
 ## Git e GitHub
+
 - A `main` nunca recebe commit ou push direto; toda mudança entra por PR a partir de uma branch da `main` atualizada.
 - Branches: `<tipo>/<nº-da-issue>-<descricao-curta>`, em minúsculas e com hífens (ex.: `feat/12-tela-login`). Sem issue, omita o número.
 - Todo `feat` e `fix` começa por uma issue. `chore`, `docs` e `style` pequenos podem ir sem issue.
@@ -27,13 +30,16 @@ Documentos: `docs/prd.md` (produto), `specs/` (uma spec por issue), `docs/adr/` 
 - O título do PR segue o mesmo padrão (vira a mensagem do squash). Merge com squash, apagando a branch, só depois da confirmação do usuário.
 
 ## Segredos
+
 - Nunca commitar credenciais, tokens ou `.env`. Versione um `.env.example` sem valores reais.
 - Antes de cada commit, revise o que está em stage (`git diff --staged`).
 
 ## Projeto
+
 kairo: agenda pessoal e lista de tarefas, projeto piloto da fábrica. Requisitos do produto em `docs/prd.md`.
 
 ### Stack
+
 - Next.js (App Router) + TypeScript
 - PostgreSQL + Drizzle
 - Testes: Vitest (unitários) e Playwright (ponta a ponta e prints)
@@ -42,7 +48,9 @@ kairo: agenda pessoal e lista de tarefas, projeto piloto da fábrica. Requisitos
 - `Makefile` com `make test`, `make lint` e `make e2e`: é o jeito único de testar o projeto
 
 ### Critérios para o produto
+
 O PRD deve respeitar estes critérios; avise quando uma escolha contrariar algum.
+
 - Sem dados sensíveis reais (nada de saúde ou pagamento) durante o piloto.
 - Funcionalidades pequenas e independentes, que virem issues de 1 a 2 dias de trabalho humano.
 - Mistura de tarefas simples e complexas (UI, CRUD, autenticação, integrações), para exercitar o roteamento de modelos mais tarde.
