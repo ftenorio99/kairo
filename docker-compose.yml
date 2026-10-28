@@ -1,0 +1,30 @@
+# Postgres local para desenvolvimento e testes (veja docs/adr/0002-camada-de-dados.md).
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kairo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kairo}
+      POSTGRES_DB: ${POSTGRES_DB:-kairo}
+    # Publicado só na interface local: o banco não fica exposto na rede.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # No Postgres 18 o volume aponta para /var/lib/postgresql, não para .../data.
+      - kairo-pgdata:/var/lib/postgresql
+      # Scripts que rodam só na criação do volume (cria o banco kairo_test).
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Via TCP: o servidor temporário do init só escuta no socket, então o banco só fica
+      # "healthy" depois de os scripts de init (kairo_test) terminarem.
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  kairo-pgdata:
