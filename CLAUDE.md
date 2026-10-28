@@ -40,7 +40,7 @@ kairo: agenda pessoal e lista de tarefas, projeto piloto da fábrica. Requisitos
 
 ### Stack
 
-- Next.js (App Router) + TypeScript
+- Next.js 16 (App Router) + TypeScript. A API mudou em relação a versões anteriores: antes de escrever código de Next, siga o `AGENTS.md` e leia o guia correspondente em `node_modules/next/dist/docs/`.
 - PostgreSQL + Drizzle
 - Testes: Vitest (unitários) e Playwright (ponta a ponta e prints)
 - Lint e formatação: ESLint + Prettier, rodando no CI
