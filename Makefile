@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate
+.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -42,3 +42,7 @@ db-migrate:
 # Gera em drizzle/ uma migração nova a partir de src/db/schema.ts.
 db-generate:
 	pnpm db:generate
+
+# Cria o usuário único ou redefine a senha dele (pede a senha sem mostrar).
+user-create:
+	pnpm exec tsx scripts/create-user.ts
