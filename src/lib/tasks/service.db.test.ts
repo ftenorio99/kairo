@@ -23,6 +23,18 @@ async function rawTask(id: string) {
   return row;
 }
 
+// Recua o updated_at gravado em um segundo e devolve o novo valor. O banco guarda
+// microssegundos e o Date só milissegundos: sem isso, duas escritas seguidas podem
+// parecer simultâneas no teste.
+async function backdate(id: string) {
+  const [row] = await getDb()
+    .update(task)
+    .set({ updatedAt: sql`${task.updatedAt} - interval '1 second'` })
+    .where(eq(task.id, id))
+    .returning();
+  return row.updatedAt;
+}
+
 function titles(tasks: { title: string }[]) {
   return tasks.map((item) => item.title);
 }
@@ -91,6 +103,7 @@ describe("serviço de tarefas", () => {
         dueTime: "09:30",
       });
 
+      const before = await backdate(created.id);
       const updated = await updateTask(OWNER, created.id, {
         title: "Ler mais",
       });
@@ -101,9 +114,7 @@ describe("serviço de tarefas", () => {
         dueDate: "2026-11-10",
         dueTime: "09:30",
       });
-      expect(updated!.updatedAt.getTime()).toBeGreaterThan(
-        created.updatedAt.getTime(),
-      );
+      expect(updated!.updatedAt.getTime()).toBeGreaterThan(before.getTime());
       expect(updated!.createdAt).toEqual(created.createdAt);
     });
 
@@ -139,23 +150,20 @@ describe("serviço de tarefas", () => {
     it("concluir duas vezes mantém a primeira data, e reabrir limpa", async () => {
       const created = await createTask(OWNER, { title: "Ler" });
 
+      let before = await backdate(created.id);
       const first = await completeTask(OWNER, created.id);
       expect(first!.completedAt).toBeInstanceOf(Date);
-      expect(first!.updatedAt.getTime()).toBeGreaterThan(
-        created.updatedAt.getTime(),
-      );
+      expect(first!.updatedAt.getTime()).toBeGreaterThan(before.getTime());
 
+      before = await backdate(created.id);
       const second = await completeTask(OWNER, created.id);
       expect(second!.completedAt).toEqual(first!.completedAt);
-      expect(second!.updatedAt.getTime()).toBeGreaterThan(
-        first!.updatedAt.getTime(),
-      );
+      expect(second!.updatedAt.getTime()).toBeGreaterThan(before.getTime());
 
+      before = await backdate(created.id);
       const reopened = await reopenTask(OWNER, created.id);
       expect(reopened!.completedAt).toBeNull();
-      expect(reopened!.updatedAt.getTime()).toBeGreaterThan(
-        second!.updatedAt.getTime(),
-      );
+      expect(reopened!.updatedAt.getTime()).toBeGreaterThan(before.getTime());
       expect(titles(await listTasks(OWNER, { status: "open" }))).toEqual([
         "Ler",
       ]);
@@ -168,14 +176,13 @@ describe("serviço de tarefas", () => {
       const done = await createTask(OWNER, { title: "Feita" });
       await completeTask(OWNER, done.id);
 
+      const before = await backdate(created.id);
       expect(await deleteTask(OWNER, created.id)).not.toBeNull();
       expect(await deleteTask(OWNER, done.id)).not.toBeNull();
 
       const row = await rawTask(created.id);
       expect(row.deletedAt).toBeInstanceOf(Date);
-      expect(row.updatedAt.getTime()).toBeGreaterThan(
-        created.updatedAt.getTime(),
-      );
+      expect(row.updatedAt.getTime()).toBeGreaterThan(before.getTime());
 
       expect(await listTasks(OWNER, { status: "open" })).toEqual([]);
       expect(await listTasks(OWNER, { status: "completed" })).toEqual([]);
