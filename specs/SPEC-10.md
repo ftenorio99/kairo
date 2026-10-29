@@ -1,7 +1,7 @@
 # SPEC-10: Modelo e API de tarefas
 
 **Issue:** #10 · **PRD:** F2 (base para F10, F11, F12, F13, F15 e F20) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-10-29
+**Status:** aprovada · **Atualizada em:** 2026-10-29
 
 ## Contexto
 
@@ -185,3 +185,4 @@ Quem chama é o código das telas, pelas Server Actions de `src/app/actions/task
 ## Histórico
 
 - 2026-10-29: criação.
+- 2026-10-29: aprovada.

@@ -1,6 +1,6 @@
 # ADR 0004: Padrão de dados e mutações (Server Actions sobre serviço, exclusão lógica e datas locais)
 
-**Status:** proposto · **Data:** 2026-10-29 · **Origem:** issue #10
+**Status:** aceito · **Data:** 2026-10-29 · **Origem:** issue #10
 
 ## Contexto
 
