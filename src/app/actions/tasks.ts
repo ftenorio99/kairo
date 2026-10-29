@@ -1,0 +1,89 @@
+"use server";
+
+import { refresh } from "next/cache";
+import type { z } from "zod";
+
+import { requireSession } from "@/lib/auth/session";
+import {
+  createTaskInput,
+  fieldErrors,
+  listTasksInput,
+  taskId,
+  updateTaskInput,
+} from "@/lib/tasks/schema";
+import * as service from "@/lib/tasks/service";
+import type { ActionResult, Task } from "@/lib/tasks/types";
+
+// Server Actions das tarefas (docs/adr/0004-padrao-de-dados-e-mutacoes.md): cada uma
+// exige a sessão antes de tudo (ADR 0003), valida a entrada e delega ao serviço.
+// Só as mutações bem-sucedidas chamam refresh().
+
+const NOT_FOUND: ActionResult<never> = {
+  ok: false,
+  errors: { id: ["Tarefa não encontrada."] },
+};
+
+function found(result: Task | null): ActionResult<Task> {
+  if (!result) return NOT_FOUND;
+  refresh();
+  return { ok: true, data: result };
+}
+
+export async function createTask(
+  input: z.input<typeof createTaskInput>,
+): Promise<ActionResult<Task>> {
+  const session = await requireSession();
+  const parsed = createTaskInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
+
+  const created = await service.createTask(session.user.id, parsed.data);
+  refresh();
+  return { ok: true, data: created };
+}
+
+export async function updateTask(
+  input: z.input<typeof updateTaskInput>,
+): Promise<ActionResult<Task>> {
+  const session = await requireSession();
+  const parsed = updateTaskInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
+
+  const { id, ...fields } = parsed.data;
+  return found(await service.updateTask(session.user.id, id, fields));
+}
+
+async function changeTask(
+  id: string,
+  operation: (userId: string, id: string) => Promise<Task | null>,
+): Promise<ActionResult<Task>> {
+  const session = await requireSession();
+  const parsed = taskId.safeParse(id);
+  if (!parsed.success) return NOT_FOUND;
+
+  return found(await operation(session.user.id, parsed.data));
+}
+
+export async function completeTask(id: string) {
+  return changeTask(id, service.completeTask);
+}
+
+export async function reopenTask(id: string) {
+  return changeTask(id, service.reopenTask);
+}
+
+export async function deleteTask(id: string) {
+  return changeTask(id, service.deleteTask);
+}
+
+export async function listTasks(
+  input?: z.input<typeof listTasksInput>,
+): Promise<ActionResult<Task[]>> {
+  const session = await requireSession();
+  const parsed = listTasksInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
+
+  return {
+    ok: true,
+    data: await service.listTasks(session.user.id, parsed.data),
+  };
+}

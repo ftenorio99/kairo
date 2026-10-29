@@ -1,0 +1,45 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  date,
+  index,
+  pgTable,
+  text,
+  time,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+import { user } from "./auth-schema";
+
+// Vencimento em data e hora locais (America/Sao_Paulo), sem fuso; instantes em timestamptz.
+// Exclusão lógica por deleted_at e updated_at renovado em toda escrita (docs/adr/0004-padrao-de-dados-e-mutacoes.md).
+export const task = pgTable(
+  "task",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    dueDate: date("due_date", { mode: "string" }),
+    dueTime: time("due_time"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("task_user_id_idx").on(table.userId),
+    check(
+      "task_due_time_requires_date",
+      sql`${table.dueTime} is null or ${table.dueDate} is not null`,
+    ),
+  ],
+);

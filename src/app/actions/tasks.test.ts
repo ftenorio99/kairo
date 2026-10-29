@@ -1,0 +1,181 @@
+// @vitest-environment node
+import { refresh } from "next/cache";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { requireSession } from "@/lib/auth/session";
+import * as service from "@/lib/tasks/service";
+import type { Task } from "@/lib/tasks/types";
+
+import {
+  completeTask,
+  createTask,
+  deleteTask,
+  listTasks,
+  reopenTask,
+  updateTask,
+} from "./tasks";
+
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
+vi.mock("@/lib/tasks/service", () => ({
+  createTask: vi.fn(),
+  updateTask: vi.fn(),
+  completeTask: vi.fn(),
+  reopenTask: vi.fn(),
+  deleteTask: vi.fn(),
+  listTasks: vi.fn(),
+}));
+
+const USER_ID = "u1";
+
+const someSession = { user: { id: USER_ID }, session: { id: "s1" } } as Awaited<
+  ReturnType<typeof requireSession>
+>;
+
+const someTask: Task = {
+  id: "t1",
+  title: "Ler",
+  description: null,
+  dueDate: null,
+  dueTime: null,
+  completedAt: null,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
+// Cada action com uma entrada válida, para os casos que valem para todas.
+const calls = [
+  ["createTask", () => createTask({ title: "Ler" })],
+  ["updateTask", () => updateTask({ id: "t1", title: "Ler" })],
+  ["completeTask", () => completeTask("t1")],
+  ["reopenTask", () => reopenTask("t1")],
+  ["deleteTask", () => deleteTask("t1")],
+  ["listTasks", () => listTasks()],
+] as const;
+
+const mutations = calls.filter(([name]) => name !== "listTasks");
+
+// As funções do serviço têm assinaturas diferentes; nos testes basta tratá-las como uma só.
+function serviceFn(name: (typeof calls)[number][0]) {
+  return vi.mocked(
+    service[name] as (...args: unknown[]) => Promise<Task | Task[] | null>,
+  );
+}
+
+describe("actions de tarefas", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(requireSession).mockResolvedValue(someSession);
+    for (const [name] of mutations) serviceFn(name).mockResolvedValue(someTask);
+    vi.mocked(service.listTasks).mockResolvedValue([someTask]);
+  });
+
+  describe("sem sessão", () => {
+    it.each(calls)("%s lança e não chama o serviço", async (name, call) => {
+      vi.mocked(requireSession).mockRejectedValue(new Error("Não autenticado"));
+
+      await expect(call()).rejects.toThrow("Não autenticado");
+
+      expect(serviceFn(name)).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("com sessão", () => {
+    it.each(mutations)(
+      "%s passa o usuário da sessão ao serviço e chama refresh",
+      async (name, call) => {
+        expect(await call()).toEqual({ ok: true, data: someTask });
+
+        expect(serviceFn(name).mock.calls[0][0]).toBe(USER_ID);
+        expect(refresh).toHaveBeenCalledOnce();
+      },
+    );
+
+    it("createTask manda a entrada já validada", async () => {
+      await createTask({ title: "  Ler  ", description: "" });
+
+      expect(service.createTask).toHaveBeenCalledWith(USER_ID, {
+        title: "Ler",
+        description: null,
+      });
+    });
+
+    it("updateTask separa o id dos campos", async () => {
+      await updateTask({ id: "t1", dueDate: null });
+
+      expect(service.updateTask).toHaveBeenCalledWith(USER_ID, "t1", {
+        dueDate: null,
+      });
+    });
+
+    it("listTasks usa as abertas por padrão e não chama refresh", async () => {
+      expect(await listTasks()).toEqual({ ok: true, data: [someTask] });
+
+      expect(service.listTasks).toHaveBeenCalledWith(USER_ID, {
+        status: "open",
+      });
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("listTasks repassa o status pedido", async () => {
+      await listTasks({ status: "completed" });
+
+      expect(service.listTasks).toHaveBeenCalledWith(USER_ID, {
+        status: "completed",
+      });
+    });
+  });
+
+  describe("erro de validação", () => {
+    it("createTask devolve os erros por campo sem chamar o serviço nem refresh", async () => {
+      const result = await createTask({ title: "", dueTime: "09:30" });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(Object.keys(result.errors).sort()).toEqual(["dueTime", "title"]);
+      }
+      expect(service.createTask).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("updateTask devolve os erros por campo sem chamar o serviço nem refresh", async () => {
+      const result = await updateTask({ id: "t1", title: "a".repeat(201) });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors.title).toBeDefined();
+      expect(service.updateTask).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("um id vazio responde como não encontrada", async () => {
+      expect(await completeTask("")).toEqual({
+        ok: false,
+        errors: { id: ["Tarefa não encontrada."] },
+      });
+      expect(service.completeTask).not.toHaveBeenCalled();
+    });
+
+    it("listTasks recusa um status desconhecido", async () => {
+      const result = await listTasks({ status: "all" as "open" });
+
+      expect(result.ok).toBe(false);
+      expect(service.listTasks).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("tarefa não encontrada", () => {
+    it.each(mutations.filter(([name]) => name !== "createTask"))(
+      "%s responde 'Tarefa não encontrada.' sem chamar refresh",
+      async (name, call) => {
+        serviceFn(name).mockResolvedValue(null);
+
+        expect(await call()).toEqual({
+          ok: false,
+          errors: { id: ["Tarefa não encontrada."] },
+        });
+        expect(refresh).not.toHaveBeenCalled();
+      },
+    );
+  });
+});
