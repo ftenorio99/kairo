@@ -30,6 +30,8 @@ export default defineConfig({
           environment: "node",
           include: ["src/**/*.db.test.ts"],
           globalSetup: ["src/test/db-global-setup.ts"],
+          // Os arquivos dividem o mesmo banco e limpam as tabelas: um de cada vez.
+          fileParallelism: false,
         },
       },
     ],

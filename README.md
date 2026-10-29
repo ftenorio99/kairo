@@ -30,13 +30,14 @@ O app sobe em http://localhost:3000.
 
 ### Comandos
 
-| Comando       | O que faz                                                                    |
-| ------------- | ---------------------------------------------------------------------------- |
-| `make lint`   | ESLint, checagem do Prettier e checagem de tipos (`tsc --noEmit`), em ordem. |
-| `make format` | Aplica o Prettier em todo o projeto.                                         |
-| `make test`   | Sobe o banco (`db-up`) e roda os testes com o Vitest (uma vez, sem watch).   |
-| `make e2e`    | Placeholder: falha até o Playwright ser configurado.                         |
-| `make db-*`   | Comandos do banco de dados: veja a seção "Banco de dados".                   |
+| Comando            | O que faz                                                                    |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `make lint`        | ESLint, checagem do Prettier e checagem de tipos (`tsc --noEmit`), em ordem. |
+| `make format`      | Aplica o Prettier em todo o projeto.                                         |
+| `make test`        | Sobe o banco (`db-up`) e roda os testes com o Vitest (uma vez, sem watch).   |
+| `make e2e`         | Placeholder: falha até o Playwright ser configurado.                         |
+| `make db-*`        | Comandos do banco de dados: veja a seção "Banco de dados".                   |
+| `make user-create` | Cria o usuário único ou redefine a senha dele: veja a seção "Login".         |
 
 O CI (GitHub Actions) roda `make lint` e `make test` em todo PR e em todo push na `main`.
 
@@ -62,6 +63,25 @@ cp .env.example .env
 - **Saúde do app:** `GET /api/health` responde `200` quando o app fala com o banco e `503` quando não fala.
 - **Volume antigo:** o banco `kairo_test` só é criado quando o volume nasce. Se ele faltar, recrie o volume com `docker compose down -v` (isso apaga os dados locais) e rode `make db-up`.
 - **Porta ocupada:** se a 5432 já estiver em uso, mude `POSTGRES_PORT` no `.env` e ajuste a porta em `DATABASE_URL` e `TEST_DATABASE_URL`.
+
+### Login
+
+O app tem um único usuário e não tem tela de cadastro nem "esqueci a senha". A autenticação usa o [Better Auth](https://better-auth.com), com e-mail e senha. As decisões estão em `docs/adr/0003-autenticacao.md`.
+
+1. No `.env`, troque o `BETTER_AUTH_SECRET` de exemplo por um segredo seu: `openssl rand -base64 32`. O `BETTER_AUTH_URL` é o endereço do app (`http://localhost:3000` no desenvolvimento).
+2. Com o banco de pé e as migrações aplicadas (`make db-up`, `make db-migrate`), crie o usuário:
+
+   ```sh
+   make user-create EMAIL=voce@exemplo.com NAME="Seu nome"
+   ```
+
+   O comando pede a senha duas vezes, sem mostrar o que é digitado. A senha precisa ter pelo menos 12 caracteres.
+
+3. Para **redefinir a senha**, rode o mesmo comando com o mesmo e-mail: a senha muda e todas as sessões abertas são encerradas. Com outro e-mail, o comando recusa, porque só existe um usuário.
+
+Sem login, as páginas levam para `/login`, e as rotas de `/api/` respondem `401`. A exceção é `/api/health`. A sessão dura 30 dias e é renovada com o uso. O login aceita até 5 tentativas por minuto do mesmo IP.
+
+Toda Server Action e todo route handler novo deve chamar `requireSession()` (de `@/lib/auth/session`) no início. O proxy protege as páginas, mas não é a única barreira.
 
 ### Interface
 

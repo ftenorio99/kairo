@@ -1,0 +1,98 @@
+// @vitest-environment node
+import { NextRequest } from "next/server";
+// A doc do Next 16 cita unstable_doesProxyMatch, mas a 16.4 só exporta o nome antigo.
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { getSession } from "@/lib/auth/session";
+
+import { config, decide, proxy } from "./proxy";
+
+vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
+
+const someSession = { user: { id: "u1" }, session: { id: "s1" } } as Awaited<
+  ReturnType<typeof getSession>
+>;
+
+describe("decide", () => {
+  it("manda para /login quem abre uma página sem sessão", () => {
+    expect(decide("/", false)).toEqual({ action: "redirect", to: "/login" });
+    expect(decide("/tarefas", false)).toEqual({
+      action: "redirect",
+      to: "/login",
+    });
+  });
+
+  it("responde 401 em /api sem sessão", () => {
+    expect(decide("/api/tarefas", false)).toEqual({ action: "unauthorized" });
+  });
+
+  it("deixa abrir /login sem sessão e manda para / quem já está logado", () => {
+    expect(decide("/login", false)).toEqual({ action: "next" });
+    expect(decide("/login", true)).toEqual({ action: "redirect", to: "/" });
+  });
+
+  it("deixa passar quem tem sessão", () => {
+    expect(decide("/", true)).toEqual({ action: "next" });
+    expect(decide("/api/tarefas", true)).toEqual({ action: "next" });
+  });
+});
+
+describe("proxy", () => {
+  beforeEach(() => {
+    vi.mocked(getSession).mockReset();
+  });
+
+  it("redireciona (307) para /login sem sessão", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+
+    const response = await proxy(new NextRequest("http://localhost:3000/"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/login",
+    );
+  });
+
+  it("responde 401 JSON em /api sem sessão", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+
+    const response = await proxy(
+      new NextRequest("http://localhost:3000/api/tarefas"),
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "unauthorized" });
+  });
+
+  it("redireciona para / quem está logado e abre /login", async () => {
+    vi.mocked(getSession).mockResolvedValue(someSession);
+
+    const response = await proxy(
+      new NextRequest("http://localhost:3000/login"),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("http://localhost:3000/");
+  });
+});
+
+describe("matcher", () => {
+  const matches = (url: string) =>
+    unstable_doesMiddlewareMatch({ config, url });
+
+  it("cobre as páginas e as APIs do app", () => {
+    expect(matches("/")).toBe(true);
+    expect(matches("/login")).toBe(true);
+    expect(matches("/api/tarefas")).toBe(true);
+    expect(matches("/api/authx")).toBe(true);
+  });
+
+  it("deixa de fora o Better Auth, o healthcheck e os estáticos", () => {
+    expect(matches("/api/auth/sign-in/email")).toBe(false);
+    expect(matches("/api/health")).toBe(false);
+    expect(matches("/_next/static/chunk.js")).toBe(false);
+    expect(matches("/_next/image")).toBe(false);
+    expect(matches("/favicon.ico")).toBe(false);
+  });
+});

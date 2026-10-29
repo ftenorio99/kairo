@@ -13,11 +13,11 @@ async function countMigrations() {
 }
 
 describe("migrações", () => {
-  it("registram a migração inicial uma única vez", async () => {
-    expect(await countMigrations()).toBe(1);
+  it("registram cada migração uma única vez", async () => {
+    expect(await countMigrations()).toBe(2);
 
     await migrate(getDb(), { migrationsFolder });
 
-    expect(await countMigrations()).toBe(1);
+    expect(await countMigrations()).toBe(2);
   });
 });
