@@ -20,6 +20,9 @@ jobs:
     env:
       DATABASE_URL: postgres://kairo:kairo@localhost:5432/kairo
       TEST_DATABASE_URL: postgres://kairo:kairo@localhost:5432/kairo_test
+      # Segredo fixo só para os testes; não protege nada real.
+      BETTER_AUTH_SECRET: kairo-segredo-de-teste-do-ci-sem-uso-real
+      BETTER_AUTH_URL: http://localhost:3000
     steps:
       # Actions fixadas pelo SHA do commit; o comentário indica a versão.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
