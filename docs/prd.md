@@ -98,33 +98,53 @@ Um usuário: o próprio autor do projeto. Usa o celular Android ao longo do dia 
 - Adotar backup externo depois do MVP?
 - Qual é o aplicativo que vai consumir a API de F20 e de quais campos ele precisa? Define o formato final das respostas na spec de F20.
 
-## Fatiamento inicial
+## Fatiamento
 
-Candidatas a issue, em ordem de dependência, cada uma com 1 a 2 dias de trabalho humano.
+Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de dependência dentro de cada marco. O número do item é fixo: não renumere; item novo recebe o próximo número livre.
 
-1. Criar o app Next.js com TypeScript, ESLint, Prettier, Vitest, Makefile e CI (base)
-2. Configurar Postgres com Drizzle e ambiente local em Docker (base)
-3. Login de usuário único (F1)
-4. Deploy em Docker no Hetzner com HTTPS e backup diário (base)
-5. Modelo e API de tarefas (F2)
-6. Telas de tarefas: criar, editar, concluir e excluir (F2)
-7. Listas e prioridade de tarefas (F11, F12)
-8. Modelo, API e telas de eventos (F3)
-9. Visão do dia e da semana com eventos e tarefas juntos (F4)
-10. Layout responsivo e PWA instalável (F6)
-11. Inscrição de push e envio de notificação (F5)
-12. Agendador de lembretes com log de envio (F5)
-13. Vários lembretes por item (F9)
-14. Regras de recorrência e exibição de eventos recorrentes (F7)
-15. Editar e excluir "só este" e "este e os próximos" (F7)
-16. Tarefas recorrentes (F10)
-17. Visão mensal (F8)
-18. Tokens de API: gerar, listar e revogar nas configurações (F20)
-19. Endpoints de leitura de tarefas, eventos (ocorrências expandidas) e listas, com filtro "alterados desde" (F20)
-20. Captura rápida e caixa de entrada (F13)
-21. Busca (F15)
-22. Modo escuro (F16)
-23. Linguagem natural na captura rápida (F14)
+### M1 · Base (F1)
+
+- **1.** Criar o app Next.js com TypeScript, ESLint, Prettier, Vitest, Makefile e CI (base) · #2
+- **2.** Configurar Postgres com Drizzle e ambiente local em Docker (base) · depende de 1 · #6
+- **3.** Login de usuário único (F1) · depende de 2 · #8
+- **4.** Deploy em Docker no Hetzner com HTTPS e backup diário (base) · depende de 2, 3 · #9
+
+### M2 · Tarefas (F2, F11, F12)
+
+- **5.** Modelo e API de tarefas (F2) · depende de 3 · #10
+- **6.** Telas de tarefas: criar, editar, concluir e excluir (F2) · depende de 5 · #11
+- **7.** Listas e prioridade de tarefas (F11, F12) · depende de 6 · #12
+
+### M3 · Agenda (F3, F4)
+
+- **8.** Modelo, API e telas de eventos (F3) · depende de 3
+- **9.** Visão do dia e da semana com eventos e tarefas juntos (F4) · depende de 6, 8
+
+### M4 · PWA e lembretes (F5, F6, F9)
+
+- **10.** Layout responsivo e PWA instalável (F6) · depende de 9
+- **11.** Inscrição de push e envio de notificação (F5) · depende de 10
+- **12.** Agendador de lembretes com log de envio (F5) · depende de 5, 8, 11
+- **13.** Vários lembretes por item (F9) · depende de 12
+
+### M5 · Recorrência e visão mensal (F7, F8, F10)
+
+- **14.** Regras de recorrência e exibição de eventos recorrentes (F7) · depende de 9
+- **15.** Editar e excluir "só este" e "este e os próximos" (F7) · depende de 14
+- **16.** Tarefas recorrentes (F10) · depende de 6, 14
+- **17.** Visão mensal (F8) · depende de 9, 14
+
+### M6 · API de leitura (F20)
+
+- **18.** Tokens de API: gerar, listar e revogar nas configurações (F20) · depende de 3
+- **19.** Endpoints de leitura de tarefas, eventos (ocorrências expandidas) e listas, com filtro "alterados desde" (F20) · depende de 7, 14, 16, 18
+
+### M7 · Captura e extras (F13, F14, F15, F16)
+
+- **20.** Captura rápida e caixa de entrada (F13) · depende de 6
+- **21.** Busca (F15) · depende de 6, 8
+- **22.** Modo escuro (F16) · depende de 1
+- **23.** Linguagem natural na captura rápida (F14) · depende de 8, 20
 
 ## Histórico
 
