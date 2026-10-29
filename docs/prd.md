@@ -107,7 +107,6 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 - **1.** Criar o app Next.js com TypeScript, ESLint, Prettier, Vitest, Makefile e CI (base) · #2
 - **2.** Configurar Postgres com Drizzle e ambiente local em Docker (base) · depende de 1 · #6
 - **3.** Login de usuário único (F1) · depende de 2 · #8
-- **4.** Deploy em Docker no Hetzner com HTTPS e backup diário (base) · depende de 2, 3 · #9
 
 ### M2 · Tarefas (F2, F11, F12)
 
@@ -146,8 +145,13 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 - **22.** Modo escuro (F16) · depende de 1
 - **23.** Linguagem natural na captura rápida (F14) · depende de 8, 20
 
+### M8 · Produção
+
+- **4.** Deploy em Docker no Hetzner com HTTPS e backup diário (base) · depende de 2, 3 · #9
+
 ## Histórico
 
 - 2026-10-28: criação.
 - 2026-10-28: inclui a API de leitura para outro aplicativo (F20) como obrigatória.
 - 2026-10-28: produto batizado de kairo; PRD aprovado.
+- 2026-10-29: deploy (item 4) movido para o marco M8 · Produção, para depois da primeira versão local completa (decisão na triagem da #9).
