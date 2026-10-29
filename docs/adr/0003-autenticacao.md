@@ -1,6 +1,6 @@
 # ADR 0003: Autenticação com Better Auth (e-mail e senha, sessão no banco e checagem no proxy)
 
-**Status:** proposto · **Data:** 2026-10-29 · **Origem:** issue #8
+**Status:** aceito · **Data:** 2026-10-29 · **Origem:** issue #8
 
 ## Contexto
 

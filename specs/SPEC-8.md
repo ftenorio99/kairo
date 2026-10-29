@@ -1,7 +1,7 @@
 # SPEC-8: Login de usuário único
 
 **Issue:** #8 · **PRD:** F1 (e o requisito não funcional de segurança) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-10-29
+**Status:** aprovada · **Atualizada em:** 2026-10-29
 
 ## Contexto
 
@@ -196,3 +196,4 @@ Nenhum dado de domínio. Os testes de banco limpam essas tabelas antes de cada a
 ## Histórico
 
 - 2026-10-29: criação, com o Better Auth recomendado a partir da 2ª rodada de triagem.
+- 2026-10-29: aprovada.
