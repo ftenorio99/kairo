@@ -116,8 +116,8 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 
 ### M3 · Agenda (F3, F4)
 
-- **8.** Modelo, API e telas de eventos (F3) · depende de 3
-- **9.** Visão do dia e da semana com eventos e tarefas juntos (F4) · depende de 6, 8
+- **8.** Modelo, API e telas de eventos (F3) · depende de 3 · #16
+- **9.** Visão do dia e da semana com eventos e tarefas juntos (F4) · depende de 6, 8 · #17
 
 ### M4 · PWA e lembretes (F5, F6, F9)
 
