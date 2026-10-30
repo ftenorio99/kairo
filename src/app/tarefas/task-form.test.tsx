@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTask, updateTask } from "@/app/actions/tasks";
+import type { TaskList } from "@/lib/lists/types";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
 import { SAVE_ERROR, TaskForm } from "./task-form";
@@ -20,6 +21,7 @@ const TASK: Task = {
   description: "Pelo aplicativo do banco",
   dueDate: "2026-11-13",
   dueTime: "09:30",
+  listId: null,
   completedAt: null,
   createdAt: new Date("2026-10-30T10:00:00Z"),
   updatedAt: new Date("2026-10-30T10:00:00Z"),
@@ -194,6 +196,7 @@ describe("TaskForm na edição", () => {
         description: "Pelo aplicativo do banco",
         dueDate: "2026-11-13",
         dueTime: "09:30",
+        listId: null,
       }),
     );
     expect(onDone).toHaveBeenCalled();
@@ -227,5 +230,102 @@ describe("TaskForm na edição", () => {
       "Tarefa não encontrada.",
     );
     expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe("TaskForm e listas", () => {
+  const LISTS: TaskList[] = [
+    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+    { id: "l2", name: "Compras", createdAt: new Date(), updatedAt: new Date() },
+  ];
+
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+    create.mockResolvedValue(success);
+    update.mockResolvedValue(success);
+  });
+
+  it("com uma lista no filtro, cria só com o título já naquela lista", async () => {
+    render(<TaskForm mode="create" lists={LISTS} defaultListId="l2" />);
+
+    type("Título", "Leite");
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({ title: "Leite", listId: "l2" }),
+    );
+  });
+
+  it("o campo Lista vem com a lista do filtro e pode ser trocado", async () => {
+    render(<TaskForm mode="create" lists={LISTS} defaultListId="l2" />);
+
+    click("Mais detalhes");
+    expect(screen.getByLabelText("Lista")).toHaveValue("l2");
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["Sem lista", "Casa", "Compras"]);
+
+    type("Título", "Varrer");
+    fireEvent.change(screen.getByLabelText("Lista"), {
+      target: { value: "l1" },
+    });
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Varrer", listId: "l1" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("Lista")).toHaveValue("l2"),
+    );
+  });
+
+  it("sem filtro de lista, cria sem listId", async () => {
+    render(<TaskForm mode="create" lists={LISTS} />);
+
+    click("Mais detalhes");
+    expect(screen.getByLabelText("Lista")).toHaveValue("");
+    type("Título", "Ler");
+    click("Adicionar");
+
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0][0]).not.toHaveProperty("listId");
+  });
+
+  it("na edição, envia a lista escolhida ou null para Sem lista", async () => {
+    render(
+      <TaskForm mode="edit" task={{ ...TASK, listId: "l1" }} lists={LISTS} />,
+    );
+
+    expect(screen.getByLabelText("Lista")).toHaveValue("l1");
+    fireEvent.change(screen.getByLabelText("Lista"), { target: { value: "" } });
+    click("Salvar");
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "t1", listId: null }),
+      ),
+    );
+  });
+
+  it("mostra 'Lista não encontrada.' embaixo do campo Lista", async () => {
+    update.mockResolvedValue({
+      ok: false,
+      errors: { listId: ["Lista não encontrada."] },
+    });
+    render(
+      <TaskForm mode="edit" task={{ ...TASK, listId: "l1" }} lists={LISTS} />,
+    );
+
+    click("Salvar");
+
+    const field = screen.getByLabelText("Lista");
+    await waitFor(() => expect(field).toHaveAttribute("aria-invalid", "true"));
+    expect(screen.getByText("Lista não encontrada.")).toHaveAttribute(
+      "id",
+      field.getAttribute("aria-describedby"),
+    );
   });
 });

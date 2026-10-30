@@ -5,6 +5,13 @@ import type { Task } from "@/lib/tasks/types";
 
 import { TaskList } from "./task-list";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/app/actions/lists", () => ({
+  createList: vi.fn(),
+  renameList: vi.fn(),
+  deleteList: vi.fn(),
+  countListTasks: vi.fn(),
+}));
 vi.mock("@/app/actions/tasks", () => ({
   createTask: vi.fn(),
   updateTask: vi.fn(),
@@ -22,6 +29,7 @@ function task(id: string, title: string, completed = false): Task {
     description: null,
     dueDate: null,
     dueTime: null,
+    listId: null,
     completedAt: completed ? new Date("2026-10-30T12:00:00Z") : null,
     createdAt: new Date("2026-10-30T10:00:00Z"),
     updatedAt: new Date("2026-10-30T10:00:00Z"),
@@ -70,5 +78,32 @@ describe("TaskList", () => {
     expect(
       screen.getByRole("button", { name: "Adicionar" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("TaskList e listas", () => {
+  const LISTS = [
+    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+  ];
+
+  it("mostra o filtro, a gestão de listas e o nome da lista nas tarefas", () => {
+    render(
+      <TaskList
+        open={[{ ...task("a", "Varrer"), listId: "l1" }]}
+        completed={[]}
+        today={TODAY}
+        lists={LISTS}
+        activeListId="l1"
+      />,
+    );
+
+    const nav = screen.getByRole("navigation", { name: "Filtrar por lista" });
+    expect(within(nav).getByRole("link", { name: "Casa" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByText("Gerenciar listas")).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Tarefas abertas" });
+    expect(within(section).getByText("Casa")).toBeInTheDocument();
   });
 });

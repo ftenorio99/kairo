@@ -7,20 +7,36 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { TaskList } from "@/lib/lists/types";
 import type { Task } from "@/lib/tasks/types";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
-type Field = "title" | "description" | "dueDate" | "dueTime";
+type Field = "title" | "description" | "dueDate" | "dueTime" | "listId";
+
+// O <select> nativo usa a aparência do Input (SPEC-12: sem componente novo para um campo só).
+const SELECT_CLASS =
+  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30";
 
 type TaskFormProps = {
   mode: "create" | "edit";
   task?: Task;
+  // Listas do usuário, para o campo "Lista".
+  lists?: TaskList[];
+  // Na criação, a lista do filtro ativo: a tarefa nasce nela mesmo sem abrir os detalhes.
+  defaultListId?: string | null;
   onDone?: () => void;
   onCancel?: () => void;
 };
 
-export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
+export function TaskForm({
+  mode,
+  task,
+  lists = [],
+  defaultListId = null,
+  onDone,
+  onCancel,
+}: TaskFormProps) {
   const id = useId();
   const titleRef = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
@@ -29,6 +45,11 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
   const [description, setDescription] = useState(task?.description ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [dueTime, setDueTime] = useState(task?.dueTime ?? "");
+  // "" é "Sem lista". Uma lista que não está entre as do usuário (excluída em outra aba) conta como nenhuma.
+  const initialListId = task ? task.listId : defaultListId;
+  const [listId, setListId] = useState(
+    lists.some((list) => list.id === initialListId) ? initialListId! : "",
+  );
   // Na criação, os campos opcionais ficam escondidos para a criação rápida ser só o título.
   const [showDetails, setShowDetails] = useState(mode === "edit");
 
@@ -54,13 +75,26 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
       dueDate: dueDate || null,
       dueTime: (dueDate && dueTime) || null,
     };
+    // Na criação, sem lista é o mesmo que não mandar o campo. Com os detalhes fechados,
+    // vale a lista do filtro ativo.
+    const chosenList = showDetails ? listId : defaultListId;
+    const list = chosenList ? { listId: chosenList } : {};
 
     startTransition(async () => {
       try {
         const result =
           mode === "edit" && task
-            ? await updateTask({ id: task.id, title, ...details })
-            : await createTask(showDetails ? { title, ...details } : { title });
+            ? await updateTask({
+                id: task.id,
+                title,
+                ...details,
+                listId: listId || null,
+              })
+            : await createTask(
+                showDetails
+                  ? { title, ...details, ...list }
+                  : { title, ...list },
+              );
 
         if (!result.ok) {
           setErrors(result.errors);
@@ -72,6 +106,7 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
           setDescription("");
           setDueDate("");
           setDueTime("");
+          setListId(defaultListId ?? "");
           titleRef.current?.focus();
         }
         onDone?.();
@@ -154,6 +189,24 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
               />
               {fieldError("dueTime")}
             </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-listId`}>Lista</Label>
+            <select
+              {...fieldProps("listId")}
+              className={SELECT_CLASS}
+              value={listId}
+              onChange={(event) => setListId(event.target.value)}
+              disabled={isPending}
+            >
+              <option value="">Sem lista</option>
+              {lists.map((list) => (
+                <option key={list.id} value={list.id}>
+                  {list.name}
+                </option>
+              ))}
+            </select>
+            {fieldError("listId")}
           </div>
         </>
       )}

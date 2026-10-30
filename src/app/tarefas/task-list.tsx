@@ -1,7 +1,10 @@
 "use client";
 
+import type { TaskList as List } from "@/lib/lists/types";
 import type { Task } from "@/lib/tasks/types";
 
+import { ListFilter } from "./list-filter";
+import { ListManager } from "./list-manager";
 import { TaskForm } from "./task-form";
 import { TaskItem } from "./task-item";
 
@@ -9,21 +12,39 @@ type TaskListProps = {
   open: Task[];
   completed: Task[];
   today: string;
+  lists?: List[];
+  // undefined: "Todas"; null: "Sem lista"; um id: aquela lista.
+  activeListId?: string | null;
 };
 
-// As listas chegam na ordem da listTasks (#10); aqui só se mostram.
-export function TaskList({ open, completed, today }: TaskListProps) {
+// As listas chegam na ordem da listTasks (#10), já filtradas pela lista ativa; aqui só se mostram.
+export function TaskList({
+  open,
+  completed,
+  today,
+  lists = [],
+  activeListId,
+}: TaskListProps) {
   return (
     <div className="space-y-6">
+      <ListFilter lists={lists} activeListId={activeListId} />
+      <ListManager lists={lists} activeListId={activeListId} />
+
       <section aria-label="Nova tarefa">
-        <TaskForm mode="create" />
+        {/* A key recria o formulário ao trocar de filtro, para a lista padrão acompanhar. */}
+        <TaskForm
+          key={activeListId ?? String(activeListId)}
+          mode="create"
+          lists={lists}
+          defaultListId={activeListId ?? null}
+        />
       </section>
 
       <section aria-label="Tarefas abertas">
         {open.length > 0 ? (
           <ul className="space-y-2">
             {open.map((task) => (
-              <TaskItem key={task.id} task={task} today={today} />
+              <TaskItem key={task.id} task={task} today={today} lists={lists} />
             ))}
           </ul>
         ) : (
@@ -38,7 +59,7 @@ export function TaskList({ open, completed, today }: TaskListProps) {
           </summary>
           <ul className="mt-2 space-y-2">
             {completed.map((task) => (
-              <TaskItem key={task.id} task={task} today={today} />
+              <TaskItem key={task.id} task={task} today={today} lists={lists} />
             ))}
           </ul>
         </details>
