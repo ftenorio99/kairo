@@ -1,0 +1,139 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import { formatDue, todayInSaoPaulo } from "@/lib/tasks/format";
+
+import { createTask, openTask, openTasks, uniqueTitle } from "./helpers";
+
+// As tarefas concluídas ficam num <details> fechado, fora da região das abertas.
+function completedSection(page: Page) {
+  return page.locator("details").filter({
+    has: page.locator("summary", { hasText: /^Concluídas \(\d+\)$/ }),
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/tarefas");
+});
+
+test("cria, edita, conclui, reabre e exclui uma tarefa", async ({ page }) => {
+  const title = uniqueTitle("Fluxo");
+  await createTask(page, { title });
+
+  // Editar: título novo, data e hora.
+  const edited = uniqueTitle("Fluxo editado");
+  await openTask(page, title).getByRole("button", { name: "Editar" }).click();
+  const editForm = openTasks(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+  await editForm.getByLabel("Título").fill(edited);
+  await editForm.getByLabel("Data").fill("2099-03-10");
+  await editForm.getByLabel("Hora").fill("09:30");
+  await editForm.getByRole("button", { name: "Salvar" }).click();
+
+  const item = openTask(page, edited);
+  await expect(item).toBeVisible();
+  await expect(item).toContainText(
+    formatDue("2099-03-10", "09:30", todayInSaoPaulo())!,
+  );
+  await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+
+  // Concluir: sai das abertas e aparece em "Concluídas".
+  await page.getByRole("checkbox", { name: `Concluir ${edited}` }).click();
+  await expect(item).toHaveCount(0);
+  const completed = completedSection(page);
+  await completed.locator("summary").click();
+  const completedItem = completed
+    .getByRole("listitem")
+    .filter({ hasText: edited });
+  await expect(completedItem).toBeVisible();
+
+  // Reabrir: volta para as abertas.
+  await page.getByRole("checkbox", { name: `Reabrir ${edited}` }).click();
+  await expect(item).toBeVisible();
+  await expect(completedItem).toHaveCount(0);
+
+  // Excluir: o primeiro clique só pede confirmação.
+  await item.getByRole("button", { name: "Excluir" }).click();
+  await expect(item).toBeVisible();
+  await expect(
+    item.getByRole("button", { name: "Confirmar exclusão" }),
+  ).toBeVisible();
+  await item.getByRole("button", { name: "Confirmar exclusão" }).click();
+  await expect(item).toHaveCount(0);
+
+  // Depois de recarregar, a tarefa não aparece em lugar nenhum: foi excluída no servidor.
+  await page.reload();
+  await expect(openTasks(page)).toBeVisible();
+  await expect(page.getByText(edited)).toHaveCount(0);
+});
+
+test("ordena as abertas por data e hora, com as sem data no fim", async ({
+  page,
+}) => {
+  // Datas em 2099, para o resultado não depender do dia em que o teste roda.
+  const a = uniqueTitle("Ordem A sem data");
+  const b = uniqueTitle("Ordem B dia 2 sem hora");
+  const c = uniqueTitle("Ordem C dia 2 9h");
+  const d = uniqueTitle("Ordem D dia 1 18h");
+
+  await createTask(page, { title: a });
+  await createTask(page, { title: b, dueDate: "2099-01-02" });
+  await createTask(page, { title: c, dueDate: "2099-01-02", dueTime: "09:00" });
+  await createTask(page, { title: d, dueDate: "2099-01-01", dueTime: "18:00" });
+
+  // Outros testes podem ter deixado tarefas: confere só a ordem relativa destas quatro.
+  const texts = await openTasks(page).getByRole("listitem").allInnerTexts();
+  const position = (title: string) =>
+    texts.findIndex((text) => text.includes(title));
+  const order = [a, b, c, d].sort((x, y) => position(x) - position(y));
+
+  expect(order).toEqual([d, b, c, a]);
+});
+
+test.describe("em 360 px de largura", () => {
+  test.use({ viewport: { width: 360, height: 800 } });
+
+  async function expectNoHorizontalScroll(page: Page) {
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  }
+
+  // A caixa inteira do controle fica entre 0 e 360 px.
+  async function expectInsideViewport(controls: Locator[]) {
+    for (const control of controls) {
+      const box = await control.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+    }
+  }
+
+  test("não tem rolagem horizontal, em leitura e em edição", async ({
+    page,
+  }) => {
+    // Título de 200 caracteres sem espaços, o máximo aceito.
+    const title = uniqueTitle("Largo").replace(" ", "-").padEnd(200, "x");
+    await createTask(page, { title });
+
+    const item = openTask(page, title);
+    await expectNoHorizontalScroll(page);
+    await expectInsideViewport([
+      item.getByRole("button", { name: "Editar" }),
+      item.getByRole("button", { name: "Excluir" }),
+    ]);
+
+    await item.getByRole("button", { name: "Editar" }).click();
+    const editForm = openTasks(page)
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+    await expect(editForm).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await expectInsideViewport([
+      editForm.getByRole("button", { name: "Salvar" }),
+      editForm.getByRole("button", { name: "Cancelar" }),
+    ]);
+  });
+});

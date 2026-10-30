@@ -28,3 +28,7 @@ Os testes ficam em `e2e/` e rodam no Chromium de desktop, com um worker, contra 
 - Com um worker, a suíte cresce em tempo linear; paralelizar exigirá isolar dados por teste e será outra decisão.
 - Cada `make e2e` faz um `next build`, que custa de 30 s a 1 min.
 - O `.env` local precisa da `E2E_DATABASE_URL`, que já vem no `.env.example`.
+
+## Atualizações
+
+- **2026-10-30 (issue #22, aceita):** os testes passam a começar logados. Um projeto `auth`, que depende do `setup`, faz login uma vez pela tela e salva a sessão em `playwright/.auth/user.json` (fora do git), e o projeto `chromium` a usa. Quem precisa começar sem sessão faz `test.use({ storageState: { cookies: [], origins: [] } })`, como o `e2e/login.spec.ts`. Viewport de celular continua fora da config: cada arquivo que precisar dela usa `test.use({ viewport })` num `describe`, em vez de um projeto que rodaria a suíte inteira de novo. O motor continua sendo só o Chromium.
