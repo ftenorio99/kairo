@@ -121,10 +121,10 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 
 ### M4 · PWA e lembretes (F5, F6, F9)
 
-- **10.** Layout responsivo e PWA instalável (F6) · depende de 9
-- **11.** Inscrição de push e envio de notificação (F5) · depende de 10
-- **12.** Agendador de lembretes com log de envio (F5) · depende de 5, 8, 11
-- **13.** Vários lembretes por item (F9) · depende de 12
+- **10.** Layout responsivo e PWA instalável (F6) · depende de 9 · #24
+- **11.** Inscrição de push e envio de notificação (F5) · depende de 10 · #25
+- **12.** Agendador de lembretes com log de envio (F5) · depende de 5, 8, 11 · #26
+- **13.** Vários lembretes por item (F9) · depende de 12 · #27
 
 ### M5 · Recorrência e visão mensal (F7, F8, F10)
 
