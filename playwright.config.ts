@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { AUTH_FILE } from "./e2e/test-user";
+
 // Porta própria, para não conflitar com o `make dev` na 3000 (ADR 0005).
 const PORT = 3100;
 const baseURL = `http://localhost:${PORT}`;
@@ -26,11 +28,14 @@ export default defineConfig({
   },
   projects: [
     // Cria e migra o banco kairo_e2e e cria o usuário de teste (e2e/db.setup.ts).
-    { name: "setup", testMatch: /.*\.setup\.ts/ },
+    { name: "setup", testMatch: /db\.setup\.ts/ },
+    // Faz login uma vez e salva a sessão, para os testes já começarem logados
+    // sem esbarrar no limite de logins por minuto (e2e/auth.setup.ts).
+    { name: "auth", testMatch: /auth\.setup\.ts/, dependencies: ["setup"] },
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
-      dependencies: ["setup"],
+      use: { ...devices["Desktop Chrome"], storageState: AUTH_FILE },
+      dependencies: ["auth"],
     },
   ],
   // Build de produção, como recomenda a doc do Next. Nunca reaproveita um servidor

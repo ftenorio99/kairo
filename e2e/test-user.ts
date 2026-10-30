@@ -4,3 +4,7 @@ export const E2E_USER = {
   name: "E2E",
   password: "senha-de-teste-e2e",
 };
+
+// Sessão do usuário de teste, salva pelo projeto `auth` (e2e/auth.setup.ts) e usada
+// pelos outros testes. Fica fora do git.
+export const AUTH_FILE = "playwright/.auth/user.json";

@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { E2E_USER } from "./test-user";
 
+// Este teste cobre o próprio login: começa sem a sessão salva pelo projeto `auth`.
+test.use({ storageState: { cookies: [], origins: [] } });
+
 test("entra, vê a página inicial e sai", async ({ page }) => {
   // Sem sessão, a página inicial leva para o login.
   await page.goto("/");
