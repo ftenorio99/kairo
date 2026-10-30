@@ -34,6 +34,8 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
 
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [failure, setFailure] = useState<string | null>(null);
+  // Durante o envio os campos ficam só de leitura (e não desabilitados), para o foco
+  // poder voltar ao título e nada digitado nesse meio-tempo ser apagado ao limpar.
 
   function changeDueDate(value: string) {
     setDueDate(value);
@@ -110,6 +112,7 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           autoComplete="off"
+          readOnly={isPending}
           autoFocus={mode === "edit"}
         />
         {fieldError("title")}
@@ -123,6 +126,7 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
               {...fieldProps("description")}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
+              readOnly={isPending}
             />
             {fieldError("description")}
           </div>
@@ -134,6 +138,7 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
                 type="date"
                 value={dueDate}
                 onChange={(event) => changeDueDate(event.target.value)}
+                readOnly={isPending}
               />
               {fieldError("dueDate")}
             </div>
@@ -144,6 +149,7 @@ export function TaskForm({ mode, task, onDone, onCancel }: TaskFormProps) {
                 type="time"
                 value={dueTime}
                 onChange={(event) => setDueTime(event.target.value)}
+                readOnly={isPending}
                 disabled={!dueDate}
               />
               {fieldError("dueTime")}

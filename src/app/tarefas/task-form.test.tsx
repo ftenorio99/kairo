@@ -161,6 +161,7 @@ describe("TaskForm na criação", () => {
     expect(
       screen.getByRole("button", { name: "Mais detalhes" }),
     ).toBeDisabled();
+    expect(screen.getByLabelText("Título")).toHaveAttribute("readonly");
 
     fail(new Error("Não autenticado"));
 
