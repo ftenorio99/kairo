@@ -23,10 +23,11 @@ format:
 test: db-up
 	pnpm test
 
-# Placeholder: falha de propósito até o Playwright entrar, para não dar falso verde.
-e2e:
-	@echo "Playwright ainda não configurado: veja o fatiamento em docs/prd.md"
-	@exit 1
+# Testes de ponta a ponta (Playwright) contra o build de produção e o banco kairo_e2e
+# (ADR 0005). O install do Chromium não baixa de novo se ele já estiver instalado.
+e2e: db-up
+	pnpm exec playwright install chromium
+	pnpm e2e
 
 # Sobe o Postgres e só sai quando o healthcheck passar. Repetir com o banco de pé não dá erro.
 db-up:

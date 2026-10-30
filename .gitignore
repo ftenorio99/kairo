@@ -14,6 +14,7 @@ next-env.d.ts
 coverage/
 test-results/
 playwright-report/
+blob-report/
 playwright/.cache/
 
 # ambiente e segredos
