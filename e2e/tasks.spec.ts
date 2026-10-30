@@ -60,7 +60,11 @@ test("cria, edita, conclui, reabre e exclui uma tarefa", async ({ page }) => {
   ).toBeVisible();
   await item.getByRole("button", { name: "Confirmar exclusão" }).click();
   await expect(item).toHaveCount(0);
-  await expect(completedItem).toHaveCount(0);
+
+  // Depois de recarregar, a tarefa não aparece em lugar nenhum: foi excluída no servidor.
+  await page.reload();
+  await expect(openTasks(page)).toBeVisible();
+  await expect(page.getByText(edited)).toHaveCount(0);
 });
 
 test("ordena as abertas por data e hora, com as sem data no fim", async ({
