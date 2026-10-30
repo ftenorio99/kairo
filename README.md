@@ -30,16 +30,16 @@ O app sobe em http://localhost:3000.
 
 ### Comandos
 
-| Comando            | O que faz                                                                    |
-| ------------------ | ---------------------------------------------------------------------------- |
-| `make lint`        | ESLint, checagem do Prettier e checagem de tipos (`tsc --noEmit`), em ordem. |
-| `make format`      | Aplica o Prettier em todo o projeto.                                         |
-| `make test`        | Sobe o banco (`db-up`) e roda os testes com o Vitest (uma vez, sem watch).   |
-| `make e2e`         | Placeholder: falha até o Playwright ser configurado.                         |
-| `make db-*`        | Comandos do banco de dados: veja a seção "Banco de dados".                   |
-| `make user-create` | Cria o usuário único ou redefine a senha dele: veja a seção "Login".         |
+| Comando            | O que faz                                                                         |
+| ------------------ | --------------------------------------------------------------------------------- |
+| `make lint`        | ESLint, checagem do Prettier e checagem de tipos (`tsc --noEmit`), em ordem.      |
+| `make format`      | Aplica o Prettier em todo o projeto.                                              |
+| `make test`        | Sobe o banco (`db-up`) e roda os testes com o Vitest (uma vez, sem watch).        |
+| `make e2e`         | Testes de ponta a ponta com o Playwright: veja a seção "Testes de ponta a ponta". |
+| `make db-*`        | Comandos do banco de dados: veja a seção "Banco de dados".                        |
+| `make user-create` | Cria o usuário único ou redefine a senha dele: veja a seção "Login".              |
 
-O CI (GitHub Actions) roda `make lint` e `make test` em todo PR e em todo push na `main`.
+O CI (GitHub Actions) roda `make lint` e `make test` (job `check`) e `make e2e` (job `e2e`) em todo PR e em todo push na `main`.
 
 ### Banco de dados
 
@@ -82,6 +82,28 @@ O app tem um único usuário e não tem tela de cadastro nem "esqueci a senha". 
 Sem login, as páginas levam para `/login`, e as rotas de `/api/` respondem `401`. A exceção é `/api/health`. A sessão dura 30 dias e é renovada com o uso. O login aceita até 5 tentativas por minuto do mesmo IP.
 
 Toda Server Action e todo route handler novo deve chamar `requireSession()` (de `@/lib/auth/session`) no início. O proxy protege as páginas, mas não é a única barreira.
+
+### Testes de ponta a ponta
+
+Os testes de ponta a ponta usam o [Playwright](https://playwright.dev), no Chromium. As decisões estão em `docs/adr/0005-testes-de-ponta-a-ponta.md`.
+
+```sh
+make e2e
+```
+
+O comando:
+
+1. sobe o banco (`db-up`);
+2. instala o Chromium do Playwright, se faltar;
+3. prepara o banco `kairo_e2e` (`E2E_DATABASE_URL`): cria se não existir, aplica as migrações, limpa os dados e cria o usuário de teste;
+4. faz o `next build` e sobe o app com `next start` na porta 3100, ligado ao `kairo_e2e`;
+5. roda os testes.
+
+Os bancos `kairo` e `kairo_test` não são tocados, e o `make e2e` pode rodar com o `make dev` ligado na porta 3000. Cada execução faz um build novo, que leva de 30 s a 1 min.
+
+- **Primeira vez:** o `make e2e` baixa o Chromium (cerca de 300 MB, em `~/.cache/ms-playwright`). No Linux, se o navegador não abrir por falta de bibliotecas do sistema, instale-as com `pnpm exec playwright install-deps chromium` (pede `sudo`).
+- **Falhas:** o relatório fica em `playwright-report/`, com o print e o trace de cada teste que falhou. Para abrir: `pnpm exec playwright show-report`. No CI, o relatório fica como artefato do job `e2e` por 7 dias.
+- **Testes novos:** em `e2e/*.spec.ts`, partindo do usuário de `e2e/test-user.ts`. A preparação fica em `e2e/*.setup.ts`. Os testes rodam um de cada vez e dividem o mesmo banco, limpo no início da execução: quem precisa de dados cria no próprio teste.
 
 ### Interface
 
