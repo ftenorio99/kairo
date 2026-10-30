@@ -1,7 +1,7 @@
 # SPEC-12: Listas de tarefas
 
 **Issue:** #12 · **PRD:** F11 · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-10-30
+**Status:** aprovada · **Atualizada em:** 2026-10-30
 
 ## Contexto
 
@@ -168,3 +168,4 @@ O usuário cria, renomeia e exclui listas, põe cada tarefa em no máximo uma li
 ## Histórico
 
 - 2026-10-30: criação.
+- 2026-10-30: aprovada.
