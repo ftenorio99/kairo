@@ -328,4 +328,23 @@ describe("TaskForm e listas", () => {
       field.getAttribute("aria-describedby"),
     );
   });
+
+  it("com os detalhes fechados, abre os detalhes para mostrar o erro da lista", async () => {
+    create.mockResolvedValue({
+      ok: false,
+      errors: { listId: ["Lista não encontrada."] },
+    });
+    render(<TaskForm mode="create" lists={LISTS} defaultListId="l1" />);
+
+    type("Título", "Varrer");
+    click("Adicionar");
+
+    const field = await screen.findByLabelText("Lista");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Lista não encontrada.")).toHaveAttribute(
+      "id",
+      field.getAttribute("aria-describedby"),
+    );
+    expect(screen.getByLabelText("Título")).toHaveValue("Varrer");
+  });
 });

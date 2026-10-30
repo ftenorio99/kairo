@@ -98,6 +98,8 @@ export function TaskForm({
 
         if (!result.ok) {
           setErrors(result.errors);
+          // O erro da lista fica embaixo do campo "Lista", que só existe nos detalhes.
+          if (result.errors.listId) setShowDetails(true);
           return;
         }
 
