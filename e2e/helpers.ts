@@ -44,3 +44,38 @@ export function openTasks(page: Page) {
 export function openTask(page: Page, title: string) {
   return openTasks(page).getByRole("listitem").filter({ hasText: title });
 }
+
+// A gestão de listas fica num <details> "Gerenciar listas"; abre se estiver fechado.
+export function listManager(page: Page) {
+  return page.locator("details").filter({
+    has: page.locator("summary", { hasText: "Gerenciar listas" }),
+  });
+}
+
+async function openListManager(page: Page) {
+  const manager = listManager(page);
+  if ((await manager.getAttribute("open")) === null) {
+    await manager.locator("summary").click();
+  }
+  return manager;
+}
+
+// Cria uma lista pela gestão de listas e espera ela aparecer no filtro.
+export async function createList(page: Page, name: string) {
+  const manager = await openListManager(page);
+  await manager.getByLabel("Nova lista").fill(name);
+  await manager.getByRole("button", { name: "Criar lista" }).click();
+  await expect(listFilterLink(page, name)).toBeVisible();
+}
+
+// O item de uma lista na gestão de listas, já aberta.
+export async function managedList(page: Page, name: string) {
+  const manager = await openListManager(page);
+  return manager.getByRole("listitem").filter({ hasText: name });
+}
+
+export function listFilterLink(page: Page, name: string) {
+  return page
+    .getByRole("navigation", { name: "Filtrar por lista" })
+    .getByRole("link", { name, exact: true });
+}

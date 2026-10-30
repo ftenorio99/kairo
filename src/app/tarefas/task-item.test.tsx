@@ -7,6 +7,7 @@ import {
   reopenTask,
   updateTask,
 } from "@/app/actions/tasks";
+import type { TaskList } from "@/lib/lists/types";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
 import { SAVE_ERROR } from "./task-form";
@@ -33,6 +34,7 @@ const TASK: Task = {
   description: "Pelo aplicativo do banco",
   dueDate: "2026-11-13",
   dueTime: "09:30",
+  listId: null,
   completedAt: null,
   createdAt: new Date("2026-10-30T10:00:00Z"),
   updatedAt: new Date("2026-10-30T10:00:00Z"),
@@ -117,6 +119,7 @@ describe("TaskItem", () => {
         description: TASK.description,
         dueDate: TASK.dueDate,
         dueTime: TASK.dueTime,
+        listId: null,
       }),
     );
     await waitFor(() =>
@@ -200,5 +203,57 @@ describe("TaskItem", () => {
     fail(new Error("Não autenticado"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(SAVE_ERROR);
+  });
+});
+
+describe("TaskItem e listas", () => {
+  const LISTS: TaskList[] = [
+    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+  ];
+
+  it("mostra o nome da lista da tarefa", () => {
+    render(
+      <ul>
+        <TaskItem
+          task={{ ...TASK, listId: "l1" }}
+          today={TODAY}
+          lists={LISTS}
+        />
+      </ul>,
+    );
+
+    expect(screen.getByText("Casa")).toBeInTheDocument();
+    expect(screen.getByText("Lista:")).toHaveClass("sr-only");
+  });
+
+  it("não mostra lista quando a tarefa não tem, ou a lista não está entre as do usuário", () => {
+    render(
+      <ul>
+        <TaskItem task={TASK} today={TODAY} lists={LISTS} />
+        <TaskItem
+          task={{ ...TASK, id: "t2", listId: "excluida" }}
+          today={TODAY}
+          lists={LISTS}
+        />
+      </ul>,
+    );
+
+    expect(screen.queryByText("Lista:")).not.toBeInTheDocument();
+  });
+
+  it("passa as listas para o formulário de edição", () => {
+    render(
+      <ul>
+        <TaskItem
+          task={{ ...TASK, listId: "l1" }}
+          today={TODAY}
+          lists={LISTS}
+        />
+      </ul>,
+    );
+
+    click("Editar");
+
+    expect(screen.getByLabelText("Lista")).toHaveValue("l1");
   });
 });

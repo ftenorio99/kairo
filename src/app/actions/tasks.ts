@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import type { z } from "zod";
 
 import { requireSession } from "@/lib/auth/session";
+import { LIST_NOT_FOUND, ListNotFoundError } from "@/lib/lists/service";
 import {
   createTaskInput,
   fieldErrors,
@@ -23,6 +24,23 @@ const NOT_FOUND: ActionResult<never> = {
   errors: { id: ["Tarefa não encontrada."] },
 };
 
+const LIST_MISSING: ActionResult<never> = {
+  ok: false,
+  errors: { listId: [LIST_NOT_FOUND] },
+};
+
+// A lista escolhida sumiu (excluída em outra aba) ou não é do usuário: vira erro do campo.
+async function withList(
+  write: () => Promise<ActionResult<Task>>,
+): Promise<ActionResult<Task>> {
+  try {
+    return await write();
+  } catch (error) {
+    if (error instanceof ListNotFoundError) return LIST_MISSING;
+    throw error;
+  }
+}
+
 function found(result: Task | null): ActionResult<Task> {
   if (!result) return NOT_FOUND;
   refresh();
@@ -36,9 +54,11 @@ export async function createTask(
   const parsed = createTaskInput.safeParse(input);
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
 
-  const created = await service.createTask(session.user.id, parsed.data);
-  refresh();
-  return { ok: true, data: created };
+  return withList(async () => {
+    const created = await service.createTask(session.user.id, parsed.data);
+    refresh();
+    return { ok: true, data: created };
+  });
 }
 
 export async function updateTask(
@@ -49,7 +69,9 @@ export async function updateTask(
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
 
   const { id, ...fields } = parsed.data;
-  return found(await service.updateTask(session.user.id, id, fields));
+  return withList(async () =>
+    found(await service.updateTask(session.user.id, id, fields)),
+  );
 }
 
 async function changeTask(

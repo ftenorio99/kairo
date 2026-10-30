@@ -3,6 +3,7 @@ import { refresh } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireSession } from "@/lib/auth/session";
+import { ListNotFoundError } from "@/lib/lists/service";
 import * as service from "@/lib/tasks/service";
 import type { Task } from "@/lib/tasks/types";
 
@@ -38,6 +39,7 @@ const someTask: Task = {
   description: null,
   dueDate: null,
   dueTime: null,
+  listId: null,
   completedAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -161,6 +163,39 @@ describe("actions de tarefas", () => {
 
       expect(result.ok).toBe(false);
       expect(service.listTasks).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("lista", () => {
+    it("listTasks repassa o filtro de lista", async () => {
+      await listTasks({ status: "open", listId: null });
+
+      expect(service.listTasks).toHaveBeenCalledWith(USER_ID, {
+        status: "open",
+        listId: null,
+      });
+    });
+
+    it.each([
+      ["createTask", () => createTask({ title: "Ler", listId: "l1" })],
+      ["updateTask", () => updateTask({ id: "t1", listId: "l1" })],
+    ] as const)(
+      "%s responde 'Lista não encontrada.' no campo listId sem chamar refresh",
+      async (name, call) => {
+        serviceFn(name).mockRejectedValue(new ListNotFoundError());
+
+        expect(await call()).toEqual({
+          ok: false,
+          errors: { listId: ["Lista não encontrada."] },
+        });
+        expect(refresh).not.toHaveBeenCalled();
+      },
+    );
+
+    it("outros erros do serviço continuam lançando", async () => {
+      vi.mocked(service.createTask).mockRejectedValue(new Error("banco fora"));
+
+      await expect(createTask({ title: "Ler" })).rejects.toThrow("banco fora");
     });
   });
 

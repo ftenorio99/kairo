@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { completeTask, deleteTask, reopenTask } from "@/app/actions/tasks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import type { TaskList } from "@/lib/lists/types";
 import { formatDue } from "@/lib/tasks/format";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
@@ -15,13 +16,14 @@ type Mode = "view" | "edit" | "confirm-delete";
 type TaskItemProps = {
   task: Task;
   today: string;
+  lists?: TaskList[];
 };
 
 function firstError(errors: Record<string, string[]>) {
   return errors.id?.[0] ?? Object.values(errors)[0]?.[0] ?? SAVE_ERROR;
 }
 
-export function TaskItem({ task, today }: TaskItemProps) {
+export function TaskItem({ task, today, lists = [] }: TaskItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -29,6 +31,8 @@ export function TaskItem({ task, today }: TaskItemProps) {
   const completed = task.completedAt !== null;
   const due = formatDue(task.dueDate, task.dueTime, today);
   const dueDateTime = [task.dueDate, task.dueTime].filter(Boolean).join("T");
+  // Uma lista fora das do usuário (excluída em outra aba) não aparece.
+  const listName = lists.find((list) => list.id === task.listId)?.name;
 
   function run(action: () => Promise<ActionResult<Task>>) {
     setError(null);
@@ -48,6 +52,7 @@ export function TaskItem({ task, today }: TaskItemProps) {
         <TaskForm
           mode="edit"
           task={task}
+          lists={lists}
           onDone={() => setMode("view")}
           onCancel={() => setMode("view")}
         />
@@ -77,6 +82,12 @@ export function TaskItem({ task, today }: TaskItemProps) {
           >
             {task.title}
           </p>
+          {listName && (
+            <p className="text-sm wrap-anywhere text-muted-foreground">
+              <span className="sr-only">Lista: </span>
+              {listName}
+            </p>
+          )}
           {task.description && (
             <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
               {task.description}

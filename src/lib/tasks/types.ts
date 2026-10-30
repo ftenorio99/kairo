@@ -5,6 +5,7 @@ export type Task = {
   description: string | null;
   dueDate: string | null;
   dueTime: string | null;
+  listId: string | null;
   completedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

@@ -1,0 +1,218 @@
+import { eq, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { getDb } from "@/db";
+import { task, taskList, user } from "@/db/schema";
+import { completeTask, createTask, deleteTask } from "@/lib/tasks/service";
+import { resetAuthTables } from "@/test/db";
+
+import {
+  ListNameTakenError,
+  countListTasks,
+  createList,
+  deleteList,
+  getList,
+  listLists,
+  renameList,
+} from "./service";
+
+const OWNER = "user-owner";
+const OTHER = "user-other";
+
+async function rawList(id: string) {
+  const [row] = await getDb()
+    .select()
+    .from(taskList)
+    .where(eq(taskList.id, id));
+  return row;
+}
+
+async function rawTask(id: string) {
+  const [row] = await getDb().select().from(task).where(eq(task.id, id));
+  return row;
+}
+
+// Recua o updated_at gravado em um segundo e devolve o novo valor (veja tasks/service.db.test.ts).
+async function backdateList(id: string) {
+  const [row] = await getDb()
+    .update(taskList)
+    .set({ updatedAt: sql`${taskList.updatedAt} - interval '1 second'` })
+    .where(eq(taskList.id, id))
+    .returning();
+  return row.updatedAt;
+}
+
+async function backdateTask(id: string) {
+  const [row] = await getDb()
+    .update(task)
+    .set({ updatedAt: sql`${task.updatedAt} - interval '1 second'` })
+    .where(eq(task.id, id))
+    .returning();
+  return row.updatedAt;
+}
+
+function names(lists: { name: string }[]) {
+  return lists.map((item) => item.name);
+}
+
+describe("serviço de listas", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  describe("createList e listLists", () => {
+    it("grava a lista do usuário e lista em ordem alfabética, sem diferença de maiúsculas", async () => {
+      const created = await createList(OWNER, { name: "trabalho" });
+      await createList(OWNER, { name: "Casa" });
+      await createList(OWNER, { name: "compras" });
+      await createList(OTHER, { name: "Academia" });
+
+      expect(created).toMatchObject({ name: "trabalho" });
+      expect((await rawList(created.id)).userId).toBe(OWNER);
+      expect(names(await listLists(OWNER))).toEqual([
+        "Casa",
+        "compras",
+        "trabalho",
+      ]);
+    });
+
+    it("recusa nome repetido com outra caixa, mas aceita o mesmo nome em outro usuário", async () => {
+      await createList(OWNER, { name: "Casa" });
+
+      await expect(createList(OWNER, { name: "CASA" })).rejects.toBeInstanceOf(
+        ListNameTakenError,
+      );
+      await expect(createList(OTHER, { name: "Casa" })).resolves.toMatchObject({
+        name: "Casa",
+      });
+      expect(names(await listLists(OWNER))).toEqual(["Casa"]);
+    });
+
+    it("aceita o nome de uma lista excluída", async () => {
+      const old = await createList(OWNER, { name: "Casa" });
+      await deleteList(OWNER, old.id);
+
+      await expect(createList(OWNER, { name: "casa" })).resolves.toMatchObject({
+        name: "casa",
+      });
+    });
+  });
+
+  describe("renameList", () => {
+    it("muda o nome e renova updatedAt, mantendo as tarefas na lista", async () => {
+      const list = await createList(OWNER, { name: "Casa" });
+      const item = await createTask(OWNER, { title: "Lavar", listId: list.id });
+      const before = await backdateList(list.id);
+
+      const renamed = await renameList(OWNER, list.id, { name: "Lar" });
+
+      expect(renamed).toMatchObject({ id: list.id, name: "Lar" });
+      expect(renamed!.updatedAt.getTime()).toBeGreaterThan(before.getTime());
+      expect((await rawTask(item.id)).listId).toBe(list.id);
+    });
+
+    it("recusa o nome de outra lista do usuário, mas aceita trocar só a caixa da própria", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      await createList(OWNER, { name: "Compras" });
+
+      await expect(
+        renameList(OWNER, casa.id, { name: "compras" }),
+      ).rejects.toBeInstanceOf(ListNameTakenError);
+      await expect(
+        renameList(OWNER, casa.id, { name: "CASA" }),
+      ).resolves.toMatchObject({ name: "CASA" });
+    });
+  });
+
+  describe("deleteList", () => {
+    it("exclui a lista e solta as tarefas dela, abertas e concluídas, renovando updatedAt", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const compras = await createList(OWNER, { name: "Compras" });
+      const open = await createTask(OWNER, {
+        title: "aberta",
+        listId: casa.id,
+      });
+      const done = await createTask(OWNER, {
+        title: "concluída",
+        listId: casa.id,
+      });
+      await completeTask(OWNER, done.id);
+      const other = await createTask(OWNER, {
+        title: "de outra lista",
+        listId: compras.id,
+      });
+      const openBefore = await backdateTask(open.id);
+      const doneBefore = await backdateTask(done.id);
+      const otherBefore = await backdateTask(other.id);
+
+      const deleted = await deleteList(OWNER, casa.id);
+
+      expect(deleted).toMatchObject({ id: casa.id });
+      expect((await rawList(casa.id)).deletedAt).toBeInstanceOf(Date);
+      expect(await getList(OWNER, casa.id)).toBeNull();
+      expect(names(await listLists(OWNER))).toEqual(["Compras"]);
+
+      const openRow = await rawTask(open.id);
+      const doneRow = await rawTask(done.id);
+      expect(openRow.listId).toBeNull();
+      expect(doneRow.listId).toBeNull();
+      expect(openRow.updatedAt.getTime()).toBeGreaterThan(openBefore.getTime());
+      expect(doneRow.updatedAt.getTime()).toBeGreaterThan(doneBefore.getTime());
+
+      const otherRow = await rawTask(other.id);
+      expect(otherRow.listId).toBe(compras.id);
+      expect(otherRow.updatedAt).toEqual(otherBefore);
+    });
+
+    it("não muda nada com lista inexistente, excluída ou de outro usuário", async () => {
+      const theirs = await createList(OTHER, { name: "Casa" });
+      const item = await createTask(OTHER, { title: "x", listId: theirs.id });
+      const gone = await createList(OWNER, { name: "Velha" });
+      await deleteList(OWNER, gone.id);
+
+      expect(await deleteList(OWNER, theirs.id)).toBeNull();
+      expect(await deleteList(OWNER, gone.id)).toBeNull();
+      expect(await deleteList(OWNER, "nao-existe")).toBeNull();
+      expect(await renameList(OWNER, theirs.id, { name: "y" })).toBeNull();
+
+      expect((await rawList(theirs.id)).deletedAt).toBeNull();
+      expect((await rawTask(item.id)).listId).toBe(theirs.id);
+    });
+  });
+
+  describe("countListTasks", () => {
+    it("conta as abertas e as concluídas da lista, sem as excluídas", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      await createTask(OWNER, { title: "aberta", listId: casa.id });
+      const done = await createTask(OWNER, { title: "feita", listId: casa.id });
+      await completeTask(OWNER, done.id);
+      const removed = await createTask(OWNER, { title: "x", listId: casa.id });
+      await deleteTask(OWNER, removed.id);
+      await createTask(OWNER, { title: "sem lista" });
+
+      expect(await countListTasks(OWNER, casa.id)).toBe(2);
+    });
+
+    it("devolve null para lista de outro usuário ou excluída", async () => {
+      const theirs = await createList(OTHER, { name: "Casa" });
+      const gone = await createList(OWNER, { name: "Velha" });
+      await deleteList(OWNER, gone.id);
+
+      expect(await countListTasks(OWNER, theirs.id)).toBeNull();
+      expect(await countListTasks(OWNER, gone.id)).toBeNull();
+    });
+  });
+
+  it("excluir o usuário apaga as listas dele", async () => {
+    await createList(OTHER, { name: "Casa" });
+    await getDb().delete(user).where(eq(user.id, OTHER));
+
+    expect(await getDb().select().from(taskList)).toEqual([]);
+  });
+});
