@@ -103,7 +103,10 @@ Os bancos `kairo` e `kairo_test` não são tocados, e o `make e2e` pode rodar co
 
 - **Primeira vez:** o `make e2e` baixa o Chromium (cerca de 300 MB, em `~/.cache/ms-playwright`). No Linux, se o navegador não abrir por falta de bibliotecas do sistema, instale-as com `pnpm exec playwright install-deps chromium` (pede `sudo`).
 - **Falhas:** o relatório fica em `playwright-report/`, com o print e o trace de cada teste que falhou. Para abrir: `pnpm exec playwright show-report`. No CI, o relatório fica como artefato do job `e2e` por 7 dias.
-- **Testes novos:** em `e2e/*.spec.ts`, partindo do usuário de `e2e/test-user.ts`. A preparação fica em `e2e/*.setup.ts`. Os testes rodam um de cada vez e dividem o mesmo banco, limpo no início da execução: quem precisa de dados cria no próprio teste.
+- **Testes novos:** em `e2e/*.spec.ts`. A preparação fica em `e2e/*.setup.ts`, em dois projetos do Playwright que rodam antes dos testes: `setup` (banco e usuário) e `auth` (login).
+- **Sessão:** os testes já começam logados com o usuário de `e2e/test-user.ts`. O projeto `auth` faz login uma vez pela tela e salva a sessão em `playwright/.auth/user.json` (fora do git), o que respeita o limite de 5 logins por minuto. Para começar sem sessão, como o `e2e/login.spec.ts`, use `test.use({ storageState: { cookies: [], origins: [] } })` no topo do arquivo.
+- **Dados:** os testes rodam um de cada vez e dividem o mesmo banco, limpo só no início da execução. Cada teste cria os próprios dados, com títulos únicos (`uniqueTitle` e `createTask`, de `e2e/helpers.ts`), e não depende de outro teste. Ao conferir uma lista, compare só os itens que o teste criou.
+- **Celular:** para testar uma largura de celular, use `test.use({ viewport: { width: 360, height: 800 } })` num `test.describe`, como em `e2e/tasks.spec.ts`. A suíte inteira continua no Chromium de desktop.
 
 ### Interface
 
