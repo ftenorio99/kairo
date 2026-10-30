@@ -50,7 +50,7 @@ setup("prepara o banco e o usuário de teste", async () => {
   const db = getDb();
   try {
     await db.execute(
-      sql`truncate table "task", "verification", "session", "account", "user" cascade`,
+      sql`truncate table "task", "task_list", "verification", "session", "account", "user" cascade`,
     );
     await createOrResetUser(E2E_USER);
   } finally {
