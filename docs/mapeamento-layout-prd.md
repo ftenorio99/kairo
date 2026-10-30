@@ -8,19 +8,19 @@ Telas analisadas: Minhas Tarefas, Agenda & Calendário, Foco & Notas Detalhadas 
 
 ## 1. No layout e no PRD
 
-| Elemento do layout | F | Observação |
-|---|---|---|
-| Lista de tarefas com Hoje / Esta semana / Concluídas, checkbox e hora | F2, F4 | Ok |
-| Prioridade Alta/Média/Baixa | F12 | Uma tela usa "Normal" no lugar de "Média": padronizar |
-| Agenda com Dia / Semana / Mês | F4, F8 | O mês só aparece como minicalendário |
-| Tarefas do dia inteiro no topo da semana | F4 | Bate com "tarefas sem hora no topo do dia" |
-| Evento com horário, local e descrição | F3 | Ok |
-| Tema claro, escuro e automático | F16 | Ok |
-| Instalar PWA; versões desktop e mobile | F6 | Ok |
-| ⌘K para busca rápida | F15 | Só o atalho; falta a tela de resultados |
-| Campo de nova tarefa com chips +Hoje/+Amanhã | F13 | O PRD pede só título e caixa de entrada; os chips são extra |
-| Arrastar tarefa para um horário da grade | F17 (desejável) | O layout trata como central |
-| Subtarefas com progresso | F18 (desejável) | O layout dá destaque |
+| Elemento do layout                                                    | F               | Observação                                                  |
+| --------------------------------------------------------------------- | --------------- | ----------------------------------------------------------- |
+| Lista de tarefas com Hoje / Esta semana / Concluídas, checkbox e hora | F2, F4          | Ok                                                          |
+| Prioridade Alta/Média/Baixa                                           | F12             | Uma tela usa "Normal" no lugar de "Média": padronizar       |
+| Agenda com Dia / Semana / Mês                                         | F4, F8          | O mês só aparece como minicalendário                        |
+| Tarefas do dia inteiro no topo da semana                              | F4              | Bate com "tarefas sem hora no topo do dia"                  |
+| Evento com horário, local e descrição                                 | F3              | Ok                                                          |
+| Tema claro, escuro e automático                                       | F16             | Ok                                                          |
+| Instalar PWA; versões desktop e mobile                                | F6              | Ok                                                          |
+| ⌘K para busca rápida                                                  | F15             | Só o atalho; falta a tela de resultados                     |
+| Campo de nova tarefa com chips +Hoje/+Amanhã                          | F13             | O PRD pede só título e caixa de entrada; os chips são extra |
+| Arrastar tarefa para um horário da grade                              | F17 (desejável) | O layout trata como central                                 |
+| Subtarefas com progresso                                              | F18 (desejável) | O layout dá destaque                                        |
 
 ## 2. No layout e fora do PRD
 
@@ -39,40 +39,40 @@ Telas analisadas: Minhas Tarefas, Agenda & Calendário, Foco & Notas Detalhadas 
 
 ### Decisões do usuário
 
-| Item | Decisão | Efeito no PRD |
-|---|---|---|
-| Foco/Pomodoro (cronômetro, sessões, pausa de notificações) | Desejável pós-MVP | F nova desejável. A aba "Foco" sai do layout do MVP; a tela vira só o detalhe da tarefa |
-| Descrição/notas da tarefa | Incorporar à F2, em texto simples | F2 ganha descrição opcional em texto simples. Markdown fica para depois |
-| Tags além das listas | Descartar | Só listas (F11). O layout troca as tags pelo nome da lista |
-| Projetos/hierarquia | Descartar | — |
-| Status "Em andamento" | Descartar | Tarefa é aberta ou concluída |
-| Estimativa de duração | Junto com a F17 | F17 continua desejável e passa a incluir a estimativa. O banco de tarefas arrastáveis sai do layout do MVP |
-| Subtarefas | F18 continua desejável | Saem do layout do MVP |
-| Atalhos de teclado (⌘N, ⌘K, T, M, Esc) | Desejável | F nova desejável. ⌘K continua como entrada da busca (F15) |
-| Gestos no mobile (deslizar para concluir ou reagendar, puxar para atualizar) | Desejável | F nova desejável |
-| Reordenar tarefas arrastando | Desejável | F nova desejável |
-| Progresso do dia ("6 de 9") e saudação | Incorporar à F4 | F4 mostra concluídas/total do dia, sem análises de ritmo |
-| Densidade da lista e cor de destaque configuráveis | Descartar no MVP | — |
-| Link de reunião no evento | Descartar | O link vai no campo local ou na descrição (F3) |
+| Item                                                                         | Decisão                           | Efeito no PRD                                                                                              |
+| ---------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Foco/Pomodoro (cronômetro, sessões, pausa de notificações)                   | Desejável pós-MVP                 | F nova desejável. A aba "Foco" sai do layout do MVP; a tela vira só o detalhe da tarefa                    |
+| Descrição/notas da tarefa                                                    | Incorporar à F2, em texto simples | F2 ganha descrição opcional em texto simples. Markdown fica para depois                                    |
+| Tags além das listas                                                         | Descartar                         | Só listas (F11). O layout troca as tags pelo nome da lista                                                 |
+| Projetos/hierarquia                                                          | Descartar                         | —                                                                                                          |
+| Status "Em andamento"                                                        | Descartar                         | Tarefa é aberta ou concluída                                                                               |
+| Estimativa de duração                                                        | Junto com a F17                   | F17 continua desejável e passa a incluir a estimativa. O banco de tarefas arrastáveis sai do layout do MVP |
+| Subtarefas                                                                   | F18 continua desejável            | Saem do layout do MVP                                                                                      |
+| Atalhos de teclado (⌘N, ⌘K, T, M, Esc)                                       | Desejável                         | F nova desejável. ⌘K continua como entrada da busca (F15)                                                  |
+| Gestos no mobile (deslizar para concluir ou reagendar, puxar para atualizar) | Desejável                         | F nova desejável                                                                                           |
+| Reordenar tarefas arrastando                                                 | Desejável                         | F nova desejável                                                                                           |
+| Progresso do dia ("6 de 9") e saudação                                       | Incorporar à F4                   | F4 mostra concluídas/total do dia, sem análises de ritmo                                                   |
+| Densidade da lista e cor de destaque configuráveis                           | Descartar no MVP                  | —                                                                                                          |
+| Link de reunião no evento                                                    | Descartar                         | O link vai no campo local ou na descrição (F3)                                                             |
 
 As funcionalidades novas recebem IDs a partir de F21, sem renumerar as existentes.
 
 ## 3. No PRD e sem tela
 
-| F | Falta desenhar |
-|---|---|
-| F1 | Tela de login |
-| F3 | Formulário de criar e editar evento |
-| F5, F9 | Adicionar um ou mais lembretes a evento ou tarefa |
-| F7, F10 | Escolha de repetição e diálogo "só este / este e os próximos" |
-| F8 | Visão mensal completa |
-| F11 | Navegação e filtro por lista |
-| F13 | Caixa de entrada |
-| F14 | Confirmação do que a IA interpretou antes de salvar |
-| F15 | Resultados da busca |
-| F20 | Gerar, listar e revogar tokens de API nas configurações |
-| Requisito "sem conexão" | Aviso quando não houver internet |
-| Todas | Estados vazio, carregando e erro |
+| F                       | Falta desenhar                                                |
+| ----------------------- | ------------------------------------------------------------- |
+| F1                      | Tela de login                                                 |
+| F3                      | Formulário de criar e editar evento                           |
+| F5, F9                  | Adicionar um ou mais lembretes a evento ou tarefa             |
+| F7, F10                 | Escolha de repetição e diálogo "só este / este e os próximos" |
+| F8                      | Visão mensal completa                                         |
+| F11                     | Navegação e filtro por lista                                  |
+| F13                     | Caixa de entrada                                              |
+| F14                     | Confirmação do que a IA interpretou antes de salvar           |
+| F15                     | Resultados da busca                                           |
+| F20                     | Gerar, listar e revogar tokens de API nas configurações       |
+| Requisito "sem conexão" | Aviso quando não houver internet                              |
+| Todas                   | Estados vazio, carregando e erro                              |
 
 Essas telas são geradas aos poucos, na spec de cada issue com interface (ver [fabrica#42](https://github.com/ftenorio99/fabrica/issues/42)).
 
