@@ -29,6 +29,12 @@ const dueTime = z
   .regex(TIME_PATTERN, { error: "Use uma hora válida no formato HH:MM." })
   .nullable();
 
+// Lista da tarefa: null tira a tarefa da lista. A existência é conferida no serviço.
+const listId = z
+  .string({ error: "Lista não encontrada." })
+  .min(1, { error: "Lista não encontrada." })
+  .nullable();
+
 export const taskId = z
   .string({ error: "Tarefa não encontrada." })
   .min(1, { error: "Tarefa não encontrada." });
@@ -56,6 +62,7 @@ export const createTaskInput = z
     description: description.optional(),
     dueDate: dueDate.optional(),
     dueTime: dueTime.optional(),
+    listId: listId.optional(),
   })
   .refine(timeRequiresDate, timeRequiresDateError);
 
@@ -67,16 +74,19 @@ export const updateTaskInput = z
     description: description.optional(),
     dueDate: dueDate.optional(),
     dueTime: dueTime.optional(),
+    listId: listId.optional(),
   })
   .refine(timeRequiresDate, timeRequiresDateError);
 
+// listId ausente traz todas as tarefas; null, só as sem lista; um id, só as daquela lista.
 export const listTasksInput = z
-  .object({ status: taskStatus.default("open") })
+  .object({ status: taskStatus.default("open"), listId: listId.optional() })
   .default({ status: "open" });
 
 export type CreateTaskInput = z.output<typeof createTaskInput>;
 export type UpdateTaskInput = z.output<typeof updateTaskInput>;
 export type TaskStatus = z.output<typeof taskStatus>;
+export type ListTasksInput = z.output<typeof listTasksInput>;
 
 export function fieldErrors(error: z.ZodError): Record<string, string[]> {
   return z.flattenError(error).fieldErrors as Record<string, string[]>;

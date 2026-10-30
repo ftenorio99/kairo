@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/db";
 import { task, user } from "@/db/schema";
+import { ListNotFoundError, createList, deleteList } from "@/lib/lists/service";
 import { resetAuthTables } from "@/test/db";
 
 import {
@@ -254,6 +255,96 @@ describe("serviço de tarefas", () => {
         "primeira",
         "segunda",
       ]);
+    });
+  });
+
+  describe("listas", () => {
+    it("cria e edita com listId, e updateTask sem listId mantém a lista", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const compras = await createList(OWNER, { name: "Compras" });
+
+      const created = await createTask(OWNER, {
+        title: "Lavar",
+        listId: casa.id,
+      });
+      expect(created.listId).toBe(casa.id);
+      expect((await createTask(OWNER, { title: "solta" })).listId).toBeNull();
+
+      expect(
+        (await updateTask(OWNER, created.id, { title: "Lavar a louça" }))!
+          .listId,
+      ).toBe(casa.id);
+      expect(
+        (await updateTask(OWNER, created.id, { listId: compras.id }))!.listId,
+      ).toBe(compras.id);
+      expect(
+        (await updateTask(OWNER, created.id, { listId: null }))!.listId,
+      ).toBeNull();
+    });
+
+    it("recusa a lista de outro usuário, a excluída e a inexistente, sem gravar", async () => {
+      const theirs = await createList(OTHER, { name: "Casa" });
+      const gone = await createList(OWNER, { name: "Velha" });
+      await deleteList(OWNER, gone.id);
+      const mine = await createTask(OWNER, { title: "minha" });
+
+      for (const listId of [theirs.id, gone.id, "nao-existe"]) {
+        await expect(
+          createTask(OWNER, { title: "x", listId }),
+        ).rejects.toBeInstanceOf(ListNotFoundError);
+        await expect(
+          updateTask(OWNER, mine.id, { title: "mudou", listId }),
+        ).rejects.toBeInstanceOf(ListNotFoundError);
+      }
+
+      expect(titles(await listTasks(OWNER, { status: "open" }))).toEqual([
+        "minha",
+      ]);
+      expect((await rawTask(mine.id)).listId).toBeNull();
+    });
+
+    it("filtra por lista, por sem lista ou traz todas, mantendo a ordem", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const compras = await createList(OWNER, { name: "Compras" });
+      await createTask(OWNER, { title: "casa sem data", listId: casa.id });
+      await createTask(OWNER, {
+        title: "casa dia 10",
+        dueDate: "2026-11-10",
+        listId: casa.id,
+      });
+      await createTask(OWNER, { title: "compras", listId: compras.id });
+      await createTask(OWNER, { title: "solta", dueDate: "2026-11-09" });
+      const done = await createTask(OWNER, {
+        title: "casa feita",
+        listId: casa.id,
+      });
+      await completeTask(OWNER, done.id);
+      await completeTask(
+        OWNER,
+        (await createTask(OWNER, { title: "solta feita" })).id,
+      );
+      await createTask(OTHER, { title: "do outro" });
+
+      expect(
+        titles(await listTasks(OWNER, { status: "open", listId: casa.id })),
+      ).toEqual(["casa dia 10", "casa sem data"]);
+      expect(
+        titles(await listTasks(OWNER, { status: "open", listId: null })),
+      ).toEqual(["solta"]);
+      expect(titles(await listTasks(OWNER, { status: "open" }))).toEqual([
+        "solta",
+        "casa dia 10",
+        "casa sem data",
+        "compras",
+      ]);
+      expect(
+        titles(
+          await listTasks(OWNER, { status: "completed", listId: casa.id }),
+        ),
+      ).toEqual(["casa feita"]);
+      expect(
+        titles(await listTasks(OWNER, { status: "completed", listId: null })),
+      ).toEqual(["solta feita"]);
     });
   });
 
