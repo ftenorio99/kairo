@@ -1,7 +1,7 @@
 # SPEC-22: Testes de ponta a ponta das telas de tarefas
 
 **Issue:** #22 · **PRD:** F2 · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-10-30
+**Status:** aprovada · **Atualizada em:** 2026-10-30
 
 ## Contexto
 
@@ -120,3 +120,4 @@ Os testes partem de uma sessão já aberta, criada uma vez por execução, e cad
 ## Histórico
 
 - 2026-10-30: criação.
+- 2026-10-30: aprovada.
