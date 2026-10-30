@@ -1,7 +1,7 @@
 # SPEC-19: Configurar Playwright com make e2e, CI e teste do login
 
 **Issue:** #19 · **PRD:** F1 (teste do login) e a stack do PRD (Playwright) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-10-29
+**Status:** aprovada · **Atualizada em:** 2026-10-30
 
 ## Contexto
 
@@ -123,3 +123,4 @@ Fluxo coberto pelo teste do login (`e2e/login.spec.ts`):
 ## Histórico
 
 - 2026-10-29: criação.
+- 2026-10-30: aprovada.

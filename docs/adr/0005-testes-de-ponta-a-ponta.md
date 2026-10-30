@@ -1,6 +1,6 @@
 # ADR 0005: Testes de ponta a ponta com Playwright contra o build de produção e banco próprio
 
-**Status:** proposto · **Data:** 2026-10-29 · **Origem:** issue #19
+**Status:** aceito · **Data:** 2026-10-29 · **Origem:** issue #19
 
 ## Contexto
 
