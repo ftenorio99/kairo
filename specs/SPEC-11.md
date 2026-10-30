@@ -1,7 +1,7 @@
 # SPEC-11: Telas de tarefas: criar, editar, concluir e excluir
 
 **Issue:** #11 · **PRD:** F2 (prepara F4, F6, F11 e F12) · **Classe:** implementacao-simples · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-10-29
+**Status:** aprovada · **Atualizada em:** 2026-10-30
 
 ## Contexto
 
@@ -165,3 +165,4 @@ O usuário logado abre `/tarefas` e consegue ver, criar, editar, concluir, reabr
 ## Histórico
 
 - 2026-10-29: criação, com o Playwright fora desta issue (2ª rodada de triagem, #19).
+- 2026-10-30: spec aprovada.
