@@ -13,4 +13,13 @@ describe("página inicial", () => {
       screen.getByRole("heading", { level: 1, name: "kairo" }),
     ).toBeInTheDocument();
   });
+
+  it("tem um link para a lista de tarefas", () => {
+    render(<Home />);
+
+    expect(screen.getByRole("link", { name: "Tarefas" })).toHaveAttribute(
+      "href",
+      "/tarefas",
+    );
+  });
 });

@@ -1,9 +1,15 @@
+import Link from "next/link";
+
 import { SignOutButton } from "@/components/sign-out-button";
+import { buttonVariants } from "@/components/ui/button";
 
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col">
-      <header className="flex justify-end p-4">
+      <header className="flex justify-end gap-2 p-4">
+        <Link href="/tarefas" className={buttonVariants({ variant: "ghost" })}>
+          Tarefas
+        </Link>
         <SignOutButton />
       </header>
       <div className="flex flex-1 items-center justify-center">
