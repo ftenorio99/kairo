@@ -50,55 +50,55 @@ colors:
   surface-variant: "#dae2fd"
 typography:
   headline-xl:
-    fontFamily: Plus Jakarta Sans
+    fontFamily: IBM Plex Sans
     fontSize: 2.25rem
     fontWeight: "700"
     lineHeight: 2.75rem
     letterSpacing: -0.025em
   headline-lg:
-    fontFamily: Plus Jakarta Sans
+    fontFamily: IBM Plex Sans
     fontSize: 1.75rem
     fontWeight: "600"
     lineHeight: 2.25rem
     letterSpacing: -0.02em
   headline-lg-mobile:
-    fontFamily: Plus Jakarta Sans
+    fontFamily: IBM Plex Sans
     fontSize: 1.375rem
     fontWeight: "600"
     lineHeight: 1.875rem
     letterSpacing: -0.015em
   title-md:
-    fontFamily: Plus Jakarta Sans
+    fontFamily: IBM Plex Sans
     fontSize: 1.125rem
     fontWeight: "600"
     lineHeight: 1.625rem
     letterSpacing: -0.015em
   body-lg:
-    fontFamily: Inter
+    fontFamily: IBM Plex Sans
     fontSize: 1rem
     fontWeight: "400"
     lineHeight: 1.5rem
     letterSpacing: -0.011em
   body-md:
-    fontFamily: Inter
+    fontFamily: IBM Plex Sans
     fontSize: 0.875rem
     fontWeight: "400"
     lineHeight: 1.375rem
     letterSpacing: -0.006em
   body-sm:
-    fontFamily: Inter
+    fontFamily: IBM Plex Sans
     fontSize: 0.75rem
     fontWeight: "400"
     lineHeight: 1.125rem
     letterSpacing: 0em
   label-md:
-    fontFamily: Inter
+    fontFamily: IBM Plex Sans
     fontSize: 0.875rem
     fontWeight: "500"
     lineHeight: 1.25rem
     letterSpacing: -0.006em
   label-sm:
-    fontFamily: Inter
+    fontFamily: IBM Plex Sans
     fontSize: 0.6875rem
     fontWeight: "600"
     lineHeight: 0.875rem
@@ -154,7 +154,11 @@ O modo escuro (F16) deriva desta paleta; seus valores são definidos na spec da 
 
 ## Tipografia
 
-**Plus Jakarta Sans** nos títulos e âncoras de visualização (cabeçalhos de listas, datas da agenda, números) e **Inter** em tarefas, campos e metadados.
+**IBM Plex Sans** em tudo: títulos, tarefas, campos e metadados. A hierarquia vem do tamanho e do peso, não de uma segunda família.
+
+- **Por que não Plus Jakarta Sans + Inter (escolha original do Stitch):** as duas estão entre as fontes mais repetidas em interfaces geradas por IA, e o detector do Impeccable as aponta (`overused-font`), assim como a Geist do scaffold. Decisão do usuário em 2026-10-30, depois do piloto registrado na [fabrica#45](https://github.com/ftenorio99/fabrica/issues/45).
+- **Números:** horários, datas e contadores usam algarismos tabulares (`font-variant-numeric: tabular-nums`), para alinharem na agenda e na lista.
+- **Carregamento:** só os pesos usados (400, 500, 600 e 700), via `next/font`.
 
 - **Títulos e painéis:** `headline-xl` no calendário expandido; `headline-lg-mobile` no celular.
 - **Itens de lista:** título da tarefa em `body-md` peso 500 quando aberta; quando concluída, `body-md` regular, tachado e com opacidade de 45%.
