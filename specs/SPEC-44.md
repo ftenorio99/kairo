@@ -1,7 +1,7 @@
 # SPEC-44: Deploy automático da homologação a cada merge na `main`
 
 **Issue:** #44 · **PRD:** base (item 25, M3) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-04
+**Status:** aprovada · **Atualizada em:** 2026-11-04
 
 ## Contexto
 
@@ -159,3 +159,4 @@ Depois de todo merge na `main` com o CI verde, a homologação passa a rodar `ka
 ## Histórico
 
 - 2026-11-04: criação.
+- 2026-11-04: aprovada.
