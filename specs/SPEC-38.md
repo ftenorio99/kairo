@@ -1,7 +1,7 @@
 # SPEC-38: Ambiente de homologação no Hetzner em Docker, com acesso restrito e deploy manual
 
 **Issue:** #38 · **PRD:** base (item 24 do fatiamento, M3) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-04
+**Status:** aprovada · **Atualizada em:** 2026-11-04
 
 ## Contexto
 
@@ -149,3 +149,4 @@ O registro DNS `kairo-homolog.blackboxinovacao.com.br` (A, `135.181.47.220`, sem
 ## Histórico
 
 - 2026-11-04: criação.
+- 2026-11-04: aprovada.

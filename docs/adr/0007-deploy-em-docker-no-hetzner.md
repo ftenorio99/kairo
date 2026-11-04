@@ -1,6 +1,6 @@
 # ADR 0007: Deploy em Docker no Hetzner (imagem arm64 gerada fora do servidor, atrás do Nginx Proxy Manager)
 
-**Status:** proposto · **Data:** 2026-11-04 · **Origem:** issue #38
+**Status:** aceito · **Data:** 2026-11-04 · **Origem:** issue #38
 
 ## Contexto
 
