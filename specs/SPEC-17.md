@@ -1,7 +1,7 @@
 # SPEC-17: Visão do dia e da semana com eventos e tarefas juntos
 
 **Issue:** #17 · **PRD:** F4 (base para F8 e para a recorrência dos itens 14 a 16) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-04
+**Status:** aprovada · **Atualizada em:** 2026-11-04
 
 ## Contexto
 
@@ -264,3 +264,4 @@ A página inicial `/` mostra o dia (hoje, por padrão), com os eventos e as tare
 ## Histórico
 
 - 2026-11-04: criação, com as decisões da triagem (semana de segunda a domingo, atrasadas só em hoje).
+- 2026-11-04: aprovada.
