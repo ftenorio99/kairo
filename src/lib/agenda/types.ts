@@ -1,0 +1,30 @@
+import type { CalendarEvent } from "@/lib/events/types";
+import type { Task } from "@/lib/tasks/types";
+
+// Um item da agenda num dia. A key ("<kind>:<id>:<data>") é única por dia, porque um
+// evento de vários dias aparece em cada dia que ocupa.
+export type AgendaItem =
+  | { kind: "event"; key: string; event: CalendarEvent; timeLabel: string }
+  | { kind: "task"; key: string; task: Task; timeLabel: string | null };
+
+export type AgendaDay = {
+  date: string;
+  items: AgendaItem[];
+  // Tarefas com vencimento no dia: concluídas e total. Eventos não contam.
+  progress: { completed: number; total: number };
+};
+
+export type DayAgenda = {
+  // "Hoje" usado no filtro, calculado uma vez no servidor (America/Sao_Paulo).
+  today: string;
+  day: AgendaDay;
+  // Só preenchido quando o dia é hoje.
+  overdue: Task[];
+};
+
+export type WeekAgenda = {
+  today: string;
+  // Segunda-feira da semana.
+  start: string;
+  days: AgendaDay[];
+};

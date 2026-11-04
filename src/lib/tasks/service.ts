@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  between,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+} from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
@@ -102,6 +112,54 @@ export async function listTasks(
             asc(task.createdAt),
           );
 
+  return rows.map(toTask);
+}
+
+// Tarefas abertas e concluídas com vencimento entre `from` e `to`, inclusive (agenda, SPEC-17).
+export async function listTasksInRange(
+  userId: string,
+  from: string,
+  to: string,
+): Promise<Task[]> {
+  const rows = await getDb()
+    .select()
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        isNull(task.deletedAt),
+        between(task.dueDate, from, to),
+      ),
+    )
+    .orderBy(
+      asc(task.dueDate),
+      sql`${task.dueTime} asc nulls first`,
+      asc(task.createdAt),
+    );
+  return rows.map(toTask);
+}
+
+// Abertas que venceram antes de `today`: por vencimento, as sem hora antes, depois a criação.
+export async function listOverdueTasks(
+  userId: string,
+  today: string,
+): Promise<Task[]> {
+  const rows = await getDb()
+    .select()
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        isNull(task.deletedAt),
+        isNull(task.completedAt),
+        lt(task.dueDate, today),
+      ),
+    )
+    .orderBy(
+      asc(task.dueDate),
+      sql`${task.dueTime} asc nulls first`,
+      asc(task.createdAt),
+    );
   return rows.map(toTask);
 }
 

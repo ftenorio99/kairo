@@ -1,0 +1,68 @@
+import Link from "next/link";
+
+import { buttonVariants } from "@/components/ui/button";
+import { addDays } from "@/lib/agenda/dates";
+import { formatWeekTitle } from "@/lib/agenda/format";
+import type { WeekAgenda } from "@/lib/agenda/types";
+import { formatDue } from "@/lib/tasks/format";
+
+import { AgendaList, Progress } from "./agenda-list";
+import { dayHref, weekHref } from "./routes";
+
+const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
+
+// Visão da semana (SPEC-17): segunda a domingo, um bloco por dia, sem as atrasadas.
+export function WeekView({ agenda }: { agenda: WeekAgenda }) {
+  const { today, start, days } = agenda;
+  const end = addDays(start, 6);
+  // "Ver dia" vai para hoje quando hoje está na semana; senão, para a segunda.
+  const focus = today >= start && today <= end ? today : start;
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight">
+          {formatWeekTitle(start, today)}
+        </h2>
+        <nav
+          aria-label="Navegar entre semanas"
+          className="flex flex-wrap gap-2"
+        >
+          <Link href={weekHref(addDays(start, -7))} className={NAV_LINK}>
+            Semana anterior
+          </Link>
+          <Link href="/semana" className={NAV_LINK}>
+            Esta semana
+          </Link>
+          <Link href={weekHref(addDays(start, 7))} className={NAV_LINK}>
+            Próxima semana
+          </Link>
+          <Link href={dayHref(focus)} className={NAV_LINK}>
+            Ver dia
+          </Link>
+        </nav>
+      </div>
+
+      {days.map((day) => {
+        const label = formatDue(day.date, null, today)!;
+        return (
+          <section key={day.date} aria-label={label} className="space-y-2">
+            <h3 className="font-medium">
+              <Link
+                href={dayHref(day.date)}
+                className="underline-offset-4 hover:underline"
+              >
+                {label}
+              </Link>
+              {day.date === today && (
+                <span className="ml-2 text-sm text-muted-foreground">Hoje</span>
+              )}
+            </h3>
+            <Progress progress={day.progress} />
+            <AgendaList items={day.items} empty="Nada." />
+          </section>
+        );
+      })}
+    </div>
+  );
+}

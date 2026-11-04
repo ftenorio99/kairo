@@ -1,0 +1,2 @@
+CREATE INDEX "task_user_due_date_idx" ON "task" USING btree ("user_id","due_date");--> statement-breakpoint
+CREATE INDEX "event_user_dates_idx" ON "event" USING btree ("user_id","start_date","end_date");

@@ -40,6 +40,12 @@ export const event = pgTable(
   },
   (table) => [
     index("event_user_id_idx").on(table.userId),
+    // Eventos que ocupam algum dia de um intervalo, na agenda (SPEC-17).
+    index("event_user_dates_idx").on(
+      table.userId,
+      table.startDate,
+      table.endDate,
+    ),
     // As duas horas existem juntas (evento com hora) ou faltam juntas (dia inteiro).
     check(
       "event_times_together",

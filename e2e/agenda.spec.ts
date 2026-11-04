@@ -1,0 +1,151 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { addDays } from "@/lib/agenda/dates";
+import { todayInSaoPaulo } from "@/lib/tasks/format";
+
+import { createEvent, createTask, uniqueTitle } from "./helpers";
+
+// Os testes dividem o banco (ADR 0005): cada um usa datas próprias em 2099 e procura só
+// os itens que criou, pelo título único.
+
+function dayItems(page: Page) {
+  return page
+    .getByRole("region", { name: "Itens do dia" })
+    .getByRole("listitem");
+}
+
+async function expectNoHorizontalScroll(page: Page) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}
+
+test("mostra os itens do dia em ordem e atualiza o progresso ao concluir", async ({
+  page,
+}) => {
+  const day = "2099-05-12";
+  const timedTask = uniqueTitle("Tarefa 10h");
+  const untimedTask = uniqueTitle("Tarefa sem hora");
+  const timedEvent = uniqueTitle("Evento 9h");
+  const allDayEvent = uniqueTitle("Evento dia inteiro");
+
+  await page.goto("/tarefas");
+  await createTask(page, { title: timedTask, dueDate: day, dueTime: "10:00" });
+  await createTask(page, { title: untimedTask, dueDate: day });
+
+  await page.goto("/eventos");
+  await createEvent(page, {
+    title: timedEvent,
+    startDate: day,
+    startTime: "09:00",
+  });
+  await createEvent(page, { title: allDayEvent, startDate: day });
+
+  await page.goto(`/?dia=${day}`);
+  await expect(
+    page.getByRole("heading", { level: 2, name: "ter., 12 de mai. de 2099" }),
+  ).toBeVisible();
+
+  const texts = await dayItems(page).allInnerTexts();
+  const position = (title: string) =>
+    texts.findIndex((text) => text.includes(title));
+  expect(
+    [allDayEvent, untimedTask, timedEvent, timedTask].map(position),
+  ).toEqual([0, 1, 2, 3]);
+  await expect(dayItems(page).nth(0)).toContainText("Dia inteiro");
+  await expect(dayItems(page).nth(2)).toContainText("09:00–10:00");
+
+  await expect(page.getByText("0 de 2 tarefas concluídas")).toBeVisible();
+  await page.getByRole("checkbox", { name: `Concluir ${untimedTask}` }).click();
+  await expect(page.getByText("1 de 2 tarefas concluídas")).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: `Reabrir ${untimedTask}` }),
+  ).toBeVisible();
+});
+
+test("uma tarefa aberta de ontem aparece nas atrasadas de hoje e não em outro dia", async ({
+  page,
+}) => {
+  const today = todayInSaoPaulo();
+  const title = uniqueTitle("Atrasada");
+
+  await page.goto("/tarefas");
+  await createTask(page, { title, dueDate: addDays(today, -1) });
+
+  await page.goto("/");
+  const overdue = page.getByRole("region", { name: "Atrasadas" });
+  await expect(overdue.getByText(title)).toBeVisible();
+  await expect(
+    overdue.getByRole("heading", { name: /^Atrasadas \(\d+\)$/ }),
+  ).toBeVisible();
+
+  await page.goto(`/?dia=${addDays(today, 1)}`);
+  await expect(page.getByText(title)).toHaveCount(0);
+});
+
+test("um evento de 3 dias aparece em cada um dos 3 dias da semana", async ({
+  page,
+}) => {
+  const title = uniqueTitle("Viagem");
+
+  await page.goto("/eventos");
+  await createEvent(page, {
+    title,
+    startDate: "2099-05-20",
+    endDate: "2099-05-22",
+  });
+
+  await page.goto("/semana?dia=2099-05-20");
+  await expect(
+    page.getByRole("heading", { level: 2, name: "18 a 24 de mai. de 2099" }),
+  ).toBeVisible();
+  for (const day of [
+    "qua., 20 de mai. de 2099",
+    "qui., 21 de mai. de 2099",
+    "sex., 22 de mai. de 2099",
+  ]) {
+    await expect(
+      page.getByRole("region", { name: day }).getByText(title),
+    ).toBeVisible();
+  }
+  await expect(
+    page
+      .getByRole("region", { name: "sáb., 23 de mai. de 2099" })
+      .getByText(title),
+  ).toHaveCount(0);
+
+  await page.getByRole("link", { name: "qui., 21 de mai. de 2099" }).click();
+  await expect(page).toHaveURL("/?dia=2099-05-21");
+  await expect(dayItems(page).filter({ hasText: title })).toContainText(
+    "Dia inteiro",
+  );
+});
+
+test.describe("em 360 px de largura", () => {
+  test.use({ viewport: { width: 360, height: 800 } });
+
+  test("o dia e a semana não têm rolagem horizontal", async ({ page }) => {
+    const title = `${uniqueTitle("Longo")} ${"x".repeat(150)}`;
+    await page.goto("/tarefas");
+    await createTask(page, { title, dueDate: "2099-06-02", dueTime: "08:00" });
+
+    await page.goto("/?dia=2099-06-02");
+    await expect(page.getByText(title)).toBeVisible();
+    await expectNoHorizontalScroll(page);
+
+    await page.goto("/semana?dia=2099-06-02");
+    await expect(page.getByText(title)).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  });
+});
+
+test.describe("sem sessão", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("/semana leva para o login", async ({ page }) => {
+    await page.goto("/semana");
+    await expect(page).toHaveURL("/login");
+  });
+});

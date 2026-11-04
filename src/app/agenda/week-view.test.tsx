@@ -1,0 +1,89 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { buildDays } from "@/lib/agenda/build";
+import type { WeekAgenda } from "@/lib/agenda/types";
+
+import { someEvent } from "./fixtures";
+import { WeekView } from "./week-view";
+
+vi.mock("@/app/actions/tasks", () => ({
+  completeTask: vi.fn(),
+  reopenTask: vi.fn(),
+}));
+
+const TODAY = "2026-11-10";
+
+function week(start: string, today = TODAY): WeekAgenda {
+  const end = new Date(`${start}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 6);
+  return {
+    today,
+    start,
+    days: buildDays(
+      start,
+      end.toISOString().slice(0, 10),
+      [
+        someEvent({
+          title: "Viagem",
+          allDay: true,
+          startDate: "2026-11-12",
+          startTime: null,
+          endDate: "2026-11-14",
+          endTime: null,
+        }),
+      ],
+      [],
+    ),
+  };
+}
+
+function link(name: string) {
+  return screen.getByRole("link", { name });
+}
+
+describe("WeekView", () => {
+  it("mostra os 7 dias de segunda a domingo, com os cabeçalhos levando ao dia", () => {
+    render(<WeekView agenda={week("2026-11-09")} />);
+
+    expect(
+      screen.getByRole("heading", { name: "9 a 15 de nov." }),
+    ).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading", { level: 3 });
+    expect(headings).toHaveLength(7);
+    expect(headings[0]).toHaveTextContent("seg., 9 de nov.");
+    expect(headings[6]).toHaveTextContent("dom., 15 de nov.");
+    expect(link("seg., 9 de nov.")).toHaveAttribute("href", "/?dia=2026-11-09");
+  });
+
+  it("marca hoje e põe o evento de 3 dias em cada dia", () => {
+    render(<WeekView agenda={week("2026-11-09")} />);
+
+    const tuesday = screen.getByRole("region", { name: "ter., 10 de nov." });
+    expect(within(tuesday).getByText("Hoje")).toBeInTheDocument();
+    expect(within(tuesday).getByText("Nada.")).toBeInTheDocument();
+    expect(screen.getAllByText("Viagem")).toHaveLength(3);
+  });
+
+  it("navega entre semanas e leva ao dia de hoje", () => {
+    render(<WeekView agenda={week("2026-11-09")} />);
+
+    expect(link("Semana anterior")).toHaveAttribute(
+      "href",
+      "/semana?dia=2026-11-02",
+    );
+    expect(link("Esta semana")).toHaveAttribute("href", "/semana");
+    expect(link("Próxima semana")).toHaveAttribute(
+      "href",
+      "/semana?dia=2026-11-16",
+    );
+    expect(link("Ver dia")).toHaveAttribute("href", "/?dia=2026-11-10");
+  });
+
+  it("numa semana sem hoje, 'Ver dia' leva à segunda e nenhum dia é marcado", () => {
+    render(<WeekView agenda={week("2026-11-16")} />);
+
+    expect(link("Ver dia")).toHaveAttribute("href", "/?dia=2026-11-16");
+    expect(screen.queryByText("Hoje")).not.toBeInTheDocument();
+  });
+});

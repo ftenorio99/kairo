@@ -44,6 +44,8 @@ export const task = pgTable(
   (table) => [
     index("task_user_id_idx").on(table.userId),
     index("task_list_id_idx").on(table.listId),
+    // Tarefas por intervalo de vencimento e atrasadas, na agenda (SPEC-17).
+    index("task_user_due_date_idx").on(table.userId, table.dueDate),
     check(
       "task_due_time_requires_date",
       sql`${table.dueTime} is null or ${table.dueDate} is not null`,

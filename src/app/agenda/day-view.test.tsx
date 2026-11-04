@@ -1,0 +1,127 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { DayAgenda } from "@/lib/agenda/types";
+
+import { DayView } from "./day-view";
+import { someEvent, someTask } from "./fixtures";
+
+vi.mock("@/app/actions/tasks", () => ({
+  completeTask: vi.fn(),
+  reopenTask: vi.fn(),
+}));
+
+const TODAY = "2026-11-10";
+
+function agenda(overrides: Partial<DayAgenda> = {}): DayAgenda {
+  return {
+    today: TODAY,
+    day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
+    overdue: [],
+    ...overrides,
+  };
+}
+
+function link(name: string) {
+  return screen.getByRole("link", { name });
+}
+
+describe("DayView", () => {
+  it("mostra o título de hoje e a navegação", () => {
+    render(<DayView agenda={agenda()} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Hoje · ter., 10 de nov." }),
+    ).toBeInTheDocument();
+    expect(link("Dia anterior")).toHaveAttribute("href", "/?dia=2026-11-09");
+    expect(link("Hoje")).toHaveAttribute("href", "/");
+    expect(link("Próximo dia")).toHaveAttribute("href", "/?dia=2026-11-11");
+    expect(link("Ver semana")).toHaveAttribute(
+      "href",
+      "/semana?dia=2026-11-10",
+    );
+  });
+
+  it("mostra só a data num dia que não é hoje", () => {
+    render(
+      <DayView
+        agenda={agenda({
+          day: {
+            date: "2026-11-13",
+            items: [],
+            progress: { completed: 0, total: 0 },
+          },
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "sex., 13 de nov." }),
+    ).toBeInTheDocument();
+  });
+
+  it("mostra 'Nada para este dia.' e esconde o progresso num dia vazio", () => {
+    render(<DayView agenda={agenda()} />);
+
+    expect(screen.getByText("Nada para este dia.")).toBeInTheDocument();
+    expect(screen.queryByText(/concluíd/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Atrasadas" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra os itens na ordem recebida e o progresso", () => {
+    render(
+      <DayView
+        agenda={agenda({
+          day: {
+            date: TODAY,
+            items: [
+              {
+                kind: "event",
+                key: "event:e1",
+                event: someEvent(),
+                timeLabel: "09:00–10:00",
+              },
+              {
+                kind: "task",
+                key: "task:t1",
+                task: someTask({ completedAt: new Date() }),
+                timeLabel: "11:00",
+              },
+            ],
+            progress: { completed: 1, total: 3 },
+          },
+        })}
+      />,
+    );
+
+    const items = within(
+      screen.getByRole("region", { name: "Itens do dia" }),
+    ).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Dentista"),
+      expect.stringContaining("Pagar a conta"),
+    ]);
+    expect(screen.getByText("1 de 3 tarefas concluídas")).toBeInTheDocument();
+  });
+
+  it("mostra as atrasadas com a data do vencimento", () => {
+    render(
+      <DayView
+        agenda={agenda({
+          overdue: [
+            someTask({ id: "a", title: "Atrasada", dueDate: "2026-11-06" }),
+          ],
+        })}
+      />,
+    );
+
+    const overdue = screen.getByRole("region", { name: "Atrasadas" });
+    expect(
+      within(overdue).getByRole("heading", { name: "Atrasadas (1)" }),
+    ).toBeInTheDocument();
+    expect(within(overdue).getByText("Atrasada")).toBeInTheDocument();
+    expect(within(overdue).getByText("sex., 6 de nov.")).toBeInTheDocument();
+  });
+});
