@@ -2,7 +2,7 @@
 
 **Status:** aceito · **Data:** 2026-10-28 · **Origem:** issue #2
 
-> **Atualização (2026-11-04):** o Node passou de 24 para 26, a LTS atual, no `.nvmrc`, no `engines` e no `@types/node`. A decisão continua a mesma: fixar a LTS ativa nos dois lugares.
+> **Atualização (2026-11-04):** o Node passou de 24 para 26, a LTS atual, no `.nvmrc`, no `engines` e no `@types/node`. A decisão continua a mesma: fixar a LTS ativa nos dois lugares. Como o Node deixou de trazer o Corepack a partir da versão 25, ele agora é instalado à parte (`npm install -g corepack`).
 
 ## Contexto
 
@@ -27,4 +27,4 @@ Usar pnpm com a versão fixada em `packageManager` e o `pnpm-lock.yaml` versiona
 - Toda dependência nova entra com `pnpm add` e o lockfile atualizado no mesmo commit.
 - Importações internas usam `@/...` em vez de caminhos relativos longos.
 - `make lint` fica um pouco mais lento por causa do `tsc`, em troca de pegar erros de tipo em todo PR.
-- Quem desenvolve precisa do Node da `.nvmrc` e do pnpm (via `corepack enable`) instalados.
+- Quem desenvolve precisa do Node da `.nvmrc` e do pnpm (via `npm install -g corepack && corepack enable`) instalados.
