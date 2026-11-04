@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { getDb } from "@/db";
+import { event, task, user } from "@/db/schema";
+import { createEvent } from "@/lib/events/service";
+import { completeTask, createTask } from "@/lib/tasks/service";
+import { resetAuthTables } from "@/test/db";
+
+import { addDays } from "./dates";
+import { getDayAgenda, getWeekAgenda } from "./service";
+import type { AgendaItem } from "./types";
+
+const OWNER = "user-owner";
+const OTHER = "user-other";
+const TODAY = "2026-11-10";
+
+function titles(items: AgendaItem[]) {
+  return items.map((item) =>
+    item.kind === "event" ? item.event.title : item.task.title,
+  );
+}
+
+describe("serviço da agenda", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  describe("getDayAgenda", () => {
+    beforeEach(async () => {
+      await createTask(OWNER, { title: "Atrasada", dueDate: "2026-11-08" });
+      await createTask(OWNER, { title: "De hoje", dueDate: TODAY });
+      const done = await createTask(OWNER, {
+        title: "Feita hoje",
+        dueDate: TODAY,
+        dueTime: "08:00",
+      });
+      await completeTask(OWNER, done.id);
+      await createEvent(OWNER, {
+        title: "Reunião",
+        allDay: false,
+        startDate: TODAY,
+        startTime: "09:00",
+        endDate: TODAY,
+        endTime: "10:00",
+      });
+      await createTask(OTHER, { title: "De outro", dueDate: TODAY });
+      await createTask(OTHER, {
+        title: "Atrasada de outro",
+        dueDate: "2026-11-01",
+      });
+    });
+
+    it("hoje traz os itens do dia, o progresso e as atrasadas do usuário", async () => {
+      const agenda = await getDayAgenda(OWNER, { date: TODAY, today: TODAY });
+
+      expect(agenda.today).toBe(TODAY);
+      expect(titles(agenda.day.items)).toEqual([
+        "De hoje",
+        "Feita hoje",
+        "Reunião",
+      ]);
+      expect(agenda.day.progress).toEqual({ completed: 1, total: 2 });
+      expect(agenda.overdue.map((item) => item.title)).toEqual(["Atrasada"]);
+    });
+
+    it("um dia que não é hoje não traz atrasadas", async () => {
+      const tomorrow = await getDayAgenda(OWNER, {
+        date: "2026-11-11",
+        today: TODAY,
+      });
+      expect(tomorrow.overdue).toEqual([]);
+
+      const past = await getDayAgenda(OWNER, {
+        date: "2026-11-08",
+        today: TODAY,
+      });
+      expect(past.overdue).toEqual([]);
+      // No dia do vencimento, a atrasada continua no dia.
+      expect(titles(past.day.items)).toEqual(["Atrasada"]);
+    });
+  });
+
+  describe("getWeekAgenda", () => {
+    it("devolve a semana de segunda a domingo com um evento de 3 dias em cada dia", async () => {
+      await createEvent(OWNER, {
+        title: "Viagem",
+        allDay: true,
+        startDate: "2026-11-12",
+        startTime: null,
+        endDate: "2026-11-14",
+        endTime: null,
+      });
+      await createTask(OWNER, { title: "Domingo", dueDate: "2026-11-15" });
+      await createTask(OWNER, {
+        title: "Semana seguinte",
+        dueDate: "2026-11-16",
+      });
+
+      const week = await getWeekAgenda(OWNER, {
+        date: "2026-11-13",
+        today: TODAY,
+      });
+
+      expect(week.start).toBe("2026-11-09");
+      expect(week.days.map((day) => day.date)).toEqual([
+        "2026-11-09",
+        "2026-11-10",
+        "2026-11-11",
+        "2026-11-12",
+        "2026-11-13",
+        "2026-11-14",
+        "2026-11-15",
+      ]);
+      expect(week.days.map((day) => titles(day.items))).toEqual([
+        [],
+        [],
+        [],
+        ["Viagem"],
+        ["Viagem"],
+        ["Viagem"],
+        ["Domingo"],
+      ]);
+    });
+  });
+
+  describe("desempenho com um ano de dados", () => {
+    it("responde o dia e a semana em menos de 1 s", async () => {
+      // 3.650 tarefas (10 por dia) e 1.000 eventos ao longo de um ano.
+      const tasks = Array.from({ length: 3650 }, (_, index) => ({
+        userId: OWNER,
+        title: `Tarefa ${index}`,
+        dueDate: addDays("2026-01-01", Math.floor(index / 10)),
+        dueTime: index % 2 ? "09:00" : null,
+      }));
+      const events = Array.from({ length: 1000 }, (_, index) => {
+        const startDate = addDays("2026-01-01", Math.floor(index * 0.365));
+        return {
+          userId: OWNER,
+          title: `Evento ${index}`,
+          startDate,
+          startTime: index % 3 ? "14:00" : null,
+          endDate: index % 5 ? startDate : addDays(startDate, 2),
+          endTime: index % 3 ? "15:00" : null,
+        };
+      });
+      for (let i = 0; i < tasks.length; i += 500)
+        await getDb()
+          .insert(task)
+          .values(tasks.slice(i, i + 500));
+      for (let i = 0; i < events.length; i += 500)
+        await getDb()
+          .insert(event)
+          .values(events.slice(i, i + 500));
+
+      const startedWeek = performance.now();
+      const week = await getWeekAgenda(OWNER, { date: TODAY, today: TODAY });
+      const weekMs = performance.now() - startedWeek;
+
+      const startedDay = performance.now();
+      const day = await getDayAgenda(OWNER, { date: TODAY, today: TODAY });
+      const dayMs = performance.now() - startedDay;
+
+      expect(week.days.flatMap((item) => item.items).length).toBeGreaterThan(0);
+      expect(day.overdue.length).toBeGreaterThan(0);
+      expect(weekMs).toBeLessThan(1000);
+      expect(dayMs).toBeLessThan(1000);
+    });
+  });
+});

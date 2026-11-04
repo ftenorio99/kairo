@@ -1,0 +1,40 @@
+import { listEventsInRange } from "@/lib/events/service";
+import { listOverdueTasks, listTasksInRange } from "@/lib/tasks/service";
+
+import { buildDays } from "./build";
+import { addDays, weekStart } from "./dates";
+import type { DayAgenda, WeekAgenda } from "./types";
+
+// Serviço da agenda: recebe o userId e o "hoje" já calculado, e não conhece sessão
+// (docs/adr/0004-padrao-de-dados-e-mutacoes.md). As datas chegam já validadas.
+
+type Input = { date: string; today: string };
+
+export async function getDayAgenda(
+  userId: string,
+  { date, today }: Input,
+): Promise<DayAgenda> {
+  const [events, tasks, overdue] = await Promise.all([
+    listEventsInRange(userId, date, date),
+    listTasksInRange(userId, date, date),
+    // As atrasadas só aparecem no dia de hoje (triagem da #17).
+    date === today ? listOverdueTasks(userId, today) : Promise.resolve([]),
+  ]);
+
+  const [day] = buildDays(date, date, events, tasks);
+  return { today, day, overdue };
+}
+
+export async function getWeekAgenda(
+  userId: string,
+  { date, today }: Input,
+): Promise<WeekAgenda> {
+  const start = weekStart(date);
+  const end = addDays(start, 6);
+  const [events, tasks] = await Promise.all([
+    listEventsInRange(userId, start, end),
+    listTasksInRange(userId, start, end),
+  ]);
+
+  return { today, start, days: buildDays(start, end, events, tasks) };
+}
