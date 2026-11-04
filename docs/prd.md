@@ -119,8 +119,8 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 - **8.** Modelo, API e telas de eventos (F3) · depende de 3 · #16
 - **9.** Visão do dia e da semana com eventos e tarefas juntos (F4) · depende de 6, 8 · #17
 - **24.** Ambiente de homologação no Hetzner em Docker, com acesso restrito e deploy manual (base) · depende de 2, 3 · #38
-- **25.** Deploy automático da homologação a cada merge na `main` (base) · depende de 24
-- **26.** Log de erros da homologação: erros do app em log estruturado e um comando que lista os recentes, agrupados (base) · depende de 24
+- **25.** Deploy automático da homologação a cada merge na `main` (base) · depende de 24 · #44
+- **26.** Log de erros da homologação: erros do app em log estruturado e um comando que lista os recentes, agrupados (base) · depende de 24 · #45
 
 ### M4 · PWA e lembretes (F5, F6, F9)
 
