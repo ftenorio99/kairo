@@ -133,8 +133,9 @@ A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no serv
 
 2. Rode `make homolog-deploy` nesta máquina. Ele sobe o Postgres e o app (`kairo-homolog-app`), na rede `npm_default`, sem porta no host.
 3. No painel do Nginx Proxy Manager (porta 81 do servidor):
-   - **Access Lists → Add Access List:** nome `kairo-homolog`, com "Satisfy Any" desligado e, em "Authorization", o usuário e a senha da homologação (guarde-os no seu gerenciador de senhas). Em "Access", deixe `allow all`.
-   - **Hosts → Proxy Hosts → Add Proxy Host:** domínio `kairo-homolog.blackboxinovacao.com.br`, esquema `http`, destino `kairo-homolog-app`, porta `3000`, "Block Common Exploits" ligado e "Access List" `kairo-homolog`. Na aba "SSL", peça um certificado Let's Encrypt novo, com "Force SSL" e "HTTP/2" ligados.
+   - **Access Lists → Add Access List:** nome `kairo-homolog`, com "Satisfy Any" desligado e, em "Authorization", o usuário e a senha da homologação (guarde-os no seu gerenciador de senhas). Em "Rules", crie a regra `Allow` `all`: na versão 2.14, uma lista sem regras gera um `deny all` e tudo responde 403.
+   - **Hosts → Proxy Hosts → Add Proxy Host:** domínio `kairo-homolog.blackboxinovacao.com.br`, esquema `http`, destino `kairo-homolog-app`, porta `3000`, "Block Common Exploits" ligado e "Access List" `kairo-homolog`. Na aba "SSL", peça um certificado Let's Encrypt novo. Depois de salvar, edite o Proxy Host e ligue "Force SSL" e "HTTP/2" na aba "SSL": na versão 2.14, essas opções não ficam salvas na criação junto com o certificado.
+   - **Conferir:** `curl -I http://kairo-homolog.blackboxinovacao.com.br` responde `301` para `https://`, e `curl -I https://kairo-homolog.blackboxinovacao.com.br/login` responde `401` sem a senha.
 4. Rode `make homolog-user-create EMAIL=<seu e-mail>`.
 
 **Deploy:** a partir de um commit, em geral o da `main` atualizada, rode `make homolog-deploy`. Se as migrações falharem, o app anterior continua no ar. O banco continua entre os deploys.
