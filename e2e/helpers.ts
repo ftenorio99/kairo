@@ -79,3 +79,30 @@ export function listFilterLink(page: Page, name: string) {
     .getByRole("navigation", { name: "Filtrar por lista" })
     .getByRole("link", { name, exact: true });
 }
+
+type NewEvent = {
+  title: string;
+  startDate: string;
+  endDate?: string;
+  // Sem hora de início, o evento é de dia inteiro.
+  startTime?: string;
+  endTime?: string;
+};
+
+// Cria um evento pelo formulário de `/eventos` (a página precisa estar aberta).
+export async function createEvent(page: Page, event: NewEvent) {
+  const form = page.getByRole("region", { name: "Novo evento" });
+  await form.getByLabel("Título").fill(event.title);
+  if (!event.startTime) {
+    await form.getByRole("checkbox", { name: "Dia inteiro" }).click();
+  }
+  await form.getByLabel("Data de início").fill(event.startDate);
+  if (event.startTime) {
+    // A hora de início preenche o fim com início + 1 hora.
+    await form.getByLabel("Hora de início").fill(event.startTime);
+  }
+  if (event.endDate) await form.getByLabel("Data de fim").fill(event.endDate);
+  if (event.endTime) await form.getByLabel("Hora de fim").fill(event.endTime);
+  await form.getByRole("button", { name: "Adicionar" }).click();
+  await expect(form.getByLabel("Título")).toHaveValue("");
+}
