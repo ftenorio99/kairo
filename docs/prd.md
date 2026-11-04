@@ -1,6 +1,6 @@
 # PRD: kairo
 
-**Status:** aprovado · **Atualizado em:** 2026-10-28
+**Status:** aprovado · **Atualizado em:** 2026-11-04
 
 ## Resumo
 
@@ -118,6 +118,7 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 
 - **8.** Modelo, API e telas de eventos (F3) · depende de 3 · #16
 - **9.** Visão do dia e da semana com eventos e tarefas juntos (F4) · depende de 6, 8 · #17
+- **24.** Ambiente de homologação no Hetzner em Docker, com acesso restrito, atualizado automaticamente a cada merge na `main` e com log de erros acessível (base) · depende de 2, 3
 
 ### M4 · PWA e lembretes (F5, F6, F9)
 
@@ -147,7 +148,7 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 
 ### M8 · Produção
 
-- **4.** Deploy em Docker no Hetzner com HTTPS e backup diário (base) · depende de 2, 3 · #9
+- **4.** Produção com HTTPS público e backup diário (base) · depende de 2, 3, 24 · #9
 
 ## Histórico
 
@@ -155,3 +156,11 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 - 2026-10-28: inclui a API de leitura para outro aplicativo (F20) como obrigatória.
 - 2026-10-28: produto batizado de kairo; PRD aprovado.
 - 2026-10-29: deploy (item 4) movido para o marco M8 · Produção, para depois da primeira versão local completa (decisão na triagem da #9).
+- 2026-11-04: item 4 dividido. A homologação (item 24) entra no M3, e o item 4 fica no M8 com o HTTPS público e o backup diário. Revê a decisão de 29/10.
+
+### Mudanças
+
+| Data       | Tipo    | F    | Motivo                                                                                                                                                          | Decisão | Issues |
+| ---------- | ------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------ |
+| 2026-11-04 | incluir | base | Fechar o loop da fábrica sem esperar o M8: revisão do produto rodando num ambiente real e erros voltando como issues. Revê a decisão de 29/10 na triagem da #9. | aceita  | —      |
+| 2026-11-04 | alterar | base | O item 4 perde a imagem e o deploy, que vão para o item 24, e fica com o HTTPS público e o backup diário. Passa a depender do item 24.                          | aceita  | #9     |
