@@ -1,6 +1,8 @@
-# ADR 0001: Toolchain do projeto (pnpm, Node 24, src/ e lint com tipos)
+# ADR 0001: Toolchain do projeto (pnpm, Node LTS, src/ e lint com tipos)
 
 **Status:** aceito · **Data:** 2026-10-28 · **Origem:** issue #2
+
+> **Atualização (2026-11-04):** o Node passou de 24 para 26, a LTS atual, no `.nvmrc`, no `engines` e no `@types/node`. A decisão continua a mesma: fixar a LTS ativa nos dois lugares.
 
 ## Contexto
 
@@ -8,7 +10,7 @@ O PRD fixa a stack (Next.js App Router + TypeScript, Vitest, Playwright, ESLint 
 
 ## Decisão
 
-Usar pnpm com a versão fixada em `packageManager` e o `pnpm-lock.yaml` versionado; Node 24 LTS fixado em `.nvmrc` e `engines`; código da aplicação em `src/` com o alias `@/*`; e `make lint` rodando ESLint, `prettier --check` e `tsc --noEmit`.
+Usar pnpm com a versão fixada em `packageManager` e o `pnpm-lock.yaml` versionado; Node LTS (hoje o 26) fixado em `.nvmrc` e `engines`; código da aplicação em `src/` com o alias `@/*`; e `make lint` rodando ESLint, `prettier --check` e `tsc --noEmit`.
 
 ## Alternativas consideradas
 
@@ -25,4 +27,4 @@ Usar pnpm com a versão fixada em `packageManager` e o `pnpm-lock.yaml` versiona
 - Toda dependência nova entra com `pnpm add` e o lockfile atualizado no mesmo commit.
 - Importações internas usam `@/...` em vez de caminhos relativos longos.
 - `make lint` fica um pouco mais lento por causa do `tsc`, em troca de pegar erros de tipo em todo PR.
-- Quem desenvolve precisa do Node 24 e do pnpm (via `corepack enable`) instalados.
+- Quem desenvolve precisa do Node da `.nvmrc` e do pnpm (via `corepack enable`) instalados.
