@@ -1,7 +1,7 @@
 # SPEC-16: Modelo, API e telas de eventos
 
 **Issue:** #16 · **PRD:** F3 (base para F4, F5, F7, F8, F15 e F20) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-04
+**Status:** aprovada · **Atualizada em:** 2026-11-04
 
 ## Contexto
 
@@ -193,7 +193,7 @@ Os dois checks são estes:
 - zod 4.6.7: versão no lockfile. `z.iso.date()`, `superRefine` e `z.flattenError()` estão no padrão de `src/lib/tasks/schema.ts`. O `superRefine` vem do conhecimento do modelo, sem verificação. Se a API do zod 4 pedir `.check()` no lugar, a implementação usa o equivalente e registra no PR.
 - Nenhuma biblioteca nova.
 
-**ADR:** `docs/adr/0006-modelo-de-horario-dos-eventos.md` (proposto), com o modelo de horário. As regras gerais de dados e mutações continuam no ADR 0004, e as de teste de ponta a ponta no ADR 0005.
+**ADR:** `docs/adr/0006-modelo-de-horario-dos-eventos.md` (aceito), com o modelo de horário. As regras gerais de dados e mutações continuam no ADR 0004, e as de teste de ponta a ponta no ADR 0005.
 
 ## Testes
 
@@ -253,3 +253,4 @@ Os dois checks são estes:
 ## Histórico
 
 - 2026-11-04: criação, com as decisões da triagem (dia inteiro, vários dias, próximos e passados).
+- 2026-11-04: aprovada.

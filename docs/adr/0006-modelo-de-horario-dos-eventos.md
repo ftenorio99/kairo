@@ -1,6 +1,6 @@
 # ADR 0006: Modelo de horário dos eventos (data e hora locais de início e fim, dia inteiro sem hora)
 
-**Status:** proposto · **Data:** 2026-11-04 · **Origem:** issue #16
+**Status:** aceito · **Data:** 2026-11-04 · **Origem:** issue #16
 
 ## Contexto
 
