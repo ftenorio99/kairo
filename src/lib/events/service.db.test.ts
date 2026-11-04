@@ -6,7 +6,13 @@ import { event, user } from "@/db/schema";
 import { resetAuthTables } from "@/test/db";
 
 import type { CreateEventInput } from "./schema";
-import { createEvent, deleteEvent, listEvents, updateEvent } from "./service";
+import {
+  createEvent,
+  deleteEvent,
+  listEvents,
+  listEventsInRange,
+  updateEvent,
+} from "./service";
 
 const OWNER = "user-owner";
 const OTHER = "user-other";
@@ -340,6 +346,49 @@ describe("serviço de eventos", () => {
         "Ontem 20h",
         "Ontem dia inteiro",
         "Semana passada",
+      ]);
+    });
+  });
+
+  describe("listEventsInRange", () => {
+    it("devolve os eventos que ocupam algum dia do intervalo", async () => {
+      const from = "2026-11-10";
+      const to = "2026-11-16";
+      await createEvent(
+        OWNER,
+        allDay("Termina antes", "2026-11-05", "2026-11-09"),
+      );
+      await createEvent(
+        OWNER,
+        allDay("Começa antes", "2026-11-08", "2026-11-10"),
+      );
+      await createEvent(
+        OWNER,
+        timed("Dentro", "2026-11-12", "09:00", "2026-11-12", "10:00"),
+      );
+      await createEvent(
+        OWNER,
+        allDay("Termina depois", "2026-11-16", "2026-11-18"),
+      );
+      await createEvent(
+        OWNER,
+        allDay("Cobre tudo", "2026-11-01", "2026-11-30"),
+      );
+      await createEvent(
+        OWNER,
+        allDay("Começa depois", "2026-11-17", "2026-11-17"),
+      );
+      const removed = await createEvent(OWNER, allDay("Excluído", from, from));
+      await deleteEvent(OWNER, removed.id);
+      await createEvent(OTHER, allDay("De outro", from, from));
+
+      const result = await listEventsInRange(OWNER, from, to);
+
+      expect(titles(result)).toEqual([
+        "Cobre tudo",
+        "Começa antes",
+        "Dentro",
+        "Termina depois",
       ]);
     });
   });

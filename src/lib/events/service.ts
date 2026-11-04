@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
@@ -108,6 +108,32 @@ export async function listEvents(
             sql`${event.createdAt} asc`,
           );
 
+  return rows.map(toEvent);
+}
+
+// Eventos que ocupam algum dia entre `from` e `to`, inclusive: começam até `to` e
+// terminam a partir de `from` (sobreposição do ADR 0006). Usado pela agenda (SPEC-17).
+export async function listEventsInRange(
+  userId: string,
+  from: string,
+  to: string,
+): Promise<CalendarEvent[]> {
+  const rows = await getDb()
+    .select()
+    .from(event)
+    .where(
+      and(
+        eq(event.userId, userId),
+        isNull(event.deletedAt),
+        lte(event.startDate, to),
+        gte(event.endDate, from),
+      ),
+    )
+    .orderBy(
+      sql`${event.startDate} asc`,
+      sql`${event.startTime} asc nulls first`,
+      sql`${event.createdAt} asc`,
+    );
   return rows.map(toEvent);
 }
 

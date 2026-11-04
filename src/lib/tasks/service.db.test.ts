@@ -11,7 +11,9 @@ import {
   createTask,
   deleteTask,
   getTask,
+  listOverdueTasks,
   listTasks,
+  listTasksInRange,
   reopenTask,
   updateTask,
 } from "./service";
@@ -385,6 +387,65 @@ describe("serviço de tarefas", () => {
         sql`select count(*)::int as count from task where user_id = ${OTHER}`,
       );
       expect(rows[0].count).toBe(0);
+    });
+  });
+});
+
+describe("consultas da agenda", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  async function add(title: string, dueDate: string | null, dueTime?: string) {
+    return createTask(OWNER, { title, dueDate, dueTime: dueTime ?? null });
+  }
+
+  describe("listTasksInRange", () => {
+    it("devolve abertas e concluídas do intervalo, inclusive as pontas", async () => {
+      await add("Antes", "2026-11-09");
+      await add("Início", "2026-11-10", "09:00");
+      const done = await add("Concluída", "2026-11-12");
+      await completeTask(OWNER, done.id);
+      await add("Fim", "2026-11-16");
+      await add("Depois", "2026-11-17");
+      await add("Sem data", null);
+      const removed = await add("Excluída", "2026-11-11");
+      await deleteTask(OWNER, removed.id);
+      await createTask(OTHER, { title: "De outro", dueDate: "2026-11-11" });
+
+      const result = await listTasksInRange(OWNER, "2026-11-10", "2026-11-16");
+
+      expect(titles(result)).toEqual(["Início", "Concluída", "Fim"]);
+      expect(result[1].completedAt).not.toBeNull();
+    });
+  });
+
+  describe("listOverdueTasks", () => {
+    it("devolve as abertas vencidas antes de hoje, por vencimento, sem hora antes", async () => {
+      await add("Anteontem 10h", "2026-11-08", "10:00");
+      await add("Anteontem sem hora", "2026-11-08");
+      await add("Ontem", "2026-11-09");
+      await add("Hoje", "2026-11-10");
+      await add("Sem data", null);
+      const done = await add("Concluída", "2026-11-07");
+      await completeTask(OWNER, done.id);
+      const removed = await add("Excluída", "2026-11-07");
+      await deleteTask(OWNER, removed.id);
+      await createTask(OTHER, { title: "De outro", dueDate: "2026-11-07" });
+
+      const result = await listOverdueTasks(OWNER, "2026-11-10");
+
+      expect(titles(result)).toEqual([
+        "Anteontem sem hora",
+        "Anteontem 10h",
+        "Ontem",
+      ]);
     });
   });
 });
