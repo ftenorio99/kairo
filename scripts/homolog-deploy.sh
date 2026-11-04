@@ -32,7 +32,8 @@ ssh "${HOST}" bash -s <<REMOTE
 set -euo pipefail
 cd "${DIR}"
 # Migrações com a imagem nova. Se falharem, o app anterior continua no ar.
-if ! KAIRO_TAG="${TAG}" docker compose run --rm migrate; then
+# O stdin fica em /dev/null: este script chega pelo stdin do ssh, e o compose o consumiria.
+if ! KAIRO_TAG="${TAG}" docker compose run -T --rm migrate </dev/null; then
   echo "Migrações falharam: o app continua na versão anterior." >&2
   exit 1
 fi
@@ -43,7 +44,7 @@ else
   echo 'KAIRO_TAG=${TAG}' >> .env
 fi
 
-if ! docker compose up -d --wait --wait-timeout 60 app; then
+if ! docker compose up -d --wait --wait-timeout 60 app </dev/null; then
   echo "O app ${IMAGE} não ficou saudável em 60 s. Últimas linhas do log:" >&2
   docker compose logs --tail 50 app >&2
   exit 1
