@@ -3,3 +3,4 @@
 export * from "./auth-schema";
 export * from "./lists-schema";
 export * from "./tasks-schema";
+export * from "./events-schema";

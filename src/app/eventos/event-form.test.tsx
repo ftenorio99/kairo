@@ -1,0 +1,319 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createEvent, updateEvent } from "@/app/actions/events";
+import type { ActionResult, CalendarEvent } from "@/lib/events/types";
+
+import { EventForm, SAVE_ERROR } from "./event-form";
+
+vi.mock("@/app/actions/events", () => ({
+  createEvent: vi.fn(),
+  updateEvent: vi.fn(),
+}));
+
+const create = vi.mocked(createEvent);
+const update = vi.mocked(updateEvent);
+
+const TODAY = "2026-11-10";
+
+const EVENT: CalendarEvent = {
+  id: "e1",
+  title: "Dentista",
+  description: "Levar exames",
+  location: "Rua A, 10",
+  allDay: false,
+  startDate: "2026-11-13",
+  startTime: "09:00",
+  endDate: "2026-11-13",
+  endTime: "10:00",
+  createdAt: new Date("2026-11-01T10:00:00Z"),
+  updatedAt: new Date("2026-11-01T10:00:00Z"),
+};
+
+const success: ActionResult<CalendarEvent> = { ok: true, data: EVENT };
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function click(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+function allDayBox() {
+  return screen.getByRole("checkbox", { name: "Dia inteiro" });
+}
+
+describe("EventForm na criação", () => {
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+  });
+
+  it("começa com as datas de hoje e esconde local e descrição", () => {
+    render(<EventForm mode="create" today={TODAY} />);
+
+    expect(screen.getByLabelText("Data de início")).toHaveValue(TODAY);
+    expect(screen.getByLabelText("Data de fim")).toHaveValue(TODAY);
+    expect(screen.queryByLabelText("Local")).not.toBeInTheDocument();
+    expect(allDayBox()).not.toBeChecked();
+  });
+
+  it("envia um evento com hora, com todos os campos", async () => {
+    create.mockResolvedValue(success);
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Título", "Dentista");
+    type("Data de início", "2026-11-13");
+    type("Hora de início", "09:00");
+    type("Hora de fim", "09:45");
+    click("Mais detalhes");
+    type("Local", "  Rua A, 10  ");
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        title: "Dentista",
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: "09:00",
+        endDate: "2026-11-13",
+        endTime: "09:45",
+        location: "Rua A, 10",
+        description: null,
+      }),
+    );
+  });
+
+  it("com 'Dia inteiro', esconde as horas e as manda como null", async () => {
+    create.mockResolvedValue(success);
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Título", "Viagem");
+    type("Hora de início", "09:00");
+    fireEvent.click(allDayBox());
+
+    expect(screen.queryByLabelText("Hora de início")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Hora de fim")).not.toBeInTheDocument();
+
+    type("Data de fim", "2026-11-12");
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          allDay: true,
+          startDate: TODAY,
+          startTime: null,
+          endDate: "2026-11-12",
+          endTime: null,
+        }),
+      ),
+    );
+  });
+
+  it("desmarcar 'Dia inteiro' mostra as horas de novo, vazias", () => {
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Hora de início", "09:00");
+    fireEvent.click(allDayBox());
+    fireEvent.click(allDayBox());
+
+    expect(screen.getByLabelText("Hora de início")).toHaveValue("");
+    expect(screen.getByLabelText("Hora de fim")).toHaveValue("");
+  });
+
+  it("preenche a hora de fim com o início + 1 hora", () => {
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Hora de início", "09:15");
+
+    expect(screen.getByLabelText("Hora de fim")).toHaveValue("10:15");
+    expect(screen.getByLabelText("Data de fim")).toHaveValue(TODAY);
+  });
+
+  it("avança a data de fim quando o início + 1 hora passa da meia-noite", () => {
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Hora de início", "23:30");
+
+    expect(screen.getByLabelText("Hora de fim")).toHaveValue("00:30");
+    expect(screen.getByLabelText("Data de fim")).toHaveValue("2026-11-11");
+  });
+
+  it("não sobrescreve um fim que já vem depois do início", () => {
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Hora de início", "09:00");
+    type("Hora de fim", "12:00");
+    type("Hora de início", "10:00");
+
+    expect(screen.getByLabelText("Hora de fim")).toHaveValue("12:00");
+  });
+
+  it("refaz o fim quando o novo início passa dele", () => {
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Hora de início", "09:00");
+    type("Hora de início", "14:00");
+
+    expect(screen.getByLabelText("Hora de fim")).toHaveValue("15:00");
+  });
+
+  it("leva a data de fim junto quando o início passa dela", () => {
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Data de início", "2026-11-20");
+    expect(screen.getByLabelText("Data de fim")).toHaveValue("2026-11-20");
+
+    type("Data de fim", "2026-11-22");
+    type("Data de início", "2026-11-21");
+    expect(screen.getByLabelText("Data de fim")).toHaveValue("2026-11-22");
+  });
+
+  it("mostra os erros por campo e mantém o que foi digitado", async () => {
+    create.mockResolvedValue({
+      ok: false,
+      errors: {
+        title: ["Informe o título."],
+        endTime: ["O fim precisa ser depois do início."],
+      },
+    });
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Hora de início", "09:00");
+    click("Adicionar");
+
+    const endTime = screen.getByLabelText("Hora de fim");
+    await waitFor(() =>
+      expect(endTime).toHaveAttribute("aria-invalid", "true"),
+    );
+    expect(endTime).toHaveAccessibleDescription(
+      "O fim precisa ser depois do início.",
+    );
+    expect(screen.getByLabelText("Título")).toHaveAccessibleDescription(
+      "Informe o título.",
+    );
+    expect(screen.getByLabelText("Hora de início")).toHaveValue("09:00");
+  });
+
+  it("abre os detalhes quando o erro é do local", async () => {
+    create.mockResolvedValue({
+      ok: false,
+      errors: { location: ["O local tem no máximo 500 caracteres."] },
+    });
+    render(<EventForm mode="create" today={TODAY} />);
+
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("Local")).toHaveAccessibleDescription(
+        "O local tem no máximo 500 caracteres.",
+      ),
+    );
+  });
+
+  it("limpa o formulário e devolve o foco ao título depois de criar", async () => {
+    create.mockResolvedValue(success);
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Título", "Dentista");
+    type("Data de início", "2026-11-13");
+    type("Hora de início", "09:00");
+    click("Adicionar");
+
+    const title = screen.getByLabelText("Título");
+    await waitFor(() => expect(title).toHaveValue(""));
+    expect(title).toHaveFocus();
+    expect(screen.getByLabelText("Data de início")).toHaveValue(TODAY);
+    expect(screen.getByLabelText("Hora de início")).toHaveValue("");
+  });
+
+  it("mostra a mensagem de falha quando a action lança", async () => {
+    create.mockRejectedValue(new Error("fora do ar"));
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Título", "Dentista");
+    click("Adicionar");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(SAVE_ERROR);
+    expect(screen.getByLabelText("Título")).toHaveValue("Dentista");
+  });
+
+  it("desabilita os botões enquanto a action roda", async () => {
+    let resolve!: (value: ActionResult<CalendarEvent>) => void;
+    create.mockReturnValue(new Promise((done) => (resolve = done)));
+    render(<EventForm mode="create" today={TODAY} />);
+
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled(),
+    );
+    resolve(success);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Adicionar" })).toBeEnabled(),
+    );
+  });
+});
+
+describe("EventForm na edição", () => {
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+  });
+
+  it("vem preenchido e manda updateEvent com o id e todos os campos", async () => {
+    update.mockResolvedValue(success);
+    const onDone = vi.fn();
+    render(
+      <EventForm mode="edit" event={EVENT} today={TODAY} onDone={onDone} />,
+    );
+
+    expect(screen.getByLabelText("Título")).toHaveValue("Dentista");
+    expect(screen.getByLabelText("Local")).toHaveValue("Rua A, 10");
+    type("Título", "Médico");
+    click("Salvar");
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({
+        id: "e1",
+        title: "Médico",
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: "09:00",
+        endDate: "2026-11-13",
+        endTime: "10:00",
+        location: "Rua A, 10",
+        description: "Levar exames",
+      }),
+    );
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("vem com 'Dia inteiro' marcado num evento sem hora", () => {
+    render(
+      <EventForm
+        mode="edit"
+        event={{ ...EVENT, allDay: true, startTime: null, endTime: null }}
+        today={TODAY}
+      />,
+    );
+
+    expect(allDayBox()).toBeChecked();
+    expect(screen.queryByLabelText("Hora de início")).not.toBeInTheDocument();
+  });
+
+  it("'Cancelar' chama onCancel sem chamar a action", () => {
+    const onCancel = vi.fn();
+    render(
+      <EventForm mode="edit" event={EVENT} today={TODAY} onCancel={onCancel} />,
+    );
+
+    click("Cancelar");
+
+    expect(onCancel).toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+});

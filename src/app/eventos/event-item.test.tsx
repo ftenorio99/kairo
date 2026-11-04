@@ -1,0 +1,148 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { deleteEvent, updateEvent } from "@/app/actions/events";
+import type { CalendarEvent } from "@/lib/events/types";
+
+import { SAVE_ERROR } from "./event-form";
+import { EventItem } from "./event-item";
+
+vi.mock("@/app/actions/events", () => ({
+  createEvent: vi.fn(),
+  updateEvent: vi.fn(),
+  deleteEvent: vi.fn(),
+}));
+
+const update = vi.mocked(updateEvent);
+const remove = vi.mocked(deleteEvent);
+
+const TODAY = "2026-11-10";
+
+const EVENT: CalendarEvent = {
+  id: "e1",
+  title: "Dentista",
+  description: "Levar exames",
+  location: "Rua A, 10",
+  allDay: false,
+  startDate: "2026-11-13",
+  startTime: "09:00",
+  endDate: "2026-11-13",
+  endTime: "10:00",
+  createdAt: new Date("2026-11-01T10:00:00Z"),
+  updatedAt: new Date("2026-11-01T10:00:00Z"),
+};
+
+function click(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+function renderItem(event = EVENT) {
+  return render(
+    <ul>
+      <EventItem event={event} today={TODAY} />
+    </ul>,
+  );
+}
+
+describe("EventItem", () => {
+  beforeEach(() => {
+    update.mockReset();
+    remove.mockReset();
+  });
+
+  it("mostra o título, o período, o local e a descrição", () => {
+    renderItem();
+
+    expect(screen.getByText("Dentista")).toBeInTheDocument();
+    expect(
+      screen.getByText("sex., 13 de nov., 09:00–10:00"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Rua A, 10")).toBeInTheDocument();
+    expect(screen.getByText("Levar exames")).toBeInTheDocument();
+  });
+
+  it("'Editar' abre o formulário preenchido e 'Salvar' volta à leitura", async () => {
+    update.mockResolvedValue({ ok: true, data: EVENT });
+    renderItem();
+
+    click("Editar");
+    expect(screen.getByLabelText("Título")).toHaveValue("Dentista");
+    click("Salvar");
+
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(
+      await screen.findByRole("button", { name: "Editar" }),
+    ).toBeInTheDocument();
+  });
+
+  it("'Cancelar' na edição volta sem chamar a action", () => {
+    renderItem();
+
+    click("Editar");
+    click("Cancelar");
+
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("exclui só depois de 'Confirmar exclusão'", async () => {
+    remove.mockResolvedValue({ ok: true, data: EVENT });
+    renderItem();
+
+    click("Excluir");
+    expect(remove).not.toHaveBeenCalled();
+    click("Confirmar exclusão");
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("e1"));
+  });
+
+  it("'Cancelar' na confirmação não exclui", () => {
+    renderItem();
+
+    click("Excluir");
+    click("Cancelar");
+
+    expect(remove).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Excluir" })).toBeInTheDocument();
+  });
+
+  it("mostra 'Evento não encontrado.' como alerta", async () => {
+    remove.mockResolvedValue({
+      ok: false,
+      errors: { id: ["Evento não encontrado."] },
+    });
+    renderItem();
+
+    click("Excluir");
+    click("Confirmar exclusão");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Evento não encontrado.",
+    );
+  });
+
+  it("mostra a mensagem de falha quando a action lança", async () => {
+    remove.mockRejectedValue(new Error("fora do ar"));
+    renderItem();
+
+    click("Excluir");
+    click("Confirmar exclusão");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(SAVE_ERROR);
+  });
+
+  it("desabilita os botões enquanto a exclusão roda", async () => {
+    remove.mockReturnValue(new Promise(() => {}));
+    renderItem();
+
+    click("Excluir");
+    click("Confirmar exclusão");
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Confirmar exclusão" }),
+      ).toBeDisabled(),
+    );
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+  });
+});

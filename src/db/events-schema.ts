@@ -1,0 +1,54 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  date,
+  index,
+  pgTable,
+  text,
+  time,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+import { user } from "./auth-schema";
+
+// Início e fim em data e hora locais (America/Sao_Paulo), sem fuso: evento sem hora é de
+// dia inteiro, e a data de fim dele é o último dia (docs/adr/0006-modelo-de-horario-dos-eventos.md).
+// Exclusão lógica por deleted_at e updated_at renovado em toda escrita (docs/adr/0004-padrao-de-dados-e-mutacoes.md).
+export const event = pgTable(
+  "event",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    location: text("location"),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    startTime: time("start_time"),
+    endDate: date("end_date", { mode: "string" }).notNull(),
+    endTime: time("end_time"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("event_user_id_idx").on(table.userId),
+    // As duas horas existem juntas (evento com hora) ou faltam juntas (dia inteiro).
+    check(
+      "event_times_together",
+      sql`(${table.startTime} is null) = (${table.endTime} is null)`,
+    ),
+    // Com hora, o fim é estritamente depois do início; no dia inteiro, o fim pode ser o mesmo dia.
+    check(
+      "event_end_after_start",
+      sql`${table.endDate} > ${table.startDate} or (${table.endDate} = ${table.startDate} and (${table.startTime} is null or ${table.endTime} > ${table.startTime}))`,
+    ),
+  ],
+);

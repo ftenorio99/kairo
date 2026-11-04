@@ -10,6 +10,9 @@ export default function Home() {
         <Link href="/tarefas" className={buttonVariants({ variant: "ghost" })}>
           Tarefas
         </Link>
+        <Link href="/eventos" className={buttonVariants({ variant: "ghost" })}>
+          Eventos
+        </Link>
         <SignOutButton />
       </header>
       <div className="flex flex-1 items-center justify-center">

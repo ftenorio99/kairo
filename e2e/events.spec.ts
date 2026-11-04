@@ -1,0 +1,173 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { formatEventRange } from "@/lib/events/format";
+import { todayInSaoPaulo } from "@/lib/tasks/format";
+
+import { uniqueTitle } from "./helpers";
+
+function upcoming(page: Page) {
+  return page.getByRole("region", { name: "Próximos eventos" });
+}
+
+function past(page: Page) {
+  return page.getByRole("region", { name: "Eventos passados" });
+}
+
+// O item de um evento em modo de leitura, dentro de uma das listas.
+function eventItem(list: ReturnType<typeof upcoming>, title: string) {
+  return list.getByRole("listitem").filter({ hasText: title });
+}
+
+type NewEvent = {
+  title: string;
+  startDate: string;
+  startTime: string;
+  endDate?: string;
+  endTime?: string;
+};
+
+// Cria um evento com hora pelo formulário de `/eventos`.
+async function createEvent(page: Page, event: NewEvent) {
+  const form = page.getByRole("region", { name: "Novo evento" });
+  await form.getByLabel("Título").fill(event.title);
+  await form.getByLabel("Data de início").fill(event.startDate);
+  // A hora de início preenche o fim com início + 1 hora; o teste pode trocar depois.
+  await form.getByLabel("Hora de início").fill(event.startTime);
+  if (event.endDate) await form.getByLabel("Data de fim").fill(event.endDate);
+  if (event.endTime) await form.getByLabel("Hora de fim").fill(event.endTime);
+  await form.getByRole("button", { name: "Adicionar" }).click();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/eventos");
+});
+
+test("cria, edita para dia inteiro de vários dias e exclui um evento", async ({
+  page,
+}) => {
+  const today = todayInSaoPaulo();
+  const title = uniqueTitle("Consulta");
+  await createEvent(page, {
+    title,
+    startDate: "2099-03-10",
+    startTime: "09:00",
+  });
+
+  const created = eventItem(upcoming(page), title);
+  await expect(created).toContainText(
+    formatEventRange(
+      {
+        allDay: false,
+        startDate: "2099-03-10",
+        startTime: "09:00",
+        endDate: "2099-03-10",
+        endTime: "10:00",
+      },
+      today,
+    ),
+  );
+
+  // Editar: título novo, dia inteiro de 10 a 12 de março.
+  const edited = uniqueTitle("Congresso");
+  await created.getByRole("button", { name: "Editar" }).click();
+  const editForm = upcoming(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+  await editForm.getByLabel("Título").fill(edited);
+  await editForm.getByRole("checkbox", { name: "Dia inteiro" }).click();
+  await editForm.getByLabel("Data de fim").fill("2099-03-12");
+  await editForm.getByRole("button", { name: "Salvar" }).click();
+
+  const updated = eventItem(upcoming(page), edited);
+  await expect(updated).toContainText(
+    formatEventRange(
+      {
+        allDay: true,
+        startDate: "2099-03-10",
+        startTime: null,
+        endDate: "2099-03-12",
+        endTime: null,
+      },
+      today,
+    ),
+  );
+  await expect(eventItem(upcoming(page), title)).toHaveCount(0);
+
+  // Excluir pede confirmação.
+  await updated.getByRole("button", { name: "Excluir" }).click();
+  await updated.getByRole("button", { name: "Confirmar exclusão" }).click();
+  await expect(eventItem(upcoming(page), edited)).toHaveCount(0);
+
+  await page.reload();
+  await expect(eventItem(upcoming(page), edited)).toHaveCount(0);
+});
+
+test("um evento que terminou antes de hoje fica só nos passados", async ({
+  page,
+}) => {
+  const title = uniqueTitle("Antigo");
+  await createEvent(page, {
+    title,
+    startDate: "2020-01-15",
+    startTime: "14:00",
+  });
+
+  // O formulário é limpo quando a criação dá certo.
+  await expect(
+    page.getByRole("region", { name: "Novo evento" }).getByLabel("Título"),
+  ).toHaveValue("");
+  await expect(eventItem(upcoming(page), title)).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Ver eventos passados" }).click();
+  await expect(page).toHaveURL("/eventos?periodo=passados");
+  await expect(eventItem(past(page), title)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Novo evento" })).toHaveCount(
+    0,
+  );
+
+  await page.getByRole("link", { name: "Ver próximos eventos" }).click();
+  await expect(page).toHaveURL("/eventos");
+});
+
+test("a página inicial leva para os eventos", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Eventos" }).click();
+  await expect(page).toHaveURL("/eventos");
+  await expect(page.getByRole("heading", { name: "Eventos" })).toBeVisible();
+});
+
+test.describe("em 360 px de largura", () => {
+  test.use({ viewport: { width: 360, height: 800 } });
+
+  test("não tem rolagem horizontal, com um título longo e a edição aberta", async ({
+    page,
+  }) => {
+    const title = `${uniqueTitle("Longo")} ${"x".repeat(150)}`;
+    await createEvent(page, {
+      title,
+      startDate: "2099-04-01",
+      startTime: "22:00",
+      endDate: "2099-04-02",
+      endTime: "02:00",
+    });
+    const item = eventItem(upcoming(page), title);
+    await expect(item).toBeVisible();
+    await item.getByRole("button", { name: "Editar" }).click();
+    await expect(page.getByRole("button", { name: "Salvar" })).toBeVisible();
+
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  });
+});
+
+test.describe("sem sessão", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("/eventos leva para o login", async ({ page }) => {
+    await page.goto("/eventos");
+    await expect(page).toHaveURL("/login");
+  });
+});

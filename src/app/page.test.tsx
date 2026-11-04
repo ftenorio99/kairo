@@ -22,4 +22,13 @@ describe("página inicial", () => {
       "/tarefas",
     );
   });
+
+  it("tem um link para os eventos", () => {
+    render(<Home />);
+
+    expect(screen.getByRole("link", { name: "Eventos" })).toHaveAttribute(
+      "href",
+      "/eventos",
+    );
+  });
 });

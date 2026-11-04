@@ -1,0 +1,316 @@
+"use client";
+
+import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+
+import { createEvent, updateEvent } from "@/app/actions/events";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { addOneHour } from "@/lib/events/format";
+import type { CalendarEvent } from "@/lib/events/types";
+
+export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
+
+type Field =
+  | "title"
+  | "startDate"
+  | "startTime"
+  | "endDate"
+  | "endTime"
+  | "location"
+  | "description";
+
+type EventFormProps = {
+  mode: "create" | "edit";
+  event?: CalendarEvent;
+  // "AAAA-MM-DD" em America/Sao_Paulo: a data inicial de um evento novo.
+  today: string;
+  onDone?: () => void;
+  onCancel?: () => void;
+};
+
+export function EventForm({
+  mode,
+  event,
+  today,
+  onDone,
+  onCancel,
+}: EventFormProps) {
+  const id = useId();
+  const titleRef = useRef<HTMLInputElement>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const [title, setTitle] = useState(event?.title ?? "");
+  const [allDay, setAllDay] = useState(event?.allDay ?? false);
+  const [startDate, setStartDate] = useState(event?.startDate ?? today);
+  const [startTime, setStartTime] = useState(event?.startTime ?? "");
+  const [endDate, setEndDate] = useState(event?.endDate ?? today);
+  const [endTime, setEndTime] = useState(event?.endTime ?? "");
+  const [location, setLocation] = useState(event?.location ?? "");
+  const [description, setDescription] = useState(event?.description ?? "");
+  // Na criação, local e descrição ficam escondidos até "Mais detalhes".
+  const [showDetails, setShowDetails] = useState(mode === "edit");
+
+  const [errors, setErrors] = useState<Record<string, string[]>>({});
+  const [failure, setFailure] = useState<string | null>(null);
+
+  function changeAllDay(checked: boolean) {
+    setAllDay(checked);
+    // Ao voltar para "com hora", as horas recomeçam vazias.
+    if (!checked) {
+      setStartTime("");
+      setEndTime("");
+    }
+  }
+
+  // Uma data de fim vazia ou antes do início acompanha a data de início.
+  function changeStartDate(value: string) {
+    setStartDate(value);
+    if (value && (!endDate || endDate < value)) setEndDate(value);
+  }
+
+  // Um fim vazio ou que não vem depois do início vira início + 1 hora. Um fim válido fica.
+  function changeStartTime(value: string) {
+    setStartTime(value);
+    if (!value || !startDate) return;
+
+    const endIsAfterStart =
+      endTime !== "" &&
+      (endDate > startDate || (endDate === startDate && endTime > value));
+    if (endIsAfterStart) return;
+
+    const end = addOneHour(startDate, value);
+    setEndDate(end.date);
+    setEndTime(end.time);
+  }
+
+  function reset() {
+    setTitle("");
+    setAllDay(false);
+    setStartDate(today);
+    setStartTime("");
+    setEndDate(today);
+    setEndTime("");
+    setLocation("");
+    setDescription("");
+  }
+
+  function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault();
+    setErrors({});
+    setFailure(null);
+
+    // A edição substitui todos os campos, então o formulário sempre manda todos.
+    const fields = {
+      title,
+      allDay,
+      startDate,
+      startTime: allDay ? null : startTime || null,
+      endDate,
+      endTime: allDay ? null : endTime || null,
+      location: location.trim() || null,
+      description: description.trim() || null,
+    };
+
+    startTransition(async () => {
+      try {
+        const result =
+          mode === "edit" && event
+            ? await updateEvent({ id: event.id, ...fields })
+            : await createEvent(fields);
+
+        if (!result.ok) {
+          setErrors(result.errors);
+          // Os erros de local e descrição ficam nos detalhes.
+          if (result.errors.location || result.errors.description)
+            setShowDetails(true);
+          return;
+        }
+
+        if (mode === "create") {
+          reset();
+          titleRef.current?.focus();
+        }
+        onDone?.();
+      } catch {
+        setFailure(SAVE_ERROR);
+      }
+    });
+  }
+
+  function fieldProps(field: Field) {
+    const message = errors[field]?.[0];
+    return {
+      id: `${id}-${field}`,
+      "aria-invalid": message ? true : undefined,
+      "aria-describedby": message ? `${id}-${field}-error` : undefined,
+    };
+  }
+
+  function fieldError(field: Field) {
+    const message = errors[field]?.[0];
+    if (!message) return null;
+    return (
+      <p id={`${id}-${field}-error`} className="text-sm text-destructive">
+        {message}
+      </p>
+    );
+  }
+
+  const generalError = failure ?? errors.id?.[0] ?? errors.allDay?.[0];
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+      <div className="space-y-1">
+        <Label htmlFor={`${id}-title`}>Título</Label>
+        <Input
+          ref={titleRef}
+          {...fieldProps("title")}
+          value={title}
+          onChange={(change) => setTitle(change.target.value)}
+          autoComplete="off"
+          readOnly={isPending}
+          autoFocus={mode === "edit"}
+        />
+        {fieldError("title")}
+      </div>
+
+      <Label id={`${id}-allDay`} className="w-fit">
+        <Checkbox
+          checked={allDay}
+          onCheckedChange={changeAllDay}
+          disabled={isPending}
+          aria-labelledby={`${id}-allDay`}
+        />
+        Dia inteiro
+      </Label>
+
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-medium">Início</legend>
+        <div className="flex flex-wrap gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <Label htmlFor={`${id}-startDate`}>Data de início</Label>
+            <Input
+              {...fieldProps("startDate")}
+              type="date"
+              value={startDate}
+              onChange={(change) => changeStartDate(change.target.value)}
+              readOnly={isPending}
+            />
+            {fieldError("startDate")}
+          </div>
+          {!allDay && (
+            <div className="min-w-0 flex-1 space-y-1">
+              <Label htmlFor={`${id}-startTime`}>Hora de início</Label>
+              <Input
+                {...fieldProps("startTime")}
+                type="time"
+                value={startTime}
+                onChange={(change) => changeStartTime(change.target.value)}
+                readOnly={isPending}
+              />
+              {fieldError("startTime")}
+            </div>
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-medium">Fim</legend>
+        <div className="flex flex-wrap gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <Label htmlFor={`${id}-endDate`}>Data de fim</Label>
+            <Input
+              {...fieldProps("endDate")}
+              type="date"
+              value={endDate}
+              onChange={(change) => setEndDate(change.target.value)}
+              readOnly={isPending}
+            />
+            {fieldError("endDate")}
+          </div>
+          {!allDay && (
+            <div className="min-w-0 flex-1 space-y-1">
+              <Label htmlFor={`${id}-endTime`}>Hora de fim</Label>
+              <Input
+                {...fieldProps("endTime")}
+                type="time"
+                value={endTime}
+                onChange={(change) => setEndTime(change.target.value)}
+                readOnly={isPending}
+              />
+              {fieldError("endTime")}
+            </div>
+          )}
+        </div>
+      </fieldset>
+
+      {showDetails && (
+        <>
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-location`}>Local</Label>
+            <Input
+              {...fieldProps("location")}
+              value={location}
+              onChange={(change) => setLocation(change.target.value)}
+              autoComplete="off"
+              readOnly={isPending}
+            />
+            {fieldError("location")}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-description`}>Descrição</Label>
+            <Textarea
+              {...fieldProps("description")}
+              value={description}
+              onChange={(change) => setDescription(change.target.value)}
+              readOnly={isPending}
+            />
+            {fieldError("description")}
+          </div>
+        </>
+      )}
+
+      {generalError && (
+        <p role="alert" className="text-sm text-destructive">
+          {generalError}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {mode === "create" ? (
+          <>
+            <Button type="submit" disabled={isPending}>
+              Adicionar
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-expanded={showDetails}
+              onClick={() => setShowDetails((shown) => !shown)}
+              disabled={isPending}
+            >
+              Mais detalhes
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="submit" disabled={isPending}>
+              Salvar
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={isPending}
+            >
+              Cancelar
+            </Button>
+          </>
+        )}
+      </div>
+    </form>
+  );
+}
