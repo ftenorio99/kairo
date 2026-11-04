@@ -6,7 +6,7 @@ Agenda pessoal e lista de tarefas, projeto piloto da fábrica de software pessoa
 
 ### Pré-requisitos
 
-- Node.js 24 (a versão está em `.nvmrc`; com `fnm` ou `nvm`, rode `fnm use` ou `nvm use`)
+- Node.js 26 (a versão está em `.nvmrc`; com `fnm` ou `nvm`, rode `fnm use` ou `nvm use`)
 - pnpm, habilitado pelo Corepack: `corepack enable` (a versão está no campo `packageManager` do `package.json`)
 - `make`
 - Docker com Compose v2 (`docker compose`), para o banco de dados
