@@ -7,6 +7,15 @@ import * as schema from "@/db/schema";
 
 export const MIN_PASSWORD_LENGTH = 12;
 
+// Atrás de um proxy reverso que sobrescreve o cabeçalho (ex.: `X-Real-IP` no
+// Nginx Proxy Manager), o rate limit passa a contar por cliente real. Sem a
+// variável, fica o padrão do Better Auth (ADR 0007).
+export function advancedOptions(ipHeader: string | undefined) {
+  const header = ipHeader?.trim();
+  if (!header) return undefined;
+  return { ipAddress: { ipAddressHeaders: [header] } };
+}
+
 function createAuth(secret: string) {
   return betterAuth({
     secret,
@@ -32,6 +41,7 @@ function createAuth(secret: string) {
         "/sign-in/email": { window: 60, max: 5 },
       },
     },
+    advanced: advancedOptions(process.env.AUTH_IP_HEADER),
     telemetry: { enabled: false },
     plugins: [nextCookies()],
   });
