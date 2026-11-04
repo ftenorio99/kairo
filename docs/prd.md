@@ -118,7 +118,9 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 
 - **8.** Modelo, API e telas de eventos (F3) · depende de 3 · #16
 - **9.** Visão do dia e da semana com eventos e tarefas juntos (F4) · depende de 6, 8 · #17
-- **24.** Ambiente de homologação no Hetzner em Docker, com acesso restrito, atualizado automaticamente a cada merge na `main` e com log de erros acessível (base) · depende de 2, 3 · #38
+- **24.** Ambiente de homologação no Hetzner em Docker, com acesso restrito e deploy manual (base) · depende de 2, 3 · #38
+- **25.** Deploy automático da homologação a cada merge na `main` (base) · depende de 24
+- **26.** Log de erros da homologação: erros do app em log estruturado e um comando que lista os recentes, agrupados (base) · depende de 24
 
 ### M4 · PWA e lembretes (F5, F6, F9)
 
@@ -157,6 +159,7 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 - 2026-10-28: produto batizado de kairo; PRD aprovado.
 - 2026-10-29: deploy (item 4) movido para o marco M8 · Produção, para depois da primeira versão local completa (decisão na triagem da #9).
 - 2026-11-04: item 4 dividido. A homologação (item 24) entra no M3, e o item 4 fica no M8 com o HTTPS público e o backup diário. Revê a decisão de 29/10.
+- 2026-11-04: item 24 dividido. Ele fica com a homologação e o deploy manual, entregues na #38, e o deploy automático (item 25) e o log de erros (item 26) entram no M3.
 
 ### Mudanças
 
@@ -164,3 +167,6 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 | ---------- | ------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------ |
 | 2026-11-04 | incluir | base | Fechar o loop da fábrica sem esperar o M8: revisão do produto rodando num ambiente real e erros voltando como issues. Revê a decisão de 29/10 na triagem da #9. | aceita  | —      |
 | 2026-11-04 | alterar | base | O item 4 perde a imagem e o deploy, que vão para o item 24, e fica com o HTTPS público e o backup diário. Passa a depender do item 24.                          | aceita  | #9     |
+| 2026-11-04 | incluir | base | O deploy automático a cada merge na `main` saiu da #38, que entregou a homologação com deploy manual.                                                           | aceita  | —      |
+| 2026-11-04 | incluir | base | O log de erros saiu da #38. Escopo: log estruturado e um comando que lista os erros recentes, de onde as issues são abertas; issue automática fica de fora.     | aceita  | —      |
+| 2026-11-04 | alterar | base | O item 24 passa a descrever só o que a #38 entregou: homologação com acesso restrito e deploy manual.                                                           | aceita  | #38    |
