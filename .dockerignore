@@ -1,0 +1,15 @@
+# Fora do contexto do build da imagem (Dockerfile).
+.git
+node_modules
+.next
+tools
+test-results
+playwright-report
+blob-report
+playwright
+coverage
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+deploy/homolog/.env
