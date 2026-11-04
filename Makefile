@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create
+.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create homolog-build homolog-deploy homolog-user-create
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -47,3 +47,22 @@ db-generate:
 # Cria o usuário único ou redefine a senha dele (pede a senha sem mostrar).
 user-create:
 	pnpm exec tsx scripts/create-user.ts
+
+# Homologação no servidor n8n (Hetzner), atrás do Nginx Proxy Manager (ADR 0007).
+HOMOLOG_HOST ?= root@n8n
+HOMOLOG_DIR ?= /opt/kairo-homolog
+export HOMOLOG_HOST HOMOLOG_DIR
+
+# Gera a imagem kairo:<sha-curto> para o servidor (arm64), sem emulação: o next build
+# roda na plataforma desta máquina. Precisa do docker buildx.
+homolog-build:
+	docker buildx build --platform linux/arm64 -t kairo:$$(git rev-parse --short HEAD) --load .
+
+# Publica o commit atual: imagem, migrações e troca do app (scripts/homolog-deploy.sh).
+homolog-deploy:
+	bash scripts/homolog-deploy.sh
+
+# Cria o usuário único da homologação ou redefine a senha dele (pede a senha sem mostrar).
+homolog-user-create:
+	@test -n "$(EMAIL)" || { echo "Informe o e-mail: make homolog-user-create EMAIL=<e-mail>"; exit 1; }
+	ssh -t $(HOMOLOG_HOST) 'cd $(HOMOLOG_DIR) && docker compose run --rm -it -e EMAIL="$(EMAIL)" -e NAME="$(NAME)" app node tools/create-user.mjs'
