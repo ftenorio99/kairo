@@ -1,0 +1,61 @@
+import Link from "next/link";
+
+import { buttonVariants } from "@/components/ui/button";
+import { addDays } from "@/lib/agenda/dates";
+import { formatDayTitle } from "@/lib/agenda/format";
+import type { AgendaItem, DayAgenda } from "@/lib/agenda/types";
+import { formatDue } from "@/lib/tasks/format";
+
+import { AgendaList, Progress } from "./agenda-list";
+import { dayHref, weekHref } from "./routes";
+
+const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
+
+// Visão do dia (SPEC-17): título, navegação, progresso, atrasadas (só em hoje) e a lista.
+export function DayView({ agenda }: { agenda: DayAgenda }) {
+  const { today, day, overdue } = agenda;
+
+  // As atrasadas mostram a data do vencimento, como em /tarefas.
+  const overdueItems: AgendaItem[] = overdue.map((task) => ({
+    kind: "task",
+    key: `overdue:${task.id}`,
+    task,
+    timeLabel: formatDue(task.dueDate, task.dueTime, today),
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight">
+          {formatDayTitle(day.date, today)}
+        </h2>
+        <nav aria-label="Navegar entre dias" className="flex flex-wrap gap-2">
+          <Link href={dayHref(addDays(day.date, -1))} className={NAV_LINK}>
+            Dia anterior
+          </Link>
+          <Link href="/" className={NAV_LINK}>
+            Hoje
+          </Link>
+          <Link href={dayHref(addDays(day.date, 1))} className={NAV_LINK}>
+            Próximo dia
+          </Link>
+          <Link href={weekHref(day.date)} className={NAV_LINK}>
+            Ver semana
+          </Link>
+        </nav>
+        <Progress progress={day.progress} />
+      </div>
+
+      {overdueItems.length > 0 && (
+        <section aria-label="Atrasadas" className="space-y-2">
+          <h3 className="font-medium">Atrasadas ({overdueItems.length})</h3>
+          <AgendaList items={overdueItems} empty="" />
+        </section>
+      )}
+
+      <section aria-label="Itens do dia">
+        <AgendaList items={day.items} empty="Nada para este dia." />
+      </section>
+    </div>
+  );
+}

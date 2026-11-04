@@ -1,23 +1,40 @@
-import Link from "next/link";
+import { Suspense } from "react";
 
-import { SignOutButton } from "@/components/sign-out-button";
-import { buttonVariants } from "@/components/ui/button";
+import { getDayAgenda } from "@/app/actions/agenda";
 
-export default function Home() {
+import { AppHeader } from "./agenda/app-header";
+import { DayView } from "./agenda/day-view";
+import { DAY_PARAM } from "./agenda/routes";
+
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+// Tela inicial: a visão do dia (F4, SPEC-17). ?dia=AAAA-MM-DD escolhe o dia.
+export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="flex flex-1 flex-col">
-      <header className="flex justify-end gap-2 p-4">
-        <Link href="/tarefas" className={buttonVariants({ variant: "ghost" })}>
-          Tarefas
-        </Link>
-        <Link href="/eventos" className={buttonVariants({ variant: "ghost" })}>
-          Eventos
-        </Link>
-        <SignOutButton />
-      </header>
-      <div className="flex flex-1 items-center justify-center">
-        <h1 className="text-4xl font-semibold tracking-tight">kairo</h1>
-      </div>
+    <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 p-4">
+      <AppHeader />
+      {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
+      <Suspense
+        fallback={<p className="text-muted-foreground">Carregando o dia…</p>}
+      >
+        <Day searchParams={searchParams} />
+      </Suspense>
     </main>
   );
+}
+
+async function Day({ searchParams }: { searchParams: SearchParams }) {
+  const value = (await searchParams)[DAY_PARAM];
+  const result = await getDayAgenda({
+    date: typeof value === "string" ? value : undefined,
+  });
+
+  if (!result.ok) {
+    return (
+      <p role="alert" className="text-destructive">
+        Não foi possível carregar o dia.
+      </p>
+    );
+  }
+  return <DayView agenda={result.data} />;
 }
