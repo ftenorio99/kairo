@@ -1,5 +1,5 @@
 # Homologação no servidor n8n (Hetzner), em /opt/kairo-homolog (ADR 0007).
-# Copiado pelo `make homolog-deploy`; os valores vêm do .env ao lado (veja .env.example).
+# Instalado pelo `make homolog-install`; os valores vêm do .env ao lado (veja .env.example).
 name: kairo-homolog
 
 x-logging: &logging
