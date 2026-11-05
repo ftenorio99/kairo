@@ -133,7 +133,9 @@ test("a página inicial leva para os eventos", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Eventos" }).click();
   await expect(page).toHaveURL("/eventos");
-  await expect(page.getByRole("heading", { name: "Eventos" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Eventos", exact: true }),
+  ).toBeVisible();
 });
 
 test.describe("em 360 px de largura", () => {
