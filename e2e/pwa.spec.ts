@@ -37,6 +37,20 @@ test.describe("sem sessão", () => {
   });
 });
 
+test.describe("sem sessão, no login", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  // CA10: o aviso também aparece no /login, que não tem o layout das telas logadas.
+  test("mostra o aviso sem internet", async ({ page, context }) => {
+    await page.goto("/login");
+    await context.setOffline(true);
+    await expect(
+      page.getByRole("status").filter({ hasText: OFFLINE_MESSAGE }),
+    ).toBeVisible();
+    await context.setOffline(false);
+  });
+});
+
 // CA8.
 test("a página liga o manifesto com credenciais, o tema e o service worker", async ({
   page,

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createEvent, createTask, uniqueTitle } from "./helpers";
+import { createEvent, createTask, openTasks, uniqueTitle } from "./helpers";
 
 // SPEC-24: telas em 360 px (celular) e em 1280 px (computador), com a navegação
 // principal como barra inferior ou barra lateral.
@@ -85,8 +85,11 @@ test.describe("navegação no celular", () => {
   test("o nav fica no rodapé, com alvos de 44 px, sem cobrir o conteúdo", async ({
     page,
   }) => {
+    // Tarefas suficientes para a página rolar em 740 px de altura.
     await page.goto("/tarefas");
-    await createTask(page, { title: uniqueTitle("Última tarefa") });
+    for (let i = 0; i < 12; i++) {
+      await createTask(page, { title: uniqueTitle(`Tarefa ${i}`) });
+    }
 
     const nav = await mainNav(page).boundingBox();
     expect(nav).not.toBeNull();
@@ -102,13 +105,21 @@ test.describe("navegação no celular", () => {
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
 
-    // Rolando até o fim, o conteúdo termina acima da barra.
+    // Rolando até o fim, o último item da lista fica visível acima da barra.
+    const scrollable = await page.evaluate(
+      () =>
+        document.documentElement.scrollHeight >
+        document.documentElement.clientHeight,
+    );
+    expect(scrollable).toBe(true);
     await page.evaluate(() =>
       window.scrollTo(0, document.documentElement.scrollHeight),
     );
-    const main = await page.getByRole("main").boundingBox();
+    const lastItem = openTasks(page).getByRole("listitem").last();
+    await expect(lastItem).toBeInViewport();
+    const last = await lastItem.boundingBox();
     const navAfterScroll = await mainNav(page).boundingBox();
-    expect(main!.y + main!.height).toBeLessThanOrEqual(navAfterScroll!.y);
+    expect(last!.y + last!.height).toBeLessThanOrEqual(navAfterScroll!.y);
   });
 
   test("os links do nav levam a cada tela e marcam a atual", async ({
@@ -146,5 +157,25 @@ test.describe("navegação no computador", () => {
 
     const main = await page.getByRole("main").boundingBox();
     expect(main!.x).toBeGreaterThanOrEqual(260);
+  });
+
+  test("o aviso sem internet não cobre a barra lateral", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/tarefas");
+    await context.setOffline(true);
+
+    const notice = page.getByRole("status").filter({
+      hasText: "Sem conexão com a internet.",
+    });
+    await expect(notice).toBeVisible();
+    const box = await notice.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(260);
+    await expect(
+      mainNav(page).getByRole("link", { name: "Hoje" }),
+    ).toBeVisible();
+
+    await context.setOffline(false);
   });
 });
