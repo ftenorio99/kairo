@@ -1,7 +1,7 @@
 # SPEC-59: Erros do proxy não chegam ao log de erros
 
 **Issue:** #59 · **PRD:** base (log de erros da homologação, item 26 do fatiamento, entregue na #45) · **Classe:** implementacao-complexa · **Tamanho:** P
-**Status:** rascunho · **Atualizada em:** 2026-11-05
+**Status:** aprovada · **Atualizada em:** 2026-11-05
 
 ## Contexto
 
@@ -96,3 +96,4 @@ Um erro lançado dentro do `proxy` sai no log do container como uma linha `reque
 ## Histórico
 
 - 2026-11-05: criação.
+- 2026-11-05: aprovada.
