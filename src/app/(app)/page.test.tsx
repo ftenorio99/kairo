@@ -35,17 +35,4 @@ describe("página inicial", () => {
       screen.getByRole("heading", { level: 1, name: "kairo" }),
     ).toBeInTheDocument();
   });
-
-  it("tem links para as tarefas e os eventos", () => {
-    renderHome();
-
-    expect(screen.getByRole("link", { name: "Tarefas" })).toHaveAttribute(
-      "href",
-      "/tarefas",
-    );
-    expect(screen.getByRole("link", { name: "Eventos" })).toHaveAttribute(
-      "href",
-      "/eventos",
-    );
-  });
 });

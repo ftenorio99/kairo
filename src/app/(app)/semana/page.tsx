@@ -20,7 +20,7 @@ export default function WeekPage({
   searchParams: SearchParams;
 }) {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 p-4">
+    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
       <AppHeader />
       {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
       <Suspense
