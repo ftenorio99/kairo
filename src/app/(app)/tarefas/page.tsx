@@ -4,8 +4,6 @@ import { Suspense } from "react";
 
 import { listLists } from "@/app/actions/lists";
 import { listTasks } from "@/app/actions/tasks";
-import { SignOutButton } from "@/components/sign-out-button";
-import { buttonVariants } from "@/components/ui/button";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
 import { ListFilter, NO_LIST_PARAM, listHref } from "./list-filter";
@@ -23,15 +21,9 @@ export default function TasksPage({
   searchParams: SearchParams;
 }) {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
+    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
+      <header>
         <h1 className="text-2xl font-semibold tracking-tight">Tarefas</h1>
-        <div className="flex gap-2">
-          <Link href="/" className={buttonVariants({ variant: "ghost" })}>
-            Início
-          </Link>
-          <SignOutButton />
-        </div>
       </header>
       {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
       <Suspense

@@ -95,4 +95,19 @@ describe("matcher", () => {
     expect(matches("/_next/image")).toBe(false);
     expect(matches("/favicon.ico")).toBe(false);
   });
+
+  // SPEC-24, CA6: o Chrome busca os arquivos do PWA sem sessão (ADR 0009).
+  it("deixa de fora o manifesto, o service worker e os ícones", () => {
+    expect(matches("/manifest.webmanifest")).toBe(false);
+    expect(matches("/sw.js")).toBe(false);
+    expect(matches("/icons/icon-192.png")).toBe(false);
+    expect(matches("/icons/icon-maskable-512.png")).toBe(false);
+  });
+
+  it("continua cobrindo caminhos parecidos com os do PWA", () => {
+    expect(matches("/iconsx")).toBe(true);
+    expect(matches("/sw.json")).toBe(true);
+    expect(matches("/manifest.webmanifest.bak")).toBe(true);
+    expect(matches("/tarefas/sw.js")).toBe(true);
+  });
 });

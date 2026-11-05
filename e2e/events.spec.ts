@@ -131,7 +131,10 @@ test("um evento que terminou antes de hoje fica só nos passados", async ({
 
 test("a página inicial leva para os eventos", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Eventos" }).click();
+  await page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Eventos" })
+    .click();
   await expect(page).toHaveURL("/eventos");
   await expect(
     page.getByRole("heading", { name: "Eventos", exact: true }),

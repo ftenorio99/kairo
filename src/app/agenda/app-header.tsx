@@ -1,22 +1,9 @@
-import Link from "next/link";
-
-import { SignOutButton } from "@/components/sign-out-button";
-import { buttonVariants } from "@/components/ui/button";
-
-// Cabeçalho das visões da agenda: o nome do app e os atalhos para as listas.
+// Cabeçalho das visões da agenda: o nome do app. Os atalhos para as outras telas e o
+// "Sair" ficam na navegação principal (SPEC-24).
 export function AppHeader() {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2">
+    <header>
       <h1 className="text-2xl font-semibold tracking-tight">kairo</h1>
-      <div className="flex flex-wrap gap-2">
-        <Link href="/tarefas" className={buttonVariants({ variant: "ghost" })}>
-          Tarefas
-        </Link>
-        <Link href="/eventos" className={buttonVariants({ variant: "ghost" })}>
-          Eventos
-        </Link>
-        <SignOutButton />
-      </div>
     </header>
   );
 }

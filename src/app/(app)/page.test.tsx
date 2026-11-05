@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { getDayAgenda } from "@/app/actions/agenda";
-import Home from "@/app/page";
+import Home from "@/app/(app)/page";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/app/actions/tasks", () => ({
@@ -34,18 +34,5 @@ describe("página inicial", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "kairo" }),
     ).toBeInTheDocument();
-  });
-
-  it("tem links para as tarefas e os eventos", () => {
-    renderHome();
-
-    expect(screen.getByRole("link", { name: "Tarefas" })).toHaveAttribute(
-      "href",
-      "/tarefas",
-    );
-    expect(screen.getByRole("link", { name: "Eventos" })).toHaveAttribute(
-      "href",
-      "/eventos",
-    );
   });
 });

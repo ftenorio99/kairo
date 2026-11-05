@@ -3,9 +3,9 @@ import { Suspense } from "react";
 
 import { getWeekAgenda } from "@/app/actions/agenda";
 
-import { AppHeader } from "../agenda/app-header";
-import { DAY_PARAM } from "../agenda/routes";
-import { WeekView } from "../agenda/week-view";
+import { AppHeader } from "@/app/agenda/app-header";
+import { DAY_PARAM } from "@/app/agenda/routes";
+import { WeekView } from "@/app/agenda/week-view";
 
 export const metadata: Metadata = {
   title: "Semana · kairo",
@@ -20,7 +20,7 @@ export default function WeekPage({
   searchParams: SearchParams;
 }) {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 p-4">
+    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
       <AppHeader />
       {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
       <Suspense

@@ -1,11 +1,19 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth/client";
 
-export function SignOutButton() {
+// No nav (SPEC-24), recebe a classe de item e o ícone junto do texto "Sair".
+export function SignOutButton({
+  className,
+  children = "Sair",
+}: {
+  className?: string;
+  children?: ReactNode;
+}) {
   const router = useRouter();
 
   async function handleClick() {
@@ -14,8 +22,8 @@ export function SignOutButton() {
   }
 
   return (
-    <Button variant="outline" onClick={handleClick}>
-      Sair
+    <Button variant="outline" className={className} onClick={handleClick}>
+      {children}
     </Button>
   );
 }
