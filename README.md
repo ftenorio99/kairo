@@ -123,6 +123,7 @@ A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no serv
 | `make homolog-deploy`                             | Gera a imagem, envia ao servidor, roda as migrações e só então troca o app. Recusa com a árvore suja. |
 | `make homolog-install [HOMOLOG_DEPLOY_PUBKEY=]`   | Instala no servidor o script de deploy, o `compose.yaml` e o usuário `kairo-deploy` (como `root`).    |
 | `make homolog-user-create EMAIL=<e-mail> [NAME=]` | Cria o usuário da homologação ou redefine a senha dele (pede a senha sem mostrar).                    |
+| `make homolog-logs [SINCE=24h]`                   | Lista os erros recentes da homologação, agrupados: veja "Log de erros" abaixo.                        |
 
 **Primeira vez no servidor:**
 
@@ -160,6 +161,28 @@ A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no serv
 **Voltar para a versão anterior:** no servidor, veja as imagens guardadas (as duas mais recentes) com `docker images kairo`, troque a linha `KAIRO_TAG` do `/opt/kairo-homolog/.env` pela tag anterior e rode `docker compose up -d --wait app` em `/opt/kairo-homolog`. Uma migração já aplicada não é desfeita.
 
 **Log do container:** no servidor, `cd /opt/kairo-homolog && docker compose logs --tail 100 -f app`. O log tem rotação: até 3 arquivos de 10 MB por container.
+
+**Log de erros:** todo erro do servidor do app (página, rota de API, server action, `proxy` e a falha do banco no `/api/health`) sai no log do container como uma linha JSON (ADR 0008). Aqui ela aparece quebrada para facilitar a leitura:
+
+```json
+{
+  "ts": "2026-11-05T10:00:00.000Z",
+  "level": "error",
+  "event": "request.error",
+  "name": "Error",
+  "message": "…",
+  "stack": "…",
+  "method": "GET",
+  "path": "/events/3f2…",
+  "routePath": "/events/[id]",
+  "routeType": "render",
+  "digest": "123"
+}
+```
+
+O `event` diz de onde o erro veio (`request.error` ou `db.health`). A linha nunca traz cabeçalhos, cookies, query string nem corpo da requisição; a stack fica em 20 linhas e a mensagem em 1.000 caracteres. Para ver os erros recentes, rode nesta máquina `make homolog-logs`, que lê o log por SSH (como `root`) e mostra um grupo por linha, com a contagem, a última ocorrência, o evento, a rota e a mensagem, e a primeira linha da stack logo abaixo. Os erros da mesma rota com IDs diferentes caem no mesmo grupo. `SINCE` escolhe o período (`30m`, `6h`, `2d`; o padrão é `24h`). As linhas do próprio Next ficam de fora.
+
+O histórico é curto: o log gira em até 30 MB (3 arquivos de 10 MB) e começa do zero a cada deploy, porque o container é recriado. Por isso, abra a issue de um erro logo que ele aparecer.
 
 ### Interface
 

@@ -1,0 +1,30 @@
+# ADR 0008: Log de erros em JSON, uma linha por erro, no stderr do container
+
+**Status:** aceito · **Data:** 2026-11-05 · **Origem:** issue #45
+
+## Contexto
+
+O PRD quer que os erros da homologação voltem como issues (Mudanças de 2026-11-04). Na triagem da #38, o usuário escolheu ler o log por SSH, sobre os logs do container, com os erros em JSON numa linha. O ADR 0007 já fixa o driver `json-file` com rotação (10 MB × 3) em todos os containers. A produção (#9) vai seguir o mesmo caminho, então o formato da linha vale além da homologação.
+
+## Decisão
+
+- Todo erro do servidor sai com `logError(event, error, extra)` (`src/lib/log/log-error.ts`), que escreve no stderr uma linha JSON com `ts`, `level: "error"`, `event`, `name`, `message`, `stack` e campos de contexto.
+- Os erros de requisição chegam pelo `onRequestError` do `src/instrumentation.ts`, com o evento `request.error`.
+- A linha nunca traz cabeçalhos, cookies, query string nem corpo da requisição.
+- A leitura é pelo `docker logs` do container, agrupada na máquina de quem consulta (`make homolog-logs`).
+
+## Alternativas consideradas
+
+| Alternativa                               | Por que não                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| Biblioteca de log (`pino`)                | Dependência e transporte próprio para um único nível e um único formato.              |
+| Arquivo de log num volume                 | Pede rotação própria, e o Docker já guarda e gira o stdout e o stderr.                |
+| Serviço de erros (GlitchTip, Sentry)      | Fora da escolha da #38 (opção _a_); seria mais um serviço num servidor com pouca RAM. |
+| `try/catch` com log em cada action e rota | Esquece casos e repete código; o `onRequestError` cobre tudo num ponto.               |
+
+## Consequências
+
+- Erro novo tratado pelo código usa o `logError` com um `event` próprio, em vez de `console.error`.
+- O histórico alcança só o que a rotação e o último deploy deixam no container.
+- A produção (#9) reaproveita o formato e o agrupamento. Um serviço de erros, se vier depois, pode ler as mesmas linhas.
+- Um campo novo de contexto não pode trazer dado de requisição sem passar por esta regra.
