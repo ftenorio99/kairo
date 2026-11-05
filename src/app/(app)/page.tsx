@@ -2,9 +2,9 @@ import { Suspense } from "react";
 
 import { getDayAgenda } from "@/app/actions/agenda";
 
-import { AppHeader } from "./agenda/app-header";
-import { DayView } from "./agenda/day-view";
-import { DAY_PARAM } from "./agenda/routes";
+import { AppHeader } from "@/app/agenda/app-header";
+import { DayView } from "@/app/agenda/day-view";
+import { DAY_PARAM } from "@/app/agenda/routes";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 

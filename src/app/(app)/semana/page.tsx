@@ -3,9 +3,9 @@ import { Suspense } from "react";
 
 import { getWeekAgenda } from "@/app/actions/agenda";
 
-import { AppHeader } from "../agenda/app-header";
-import { DAY_PARAM } from "../agenda/routes";
-import { WeekView } from "../agenda/week-view";
+import { AppHeader } from "@/app/agenda/app-header";
+import { DAY_PARAM } from "@/app/agenda/routes";
+import { WeekView } from "@/app/agenda/week-view";
 
 export const metadata: Metadata = {
   title: "Semana · kairo",
