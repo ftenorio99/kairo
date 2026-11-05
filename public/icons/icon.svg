@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ícone do kairo (SPEC-24): "k" minúsculo branco sobre o azul primário. Fonte dos
+       PNGs de public/icons/, gerados por `pnpm icons`. O "k" fica dentro do círculo
+       central de 80% (raio 204,8), a zona segura do ícone maskable. -->
+  <rect width="512" height="512" fill="#2563EB"/>
+  <path d="M190 130 h44 v148 l82 -82 h58 l-92 90 l98 116 h-56 l-74 -88 l-16 16 v72 h-44 z" fill="#FFFFFF"/>
+</svg>
