@@ -180,7 +180,7 @@ A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no serv
 }
 ```
 
-O `event` diz de onde o erro veio (`request.error` ou `db.health`). A linha nunca traz cabeçalhos, cookies, query string nem corpo da requisição; a stack fica em 20 linhas e a mensagem em 1.000 caracteres. Para ver os erros recentes, rode nesta máquina `make homolog-logs`, que lê o log por SSH (como `root`) e mostra um grupo por linha, com a contagem, a última ocorrência, o evento, a rota e a mensagem, e a primeira linha da stack logo abaixo. Os erros da mesma rota com IDs diferentes caem no mesmo grupo. `SINCE` escolhe o período (`30m`, `6h`, `2d`; o padrão é `24h`). As linhas do próprio Next ficam de fora.
+O `event` diz de onde o erro veio (`request.error` ou `db.health`). Os erros do `proxy` (por exemplo, a sessão que não pode ser conferida com o banco fora do ar) aparecem com a rota `/proxy`. A linha nunca traz cabeçalhos, cookies, query string nem corpo da requisição; a stack fica em 20 linhas e a mensagem em 1.000 caracteres. Para ver os erros recentes, rode nesta máquina `make homolog-logs`, que lê o log por SSH (como `root`) e mostra um grupo por linha, com a contagem, a última ocorrência, o evento, a rota e a mensagem, e a primeira linha da stack logo abaixo. Os erros da mesma rota com IDs diferentes caem no mesmo grupo. `SINCE` escolhe o período (`30m`, `6h`, `2d`; o padrão é `24h`). As linhas do próprio Next ficam de fora.
 
 O histórico é curto: o log gira em até 30 MB (3 arquivos de 10 MB) e começa do zero a cada deploy, porque o container é recriado. Por isso, abra a issue de um erro logo que ele aparecer.
 

@@ -77,4 +77,21 @@ describe("onRequestError", () => {
     });
     expect(entry).not.toHaveProperty("digest");
   });
+
+  it("registra render, rota e action, e ignora o proxy, que grava o próprio erro", async () => {
+    const write = captureStderr();
+    const request = { path: "/tarefas", method: "GET", headers: {} };
+
+    for (const routeType of ["render", "route", "action", "proxy"] as const) {
+      await onRequestError(new Error(routeType), request, {
+        ...context,
+        routeType,
+      });
+    }
+
+    const types = write.mock.calls.map(
+      ([chunk]) => JSON.parse(String(chunk)).routeType,
+    );
+    expect(types).toEqual(["render", "route", "action"]);
+  });
 });

@@ -28,3 +28,13 @@ O PRD quer que os erros da homologação voltem como issues (Mudanças de 2026-1
 - O histórico alcança só o que a rotação e o último deploy deixam no container.
 - A produção (#9) reaproveita o formato e o agrupamento. Um serviço de erros, se vier depois, pode ler as mesmas linhas.
 - Um campo novo de contexto não pode trazer dado de requisição sem passar por esta regra.
+
+## Atualização (2026-11-05, #59)
+
+**Exceção: os erros do `proxy`.** Com o `proxy` em Node, o Next 16.4.3 não repassa os erros dele ao `onRequestError`. O template do `proxy` chama o `edgeInstrumentationOnRequestError`, que só acha o módulo de instrumentação no runtime edge. Isso foi confirmado num build de produção, e a 16.4.5 tem o mesmo código. Por isso:
+
+- o `proxy` (`src/proxy.ts`) grava o próprio erro como `request.error`, com `routePath: "/proxy"` e `routeType: "proxy"`, e relança o erro;
+- o `onRequestError` ignora `routeType: "proxy"`, para a linha não sair em dobro se uma versão futura do Next passar a repassar esses erros;
+- as duas linhas são montadas pelo `logRequestError` (`src/lib/log/log-request-error.ts`), que corta a query num lugar só.
+
+**Quando revisitar:** se o Next passar a chamar o `onRequestError` para o `proxy` em Node, o `try/catch` do `proxy` e o filtro do `onRequestError` podem sair juntos.

@@ -2,7 +2,7 @@
 import { NextRequest } from "next/server";
 // A doc do Next 16 cita unstable_doesProxyMatch, mas a 16.4 só exporta o nome antigo.
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getSession } from "@/lib/auth/session";
 
@@ -74,6 +74,80 @@ describe("proxy", () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("http://localhost:3000/");
+  });
+});
+
+describe("proxy com erro", () => {
+  beforeEach(() => {
+    vi.mocked(getSession).mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function captureStderr() {
+    return vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  }
+
+  it("grava request.error do proxy e relança o mesmo erro quando o getSession falha", async () => {
+    const write = captureStderr();
+    const failure = new Error("Failed to get session");
+    vi.mocked(getSession).mockRejectedValue(failure);
+
+    await expect(
+      proxy(new NextRequest("http://localhost:3000/tarefas?lista=l1")),
+    ).rejects.toBe(failure);
+
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(write.mock.calls[0][0]))).toMatchObject({
+      level: "error",
+      event: "request.error",
+      message: "Failed to get session",
+      method: "GET",
+      path: "/tarefas",
+      routePath: "/proxy",
+      routeType: "proxy",
+    });
+  });
+
+  it("não grava cookies, authorization nem a query da requisição", async () => {
+    const write = captureStderr();
+    vi.mocked(getSession).mockRejectedValue(new Error("banco fora do ar"));
+
+    await expect(
+      proxy(
+        new NextRequest(
+          "http://localhost:3000/api/tarefas?token=segredo-da-query",
+          {
+            method: "POST",
+            headers: {
+              cookie: "better-auth.session_token=segredo-do-cookie",
+              authorization: "Basic segredo-do-cabecalho",
+            },
+          },
+        ),
+      ),
+    ).rejects.toThrow("banco fora do ar");
+
+    const line = String(write.mock.calls[0][0]);
+    expect(JSON.parse(line)).toMatchObject({
+      method: "POST",
+      path: "/api/tarefas",
+    });
+    expect(line).not.toMatch(/segredo|token=|cookie|authorization/i);
+  });
+
+  it("não grava nada quando o proxy responde sem erro", async () => {
+    const write = captureStderr();
+    vi.mocked(getSession).mockResolvedValue(null);
+
+    await proxy(new NextRequest("http://localhost:3000/"));
+    await proxy(new NextRequest("http://localhost:3000/api/tarefas"));
+    vi.mocked(getSession).mockResolvedValue(someSession);
+    await proxy(new NextRequest("http://localhost:3000/tarefas"));
+
+    expect(write).not.toHaveBeenCalled();
   });
 });
 
