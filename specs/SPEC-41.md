@@ -1,7 +1,7 @@
 # SPEC-41: Corrigir o teste e2e da página inicial que leva para os eventos
 
 **Issue:** #41 · **PRD:** F3 · **Classe:** implementacao-simples · **Tamanho:** P
-**Status:** rascunho · **Atualizada em:** 2026-11-05
+**Status:** aprovada · **Atualizada em:** 2026-11-05
 
 ## Contexto
 
@@ -77,3 +77,4 @@ O teste confere o título `h1` "Eventos" de forma determinística: ele passa com
 ## Histórico
 
 - 2026-11-05: criação.
+- 2026-11-05: aprovada.
