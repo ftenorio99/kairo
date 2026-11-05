@@ -1,6 +1,6 @@
 # ADR 0009: PWA com manifesto estático e service worker sem cache
 
-**Status:** proposto · **Data:** 2026-11-05 · **Origem:** issue #24
+**Status:** aceito · **Data:** 2026-11-05 · **Origem:** issue #24
 
 ## Contexto
 

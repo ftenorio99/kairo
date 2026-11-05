@@ -1,7 +1,7 @@
 # SPEC-24: Layout responsivo e PWA instalável
 
 **Issue:** #24 · **PRD:** F6 (base para F5, #25) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-05
+**Status:** aprovada · **Atualizada em:** 2026-11-05
 
 ## Contexto
 
@@ -136,7 +136,7 @@ Todas as telas do app funcionam em 360 px e em 1280 px de largura, com uma naveg
 - `sharp` 0.35.5 (versão do lockfile) — não verificada; o uso é `sharp(svg).resize(n).png().toFile(...)`.
 - `lucide-react` 1.62.0 — `Sun`, `CalendarDays`, `ListChecks` e `CalendarClock` conferidos nas exportações de `node_modules/lucide-react/dist/lucide-react.d.ts`.
 
-**ADR:** [docs/adr/0009-pwa-com-manifesto-estatico-e-service-worker-sem-cache.md](../docs/adr/0009-pwa-com-manifesto-estatico-e-service-worker-sem-cache.md) (proposto).
+**ADR:** [docs/adr/0009-pwa-com-manifesto-estatico-e-service-worker-sem-cache.md](../docs/adr/0009-pwa-com-manifesto-estatico-e-service-worker-sem-cache.md) (aceito).
 
 ## Testes
 
@@ -163,3 +163,4 @@ Todas as telas do app funcionam em 360 px e em 1280 px de largura, com uma naveg
 ## Histórico
 
 - 2026-11-05: criação.
+- 2026-11-05: aprovada.
