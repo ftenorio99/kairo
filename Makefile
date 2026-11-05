@@ -79,9 +79,11 @@ homolog-user-create:
 # Erros recentes da homologação, agrupados (ADR 0008). Lê por SSH, como root, o log do
 # container e agrupa nesta máquina. O log é lido inteiro antes de agrupar, para uma falha
 # do SSH ou do container sair como erro, e não como "nenhum erro".
+# O `docker logs --since` não aceita dias: `SINCE=2d` vira `48h` antes do SSH.
 SINCE ?= 24h
 homolog-logs:
 	@echo "$(SINCE)" | grep -Eq '^[0-9]+[smhd]$$' || { echo "SINCE inválido: use um número seguido de s, m, h ou d (ex.: SINCE=6h)."; exit 1; }
-	@log=$$(ssh $(HOMOLOG_HOST) 'docker inspect kairo-homolog-app >/dev/null && docker logs --timestamps --since $(SINCE) kairo-homolog-app 2>&1') \
+	@since="$(SINCE)"; case "$$since" in *d) since="$$(( $${since%d} * 24 ))h";; esac; \
+	log=$$(ssh $(HOMOLOG_HOST) "docker inspect kairo-homolog-app >/dev/null && docker logs --timestamps --since $$since kairo-homolog-app 2>&1") \
 		|| { echo "Não foi possível ler o log do kairo-homolog-app em $(HOMOLOG_HOST)."; exit 1; }; \
 	printf '%s\n' "$$log" | pnpm exec tsx scripts/homolog-logs.ts --since $(SINCE)
