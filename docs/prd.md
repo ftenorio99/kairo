@@ -131,10 +131,10 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 
 ### M5 · Recorrência e visão mensal (F7, F8, F10)
 
-- **14.** Regras de recorrência e exibição de eventos recorrentes (F7) · depende de 9
-- **15.** Editar e excluir "só este" e "este e os próximos" (F7) · depende de 14
-- **16.** Tarefas recorrentes (F10) · depende de 6, 14
-- **17.** Visão mensal (F8) · depende de 9, 14
+- **14.** Regras de recorrência e exibição de eventos recorrentes (F7) · depende de 9 · #49
+- **15.** Editar e excluir "só este" e "este e os próximos" (F7) · depende de 14 · #50
+- **16.** Tarefas recorrentes (F10) · depende de 6, 14 · #51
+- **17.** Visão mensal (F8) · depende de 9, 14 · #52
 
 ### M6 · API de leitura (F20)
 
