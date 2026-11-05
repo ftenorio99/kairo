@@ -33,8 +33,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Fora: rotas do Better Auth, healthcheck do deploy e arquivos estáticos.
+  // Fora: rotas do Better Auth, healthcheck do deploy, arquivos estáticos e os arquivos
+  // públicos do PWA, que o Chrome busca sem sessão (manifesto, service worker e
+  // ícones; ADR 0009).
   matcher: [
-    "/((?!api/auth(?:/|$)|api/health(?:/|$)|_next/static|_next/image|favicon.ico).*)",
+    "/((?!api/auth(?:/|$)|api/health(?:/|$)|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|sw\\.js$|icons/).*)",
   ],
 };
