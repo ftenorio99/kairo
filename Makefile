@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create homolog-build homolog-deploy homolog-user-create
+.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create homolog-build homolog-deploy homolog-install homolog-user-create
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -61,6 +61,15 @@ homolog-build:
 # Publica o commit atual: imagem, migrações e troca do app (scripts/homolog-deploy.sh).
 homolog-deploy:
 	bash scripts/homolog-deploy.sh
+
+# Instala no servidor, como root, o script de deploy, o compose.yaml e o usuário kairo-deploy
+# (deploy/homolog/install.sh). Com HOMOLOG_DEPLOY_PUBKEY=<arquivo .pub>, grava a chave do deploy
+# automático. Rode de novo sempre que server-deploy.sh ou compose.yaml mudarem.
+homolog-install:
+	ssh $(HOMOLOG_HOST) 'rm -rf /root/kairo-homolog-install && mkdir -m 700 /root/kairo-homolog-install'
+	scp -q deploy/homolog/install.sh deploy/homolog/server-deploy.sh deploy/homolog/compose.yaml $(HOMOLOG_HOST):/root/kairo-homolog-install/
+	$(if $(HOMOLOG_DEPLOY_PUBKEY),scp -q $(HOMOLOG_DEPLOY_PUBKEY) $(HOMOLOG_HOST):/root/kairo-homolog-install/deploy.pub)
+	ssh $(HOMOLOG_HOST) 'bash /root/kairo-homolog-install/install.sh $(if $(HOMOLOG_DEPLOY_PUBKEY),/root/kairo-homolog-install/deploy.pub); status=$$?; rm -rf /root/kairo-homolog-install; exit $$status'
 
 # Cria o usuário único da homologação ou redefine a senha dele (pede a senha sem mostrar).
 homolog-user-create:

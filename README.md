@@ -113,12 +113,15 @@ Os bancos `kairo` e `kairo_test` não são tocados, e o `make e2e` pode rodar co
 
 A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no servidor `n8n` (Hetzner, arm64), atrás do Nginx Proxy Manager do servidor (ADR 0007). O acesso pede o usuário e a senha da Access List do proxy e, depois, o login do app.
 
+**Deploy automático:** depois de todo merge na `main` com o CI verde, o workflow `Deploy da homologação` (`.github/workflows/homolog-deploy.yml`) publica o commit sozinho, pelo mesmo caminho do `make homolog-deploy`. Acompanhe na aba Actions: o resumo do job mostra a tag publicada, e uma falha deixa o job vermelho (o GitHub avisa por e-mail). Se o commit já não for a ponta da `main`, o job termina sem deploy. Para rodar de novo sem merge, use "Run workflow" no Actions (`gh workflow run homolog-deploy.yml`). Para desligar, `gh workflow disable homolog-deploy.yml`.
+
 **Pré-requisitos nesta máquina:** o `docker buildx` (no Ubuntu, `sudo apt install docker-buildx`) e acesso por SSH a `root@n8n`, pela Tailscale. Para outro destino, passe `HOMOLOG_HOST=<usuário>@<host>` aos comandos.
 
 | Comando                                           | O que faz                                                                                             |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `make homolog-build`                              | Gera a imagem `kairo:<sha-curto>` do commit atual para `linux/arm64`, sem emulação.                   |
 | `make homolog-deploy`                             | Gera a imagem, envia ao servidor, roda as migrações e só então troca o app. Recusa com a árvore suja. |
+| `make homolog-install [HOMOLOG_DEPLOY_PUBKEY=]`   | Instala no servidor o script de deploy, o `compose.yaml` e o usuário `kairo-deploy` (como `root`).    |
 | `make homolog-user-create EMAIL=<e-mail> [NAME=]` | Cria o usuário da homologação ou redefine a senha dele (pede a senha sem mostrar).                    |
 
 **Primeira vez no servidor:**
@@ -131,14 +134,28 @@ A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no serv
    nano .env && chmod 600 .env
    ```
 
-2. Rode `make homolog-deploy` nesta máquina. Ele sobe o Postgres e o app (`kairo-homolog-app`), na rede `npm_default`, sem porta no host.
+2. Rode `make homolog-install` e depois `make homolog-deploy` nesta máquina. O deploy sobe o Postgres e o app (`kairo-homolog-app`), na rede `npm_default`, sem porta no host.
 3. No painel do Nginx Proxy Manager (porta 81 do servidor):
    - **Access Lists → Add Access List:** nome `kairo-homolog`, com "Satisfy Any" desligado e, em "Authorization", o usuário e a senha da homologação (guarde-os no seu gerenciador de senhas). Em "Rules", crie a regra `Allow` `all`: na versão 2.14, uma lista sem regras gera um `deny all` e tudo responde 403.
    - **Hosts → Proxy Hosts → Add Proxy Host:** domínio `kairo-homolog.blackboxinovacao.com.br`, esquema `http`, destino `kairo-homolog-app`, porta `3000`, "Block Common Exploits" ligado e "Access List" `kairo-homolog`. Na aba "SSL", peça um certificado Let's Encrypt novo. Depois de salvar, edite o Proxy Host e ligue "Force SSL" e "HTTP/2" na aba "SSL": na versão 2.14, essas opções não ficam salvas na criação junto com o certificado.
    - **Conferir:** `curl -I http://kairo-homolog.blackboxinovacao.com.br` responde `301` para `https://`, e `curl -I https://kairo-homolog.blackboxinovacao.com.br/login` responde `401` sem a senha.
 4. Rode `make homolog-user-create EMAIL=<seu e-mail>`.
 
-**Deploy:** a partir de um commit, em geral o da `main` atualizada, rode `make homolog-deploy`. Se as migrações falharem, o app anterior continua no ar. O banco continua entre os deploys.
+5. Para o deploy automático:
+   - gere uma chave só para ele, fora do repositório: `ssh-keygen -t ed25519 -N '' -C kairo-homolog-deploy -f ~/.config/kairo/homolog-deploy`;
+   - instale a chave pública: `make homolog-install HOMOLOG_DEPLOY_PUBKEY=~/.config/kairo/homolog-deploy.pub`. Ela cai no usuário `kairo-deploy`, que não tem senha nem grupo `docker` e só consegue rodar o script de deploy (comando forçado no `authorized_keys` e `sudo` só para esse script);
+   - cadastre os secrets e a variável do repositório:
+
+     ```sh
+     gh secret set HOMOLOG_SSH_KEY < ~/.config/kairo/homolog-deploy
+     ssh-keyscan -t ed25519 135.181.47.220 > /tmp/known_hosts  # confira a impressão digital com ssh root@n8n ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+     gh secret set HOMOLOG_SSH_KNOWN_HOSTS < /tmp/known_hosts
+     gh variable set HOMOLOG_DEPLOY_HOST --body kairo-deploy@135.181.47.220
+     ```
+
+**Deploy manual:** a partir de um commit, em geral o da `main` atualizada, rode `make homolog-deploy`. Se as migrações falharem, o app anterior continua no ar. O banco continua entre os deploys.
+
+**Quando rodar `make homolog-install` de novo:** sempre que `deploy/homolog/server-deploy.sh` ou `deploy/homolog/compose.yaml` mudarem. O deploy, manual ou automático, confere o hash dos dois no servidor e falha com "rode make homolog-install" se estiverem diferentes do commit. O deploy nunca envia esses arquivos: assim, a chave do GitHub não consegue mudar como o container roda.
 
 **Voltar para a versão anterior:** no servidor, veja as imagens guardadas (as duas mais recentes) com `docker images kairo`, troque a linha `KAIRO_TAG` do `/opt/kairo-homolog/.env` pela tag anterior e rode `docker compose up -d --wait app` em `/opt/kairo-homolog`. Uma migração já aplicada não é desfeita.
 
