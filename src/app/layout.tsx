@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Geist } from "next/font/google";
 
-import { OfflineNotice } from "@/components/offline-notice";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +37,6 @@ export default function RootLayout({
         />
       </head>
       <body className="flex min-h-full flex-col">
-        <OfflineNotice />
         <ServiceWorkerRegistration />
         {children}
       </body>
