@@ -1,7 +1,7 @@
 # SPEC-45: Log de erros da homologação: erros do app em log estruturado e um comando que lista os recentes, agrupados
 
 **Issue:** #45 · **PRD:** base (item 26, M3) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-05
+**Status:** aprovada · **Atualizada em:** 2026-11-05
 
 ## Contexto
 
@@ -138,3 +138,4 @@ Todo erro do servidor do kairo sai no log do container como uma linha JSON, e um
 ## Histórico
 
 - 2026-11-05: criação.
+- 2026-11-05: aprovada.

@@ -1,6 +1,6 @@
 # ADR 0008: Log de erros em JSON, uma linha por erro, no stderr do container
 
-**Status:** proposto · **Data:** 2026-11-05 · **Origem:** issue #45
+**Status:** aceito · **Data:** 2026-11-05 · **Origem:** issue #45
 
 ## Contexto
 
