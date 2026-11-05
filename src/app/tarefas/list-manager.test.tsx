@@ -36,6 +36,14 @@ function click(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
+// O aviso de confirmação aparece um instante antes de a transição acabar, com os
+// botões ainda desabilitados: espera habilitar para o clique não ser ignorado.
+async function clickWhenEnabled(name: string) {
+  const button = screen.getByRole("button", { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+
 describe("orphanMessage", () => {
   it("concorda com a quantidade", () => {
     expect(orphanMessage(0)).toBe("Nenhuma tarefa vai ficar sem lista.");
@@ -131,7 +139,7 @@ describe("ListManager", () => {
     expect(count).toHaveBeenCalledWith("l1");
     expect(remove).not.toHaveBeenCalled();
 
-    click("Confirmar exclusão");
+    await clickWhenEnabled("Confirmar exclusão");
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith("l1"));
     expect(push).not.toHaveBeenCalled();
@@ -144,7 +152,7 @@ describe("ListManager", () => {
 
     click("Excluir");
     await screen.findByText("Nenhuma tarefa vai ficar sem lista.");
-    click("Confirmar exclusão");
+    await clickWhenEnabled("Confirmar exclusão");
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/tarefas"));
   });
@@ -155,7 +163,7 @@ describe("ListManager", () => {
 
     click("Excluir");
     await screen.findByText("1 tarefa vai ficar sem lista.");
-    click("Cancelar");
+    await clickWhenEnabled("Cancelar");
 
     expect(remove).not.toHaveBeenCalled();
     expect(
