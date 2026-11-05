@@ -169,7 +169,10 @@ describe("TaskForm na criação", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(SAVE_ERROR);
     expect(screen.getByLabelText("Título")).toHaveValue("Comprar pão");
-    expect(screen.getByRole("button", { name: "Adicionar" })).toBeEnabled();
+    // O alerta aparece um instante antes de a transição acabar e reabilitar o botão.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Adicionar" })).toBeEnabled(),
+    );
   });
 });
 
