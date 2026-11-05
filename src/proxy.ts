@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getSession } from "@/lib/auth/session";
+import { logRequestError } from "@/lib/log/log-request-error";
 
 type Decision =
   | { action: "next" }
@@ -18,7 +19,24 @@ export function decide(pathname: string, hasSession: boolean): Decision {
 
 // Confere a sessão no banco em toda requisição coberta pelo matcher. Server
 // Actions e route handlers ainda chamam requireSession() (ADR 0003).
+//
+// Um erro aqui (como o banco fora do ar no getSession) é gravado como
+// `request.error` e relançado, para o Next responder como sempre. Com o proxy em
+// Node, o Next 16.4 não repassa esse erro ao onRequestError (#59, ADR 0008).
 export async function proxy(request: NextRequest) {
+  try {
+    return await handle(request);
+  } catch (error) {
+    logRequestError(
+      error,
+      { method: request.method, path: request.nextUrl.pathname },
+      { routePath: "/proxy", routeType: "proxy" },
+    );
+    throw error;
+  }
+}
+
+async function handle(request: NextRequest) {
   const session = await getSession(request.headers);
   const decision = decide(request.nextUrl.pathname, session !== null);
 
