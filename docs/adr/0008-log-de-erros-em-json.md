@@ -15,12 +15,12 @@ O PRD quer que os erros da homologação voltem como issues (Mudanças de 2026-1
 
 ## Alternativas consideradas
 
-| Alternativa                               | Por que não                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------- |
-| Biblioteca de log (`pino`)                | Dependência e transporte próprio para um único nível e um único formato.        |
-| Arquivo de log num volume                 | Pede rotação própria, e o Docker já guarda e gira o stdout e o stderr.          |
-| Serviço de erros (GlitchTip, Sentry)      | Descartado pelo usuário na #38: mais um serviço num servidor com pouca memória. |
-| `try/catch` com log em cada action e rota | Esquece casos e repete código; o `onRequestError` cobre tudo num ponto.         |
+| Alternativa                               | Por que não                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| Biblioteca de log (`pino`)                | Dependência e transporte próprio para um único nível e um único formato.              |
+| Arquivo de log num volume                 | Pede rotação própria, e o Docker já guarda e gira o stdout e o stderr.                |
+| Serviço de erros (GlitchTip, Sentry)      | Fora da escolha da #38 (opção _a_); seria mais um serviço num servidor com pouca RAM. |
+| `try/catch` com log em cada action e rota | Esquece casos e repete código; o `onRequestError` cobre tudo num ponto.               |
 
 ## Consequências
 
