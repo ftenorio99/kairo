@@ -1,4 +1,7 @@
 import { sql } from "drizzle-orm";
+
+import { logError } from "@/lib/log/log-error";
+
 import { getDb, type Database } from "./index";
 
 // Nunca lança: qualquer falha (variável faltando, banco fora do ar) vira `false`
@@ -8,7 +11,7 @@ export async function checkDatabase(db?: Database): Promise<boolean> {
     await (db ?? getDb()).execute(sql`select 1`);
     return true;
   } catch (error) {
-    console.error("Falha ao consultar o banco:", error);
+    logError("db.health", error);
     return false;
   }
 }
