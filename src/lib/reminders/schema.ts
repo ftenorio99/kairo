@@ -7,7 +7,7 @@ import {
 } from "./options";
 import type { ReminderValue } from "./types";
 
-// Validação dos lembretes que chegam com um evento ou uma tarefa (SPEC-26, CA3).
+// Validação dos lembretes que chegam com um evento ou uma tarefa (SPEC-26, CA3; SPEC-27, CA1).
 
 export const INVALID_REMINDER = "Lembrete inválido.";
 export const TOO_MANY_REMINDERS = `Escolha no máximo ${MAX_REMINDERS_PER_ITEM} lembrete${MAX_REMINDERS_PER_ITEM > 1 ? "s" : ""}.`;
@@ -16,6 +16,8 @@ export const TIMED_NEEDS_OFFSET =
   "Item com hora usa um lembrete de antecedência.";
 export const UNTIMED_NEEDS_DAY_BEFORE =
   "Item sem hora só tem o lembrete no dia anterior.";
+export const DUPLICATE_REMINDER =
+  "Cada lembrete do item precisa ser diferente.";
 
 const reminderValue = z.union(
   [
@@ -27,7 +29,11 @@ const reminderValue = z.union(
 
 export const remindersInput = z
   .array(reminderValue, { error: INVALID_REMINDER })
-  .max(MAX_REMINDERS_PER_ITEM, { error: TOO_MANY_REMINDERS });
+  .max(MAX_REMINDERS_PER_ITEM, { error: TOO_MANY_REMINDERS })
+  // Dois lembretes iguais mandariam duas notificações iguais no mesmo instante.
+  .refine((values) => new Set(values).size === values.length, {
+    error: DUPLICATE_REMINDER,
+  });
 
 // Erro de compatibilidade dos lembretes com o horário do item, ou null. `hasDate` é falso
 // só na tarefa sem vencimento; `timed` diz se o item tem hora.
