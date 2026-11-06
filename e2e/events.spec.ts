@@ -35,7 +35,7 @@ async function createEvent(page: Page, event: NewEvent) {
   await form.getByLabel("Hora de início").fill(event.startTime);
   if (event.endDate) await form.getByLabel("Data de fim").fill(event.endDate);
   if (event.endTime) await form.getByLabel("Hora de fim").fill(event.endTime);
-  await form.getByRole("button", { name: "Adicionar" }).click();
+  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
 }
 
 test.beforeEach(async ({ page }) => {

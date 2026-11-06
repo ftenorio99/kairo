@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { openTask, uniqueTitle } from "./helpers";
 
-// SPEC-26, CA12: o horário dos Ajustes e o campo Lembrete dos formulários. O disparo do
+// SPEC-26, CA12, e SPEC-27, CA5: o horário dos Ajustes e a lista de lembretes dos formulários. O disparo do
 // push não é testado aqui: o agendador fica desligado no e2e (REMINDER_SCHEDULER=off) e é
 // coberto pelos testes com banco e pelo CA14 manual.
 
@@ -30,10 +30,13 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
   await eventForm.getByLabel("Título").fill(eventTitle);
   await eventForm.getByLabel("Data de início").fill("2099-03-10");
   await eventForm.getByLabel("Hora de início").fill("09:00");
-  await eventForm.getByLabel("Lembrete").selectOption({
+  await eventForm.getByRole("button", { name: "Adicionar lembrete" }).click();
+  await eventForm.getByLabel("Lembrete 1", { exact: true }).selectOption({
     label: "15 minutos antes",
   });
-  await eventForm.getByRole("button", { name: "Adicionar" }).click();
+  await eventForm
+    .getByRole("button", { name: "Adicionar", exact: true })
+    .click();
 
   const eventItem = page
     .getByRole("region", { name: "Próximos eventos" })
@@ -46,7 +49,9 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: "Salvar" }) });
   await expect(editingEvent.getByLabel("Título")).toHaveValue(eventTitle);
-  await expect(editingEvent.getByLabel("Lembrete")).toHaveValue("15");
+  await expect(
+    editingEvent.getByLabel("Lembrete 1", { exact: true }),
+  ).toHaveValue("15");
   await editingEvent.getByRole("button", { name: "Cancelar" }).click();
 
   // Tarefa só com data e "No dia anterior, às 20:00".
@@ -56,10 +61,13 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
   await taskForm.getByLabel("Título").fill(taskTitle);
   await taskForm.getByRole("button", { name: "Mais detalhes" }).click();
   await taskForm.getByLabel("Data").fill("2099-03-11");
-  await taskForm.getByLabel("Lembrete").selectOption({
-    label: "No dia anterior, às 20:00",
-  });
-  await taskForm.getByRole("button", { name: "Adicionar" }).click();
+  await taskForm.getByRole("button", { name: "Adicionar lembrete" }).click();
+  await expect(taskForm.getByLabel("Lembrete 1", { exact: true })).toHaveValue(
+    "day-before",
+  );
+  await taskForm
+    .getByRole("button", { name: "Adicionar", exact: true })
+    .click();
 
   const taskItem = openTask(page, taskTitle);
   await expect(taskItem).toBeVisible();
@@ -69,10 +77,12 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: "Salvar" }) });
   await expect(editingTask.getByLabel("Título")).toHaveValue(taskTitle);
-  await expect(editingTask.getByLabel("Lembrete")).toHaveValue("day-before");
+  await expect(
+    editingTask.getByLabel("Lembrete 1", { exact: true }),
+  ).toHaveValue("day-before");
   await editingTask.getByRole("button", { name: "Cancelar" }).click();
 
-  // Sem horário nos Ajustes, o campo dos itens sem hora fica desabilitado.
+  // Sem horário nos Ajustes, a tarefa sem hora não deixa adicionar lembrete.
   await page.goto("/ajustes");
   const cleared = page.getByRole("region", { name: "Lembretes" });
   await cleared.getByLabel(ALL_DAY_LABEL).fill("");
@@ -83,6 +93,71 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
   await taskForm.getByLabel("Título").fill(uniqueTitle("Sem horário"));
   await taskForm.getByRole("button", { name: "Mais detalhes" }).click();
   await taskForm.getByLabel("Data").fill("2099-03-12");
-  await expect(taskForm.getByLabel("Lembrete")).toBeDisabled();
+  await expect(
+    taskForm.getByRole("button", { name: "Adicionar lembrete" }),
+  ).toHaveCount(0);
   await expect(taskForm.getByRole("link", { name: "Ajustes" })).toBeVisible();
+});
+
+// SPEC-27, CA5: dois lembretes no mesmo evento, na ordem em que disparam.
+test("cria um evento com dois lembretes, reabre e remove um", async ({
+  page,
+}) => {
+  await page.goto("/eventos");
+  const title = uniqueTitle("Viagem");
+  const form = page.getByRole("region", { name: "Novo evento" });
+  await form.getByLabel("Título").fill(title);
+  await form.getByLabel("Data de início").fill("2099-04-10");
+  await form.getByLabel("Hora de início").fill("07:00");
+  const addReminder = form.getByRole("button", { name: "Adicionar lembrete" });
+  await addReminder.click();
+  await form
+    .getByLabel("Lembrete 1", { exact: true })
+    .selectOption({ label: "15 minutos antes" });
+  await addReminder.click();
+  await form
+    .getByLabel("Lembrete 2", { exact: true })
+    .selectOption({ label: "1 dia antes" });
+  // A lista se reordena: "1 dia antes" dispara primeiro.
+  await expect(form.getByLabel("Lembrete 1", { exact: true })).toHaveValue(
+    "1440",
+  );
+  await expect(form.getByLabel("Lembrete 2", { exact: true })).toHaveValue(
+    "15",
+  );
+  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
+
+  const upcoming = page.getByRole("region", { name: "Próximos eventos" });
+  const editing = upcoming
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+
+  await upcoming
+    .getByRole("listitem")
+    .filter({ hasText: title })
+    .getByRole("button", { name: "Editar" })
+    .click();
+  await expect(editing.getByLabel("Título")).toHaveValue(title);
+  await expect(editing.getByLabel("Lembrete 1", { exact: true })).toHaveValue(
+    "1440",
+  );
+  await expect(editing.getByLabel("Lembrete 2", { exact: true })).toHaveValue(
+    "15",
+  );
+
+  await editing.getByRole("button", { name: "Remover lembrete 1" }).click();
+  await editing.getByRole("button", { name: "Salvar" }).click();
+  await expect(editing).toHaveCount(0);
+
+  await upcoming
+    .getByRole("listitem")
+    .filter({ hasText: title })
+    .getByRole("button", { name: "Editar" })
+    .click();
+  await expect(editing.getByLabel("Lembrete 1", { exact: true })).toHaveValue(
+    "15",
+  );
+  await expect(editing.getByLabel("Lembrete 2", { exact: true })).toHaveCount(
+    0,
+  );
 });

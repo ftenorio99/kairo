@@ -32,7 +32,7 @@ export async function createTask(
     await form.getByLabel("Hora").fill(dueTime ?? "");
   }
 
-  await form.getByRole("button", { name: "Adicionar" }).click();
+  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
   await expect(openTask(page, title)).toBeVisible();
 }
 
@@ -103,6 +103,6 @@ export async function createEvent(page: Page, event: NewEvent) {
   }
   if (event.endDate) await form.getByLabel("Data de fim").fill(event.endDate);
   if (event.endTime) await form.getByLabel("Hora de fim").fill(event.endTime);
-  await form.getByRole("button", { name: "Adicionar" }).click();
+  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
   await expect(form.getByLabel("Título")).toHaveValue("");
 }

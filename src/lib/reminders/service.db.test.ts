@@ -272,4 +272,67 @@ describe("lembretes de eventos e tarefas", () => {
     expect(await setAllDayReminderTime(OWNER, null)).toBeNull();
     expect(await getAllDayReminderTime(OWNER)).toBeNull();
   });
+
+  // SPEC-27, CA2: vários lembretes por item, por diferença e na ordem em que disparam.
+  it("grava até 5 lembretes e trocar um mantém o id dos outros", async () => {
+    const created = await createEvent(OWNER, {
+      ...timedEvent,
+      reminders: [15, 1440],
+    });
+    expect(created.reminders).toEqual([1440, 15]);
+    const before = await reminderRows();
+    const dayBefore = before.find((row) => row.offsetMinutes === 1440)!;
+
+    const updated = await updateEvent(OWNER, created.id, {
+      ...timedEvent,
+      reminders: [60, 1440],
+    });
+    expect(updated?.reminders).toEqual([1440, 60]);
+
+    const rows = await reminderRows();
+    const active = rows.filter((row) => row.deletedAt === null);
+    expect(active.map((row) => row.offsetMinutes).sort()).toEqual([1440, 60]);
+    expect(active.find((row) => row.offsetMinutes === 1440)?.id).toBe(
+      dayBefore.id,
+    );
+    expect(
+      rows.find((row) => row.offsetMinutes === 15)?.deletedAt,
+    ).not.toBeNull();
+
+    const five = await createTask(OWNER, {
+      title: "Prova",
+      dueDate: "2026-11-20",
+      dueTime: "08:00",
+      reminders: [0, 30, 10080, 60, 1440],
+    });
+    expect(five.reminders).toEqual([10080, 1440, 60, 30, 0]);
+    expect((await getTask(OWNER, five.id))?.reminders).toEqual([
+      10080, 1440, 60, 30, 0,
+    ]);
+    expect(
+      await listItemReminders(OWNER, { kind: "task", id: five.id }),
+    ).toEqual([10080, 1440, 60, 30, 0]);
+
+    // Editar a tarefa trocando um dos 5: os outros 4 mantêm o id, o trocado sai.
+    const taskRows = async () =>
+      (await reminderRows()).filter((row) => row.taskId === five.id);
+    const taskBefore = await taskRows();
+    const edited = await updateTask(OWNER, five.id, {
+      reminders: [0, 30, 10080, 120, 1440],
+    });
+    expect(edited?.reminders).toEqual([10080, 1440, 120, 30, 0]);
+    const taskAfter = await taskRows();
+    for (const offset of [0, 30, 10080, 1440]) {
+      const after = taskAfter.find(
+        (row) => row.offsetMinutes === offset && row.deletedAt === null,
+      );
+      expect(after?.id).toBe(
+        taskBefore.find((row) => row.offsetMinutes === offset)?.id,
+      );
+    }
+    expect(
+      taskAfter.find((row) => row.offsetMinutes === 60)?.deletedAt,
+    ).not.toBeNull();
+    expect(taskAfter.filter((row) => row.deletedAt === null)).toHaveLength(5);
+  });
 });

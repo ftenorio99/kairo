@@ -9,6 +9,7 @@ import {
 } from "@/lib/tasks/schema";
 
 import {
+  DUPLICATE_REMINDER,
   INVALID_REMINDER,
   INVALID_TIME,
   REMINDER_NEEDS_DATE,
@@ -19,7 +20,7 @@ import {
   UNTIMED_NEEDS_DAY_BEFORE,
 } from "./schema";
 
-// SPEC-26, CA3: validação dos lembretes junto do horário do item.
+// SPEC-26, CA3, e SPEC-27, CA1: validação dos lembretes junto do horário do item.
 
 const timedEvent = {
   title: "Dentista",
@@ -62,10 +63,22 @@ describe("remindersInput", () => {
     }
   });
 
-  it("recusa mais de 1 lembrete por item", () => {
-    const result = remindersInput.safeParse([15, 60]);
+  it("aceita de 0 a 5 antecedências distintas (SPEC-27)", () => {
+    expect(remindersInput.safeParse([15, 1440]).success).toBe(true);
+    expect(remindersInput.safeParse([0, 5, 15, 30, 60]).success).toBe(true);
+  });
+
+  it("recusa 6 ou mais lembretes por item", () => {
+    const result = remindersInput.safeParse([0, 5, 15, 30, 60, 120]);
     expect(result.success).toBe(false);
     expect(result.error!.issues[0].message).toBe(TOO_MANY_REMINDERS);
+    expect(TOO_MANY_REMINDERS).toBe("Escolha no máximo 5 lembretes.");
+  });
+
+  it("recusa antecedência repetida", () => {
+    const result = remindersInput.safeParse([15, 60, 15]);
+    expect(result.success).toBe(false);
+    expect(result.error!.issues[0].message).toBe(DUPLICATE_REMINDER);
   });
 });
 
@@ -97,12 +110,27 @@ describe("lembretes do evento", () => {
     expect(remindersError(result)).toBe(UNTIMED_NEEDS_DAY_BEFORE);
   });
 
-  it("recusa mais de 1 lembrete com o erro no campo reminders", () => {
+  it("aceita vários lembretes no evento com hora", () => {
+    expect(
+      createEventInput.safeParse({ ...timedEvent, reminders: [1440, 15] })
+        .success,
+    ).toBe(true);
+  });
+
+  it("recusa 6 lembretes com o erro no campo reminders", () => {
     const result = createEventInput.safeParse({
       ...timedEvent,
-      reminders: [15, 60],
+      reminders: [0, 5, 15, 30, 60, 120],
     });
     expect(remindersError(result)).toBe(TOO_MANY_REMINDERS);
+  });
+
+  it("recusa mais de 1 lembrete no evento de dia inteiro", () => {
+    const result = createEventInput.safeParse({
+      ...allDayEvent,
+      reminders: ["day-before", "day-before"],
+    });
+    expect(remindersError(result)).toBe(DUPLICATE_REMINDER);
   });
 });
 

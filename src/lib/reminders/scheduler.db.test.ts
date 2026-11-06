@@ -322,4 +322,28 @@ describe("runReminderTick", () => {
     await runReminderTick(JUST_AFTER, send);
     expect(write).not.toHaveBeenCalled();
   });
+
+  // SPEC-27, CA3: cada lembrete do item dispara e é registrado sozinho.
+  it("dois lembretes vencidos no mesmo item geram dois envios e duas linhas", async () => {
+    const eventId = await addEvent();
+    const fifteen = await addReminder({ eventId }, 15);
+    const thirty = await addReminder({ eventId }, 30);
+
+    // Às 16:45:20 UTC, os dois (16:30 e 16:45) já venceram.
+    const result = await runReminderTick(JUST_AFTER, send);
+    expect(result.sent).toBe(2);
+    expect(send).toHaveBeenCalledTimes(2);
+
+    const rows = await deliveries();
+    expect(rows.map((row) => row.reminderId).sort()).toEqual(
+      [fifteen, thirty].sort(),
+    );
+    expect(
+      rows.find((row) => row.reminderId === thirty)?.scheduledFor.toISOString(),
+    ).toBe("2026-11-10T16:30:00.000Z");
+
+    await runReminderTick(new Date(JUST_AFTER.getTime() + 30_000), send);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await deliveries()).toHaveLength(2);
+  });
 });

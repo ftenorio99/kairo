@@ -6,8 +6,9 @@ import type { ReminderValue } from "./types";
 
 export const DAY_BEFORE = "day-before" as const;
 
-// A #27 sobe este limite.
-export const MAX_REMINDERS_PER_ITEM = 1;
+// Até 5 lembretes por item com hora (SPEC-27). O item sem hora só tem o "no dia anterior",
+// então fica com no máximo 1.
+export const MAX_REMINDERS_PER_ITEM = 5;
 
 export const REMINDER_OFFSETS = [
   0, 5, 15, 30, 60, 120, 1440, 2880, 10080,
