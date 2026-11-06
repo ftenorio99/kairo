@@ -1,8 +1,9 @@
 import type { CalendarEvent } from "@/lib/events/types";
 import type { Task } from "@/lib/tasks/types";
 
-// Um item da agenda num dia. A key ("<kind>:<id>:<data>") é única por dia, porque um
-// evento de vários dias aparece em cada dia que ocupa.
+// Um item da agenda num dia. A key ("task:<id>:<data>" ou "event:<id>:<ocorrência>:<data>")
+// é única por dia, porque um evento de vários dias aparece em cada dia que ocupa e duas
+// ocorrências de uma série podem dividir o mesmo dia.
 export type AgendaItem =
   | { kind: "event"; key: string; event: CalendarEvent; timeLabel: string }
   | { kind: "task"; key: string; task: Task; timeLabel: string | null };

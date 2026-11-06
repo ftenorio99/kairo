@@ -31,7 +31,8 @@ export function eventTimeLabel(event: CalendarEvent, day: string): string {
 function eventEntry(event: CalendarEvent, day: string): Sortable {
   const item: AgendaItem = {
     kind: "event",
-    key: `event:${event.id}:${day}`,
+    // Com a ocorrência na key: duas ocorrências da mesma série podem dividir um dia (SPEC-49).
+    key: `event:${event.id}:${event.occurrenceDate}:${day}`,
     event,
     timeLabel: eventTimeLabel(event, day),
   };

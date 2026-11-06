@@ -23,7 +23,7 @@ export function someTask(overrides: Partial<Task> = {}): Task {
 export function someEvent(
   overrides: Partial<CalendarEvent> = {},
 ): CalendarEvent {
-  return {
+  const event: CalendarEvent = {
     id: "e1",
     title: "Dentista",
     description: null,
@@ -33,9 +33,16 @@ export function someEvent(
     startTime: "09:00",
     endDate: "2026-11-10",
     endTime: "10:00",
+    repeat: null,
+    repeatUntil: null,
+    occurrenceDate: "2026-11-10",
     reminders: [],
     createdAt: CREATED,
     updatedAt: CREATED,
     ...overrides,
   };
+  // Sem ocorrência pedida, a ocorrência é o próprio início.
+  return overrides.occurrenceDate
+    ? event
+    : { ...event, occurrenceDate: event.startDate };
 }

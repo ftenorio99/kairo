@@ -32,6 +32,9 @@ function event(
     startTime: start[1],
     endDate: end[0],
     endTime: end[1],
+    repeat: null,
+    repeatUntil: null,
+    occurrenceDate: start[0],
     reminders: [],
     createdAt: date,
     updatedAt: date,
@@ -188,5 +191,34 @@ describe("eventTimeLabel", () => {
     expect(
       eventTimeLabel(event("B", [DAY, "09:00"], [DAY, "10:30"]), DAY),
     ).toBe("09:00–10:30");
+  });
+});
+
+// SPEC-49: duas ocorrências da mesma série no mesmo dia têm keys diferentes.
+describe("buildDays com ocorrências", () => {
+  it("dá uma key por ocorrência num dia que duas dividem", () => {
+    const original = event(
+      "Plantão",
+      ["2026-11-09", "22:00"],
+      ["2026-11-10", "02:00"],
+    );
+    const occurrences = [
+      { ...original, repeat: "daily" as const },
+      {
+        ...original,
+        repeat: "daily" as const,
+        startDate: DAY,
+        endDate: "2026-11-11",
+        occurrenceDate: DAY,
+      },
+    ];
+
+    const [day] = buildDays(DAY, DAY, occurrences, []);
+
+    expect(day.items.map((item) => item.timeLabel)).toEqual([
+      "até as 02:00",
+      "a partir das 22:00",
+    ]);
+    expect(new Set(day.items.map((item) => item.key)).size).toBe(2);
   });
 });

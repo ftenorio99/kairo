@@ -1,6 +1,6 @@
 import { formatDue } from "@/lib/tasks/format";
 
-import type { CalendarEvent } from "./types";
+import type { CalendarEvent, Repeat } from "./types";
 
 type Schedule = Pick<
   CalendarEvent,
@@ -26,6 +26,25 @@ export function formatEventRange(event: Schedule, today: string): string {
     return `${day(event.startDate)}, ${event.startTime}–${event.endTime}`;
   }
   return `${formatDue(event.startDate, event.startTime, today)} – ${formatDue(event.endDate, event.endTime, today)}`;
+}
+
+const REPEAT_SUMMARY: Record<Repeat, string> = {
+  daily: "Repete todo dia",
+  weekly: "Repete toda semana",
+  monthly: "Repete todo mês",
+  yearly: "Repete todo ano",
+};
+
+// Resumo da regra na lista de /eventos (SPEC-49): "Repete toda semana, até 20/12/2026".
+// Sem repetição, null.
+export function formatRepeat(
+  event: Pick<CalendarEvent, "repeat" | "repeatUntil">,
+): string | null {
+  if (!event.repeat) return null;
+  const summary = REPEAT_SUMMARY[event.repeat];
+  if (!event.repeatUntil) return summary;
+  const [year, month, day] = event.repeatUntil.split("-");
+  return `${summary}, até ${day}/${month}/${year}`;
 }
 
 // Próximo dia de uma data local "AAAA-MM-DD", em UTC para não mudar de dia pelo fuso.

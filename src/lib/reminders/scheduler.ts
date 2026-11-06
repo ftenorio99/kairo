@@ -1,4 +1,14 @@
-import { and, between, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import {
+  and,
+  between,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+} from "drizzle-orm";
 
 import { getDb } from "@/db";
 import {
@@ -9,6 +19,7 @@ import {
   userPreference,
 } from "@/db/schema";
 import { addDays } from "@/lib/agenda/dates";
+import { expandOccurrences } from "@/lib/events/recurrence";
 import { logError } from "@/lib/log/log-error";
 import { defaultSend, sendPushToUser } from "@/lib/push/service";
 import type { SendFn, SendResult } from "@/lib/push/types";
@@ -59,6 +70,8 @@ export function deliveryStatus(result: SendResult): DeliveryStatus {
   return "no_device";
 }
 
+// Um candidato por ocorrência que começa na janela: os eventos comuns pela start_date, e as
+// séries pelas ocorrências, cada uma com a própria data (SPEC-49, CA8).
 async function eventCandidates(from: string, to: string): Promise<Candidate[]> {
   const rows = await getDb()
     .select({ reminder, event, allDayTime: userPreference.allDayReminderTime })
@@ -70,24 +83,39 @@ async function eventCandidates(from: string, to: string): Promise<Candidate[]> {
         isNull(reminder.deletedAt),
         isNull(event.deletedAt),
         eq(event.userId, reminder.userId),
-        between(event.startDate, from, to),
+        or(
+          and(isNull(event.repeat), between(event.startDate, from, to)),
+          and(
+            isNotNull(event.repeat),
+            lte(event.startDate, to),
+            or(isNull(event.repeatUntil), gte(event.repeatUntil, from)),
+          ),
+        ),
       ),
     );
 
-  return rows.map((row) => ({
-    reminderId: row.reminder.id,
-    userId: row.reminder.userId,
-    offsetMinutes: row.reminder.offsetMinutes,
-    allDayTime: row.allDayTime,
-    savedAt: latest(row.reminder.updatedAt, row.event.updatedAt),
-    item: {
-      kind: "event",
-      title: row.event.title,
-      date: row.event.startDate,
-      time: row.event.startTime,
-      location: row.event.location,
-    },
-  }));
+  return rows.flatMap((row) => {
+    const starts = row.event.repeat
+      ? expandOccurrences(row.event, from, to)
+          .map((occurrence) => occurrence.occurrenceDate)
+          .filter((start) => start >= from && start <= to)
+      : [row.event.startDate];
+
+    return starts.map((start) => ({
+      reminderId: row.reminder.id,
+      userId: row.reminder.userId,
+      offsetMinutes: row.reminder.offsetMinutes,
+      allDayTime: row.allDayTime,
+      savedAt: latest(row.reminder.updatedAt, row.event.updatedAt),
+      item: {
+        kind: "event" as const,
+        title: row.event.title,
+        date: start,
+        time: row.event.startTime,
+        location: row.event.location,
+      },
+    }));
+  });
 }
 
 async function taskCandidates(from: string, to: string): Promise<Candidate[]> {

@@ -28,6 +28,9 @@ const EVENT: CalendarEvent = {
   startTime: "09:00",
   endDate: "2026-11-13",
   endTime: "10:00",
+  repeat: null,
+  repeatUntil: null,
+  occurrenceDate: "2026-11-13",
   reminders: [],
   createdAt: new Date("2026-11-01T10:00:00Z"),
   updatedAt: new Date("2026-11-01T10:00:00Z"),
@@ -145,5 +148,29 @@ describe("EventItem", () => {
       ).toBeDisabled(),
     );
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+  });
+});
+
+// SPEC-49, CA6: a série mostra a próxima ocorrência e o resumo da regra.
+describe("EventItem de uma série", () => {
+  it("mostra o período da ocorrência e o resumo", () => {
+    renderItem({
+      ...EVENT,
+      repeat: "weekly",
+      repeatUntil: "2026-12-20",
+      occurrenceDate: "2026-11-20",
+    });
+
+    expect(
+      screen.getByText("sex., 20 de nov., 09:00–10:00"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Repete toda semana, até 20/12/2026"),
+    ).toBeInTheDocument();
+  });
+
+  it("um evento comum não tem resumo", () => {
+    renderItem();
+    expect(screen.queryByText(/^Repete/)).not.toBeInTheDocument();
   });
 });

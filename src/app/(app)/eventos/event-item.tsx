@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 
 import { deleteEvent } from "@/app/actions/events";
 import { Button } from "@/components/ui/button";
-import { formatEventRange } from "@/lib/events/format";
+import { formatEventRange, formatRepeat } from "@/lib/events/format";
+import { occurrenceAt } from "@/lib/events/recurrence";
 import type { CalendarEvent } from "@/lib/events/types";
 
 import { EventForm, SAVE_ERROR } from "./event-form";
@@ -21,6 +22,9 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  // A série mostra o período da próxima (ou da última) ocorrência e o resumo da regra (SPEC-49).
+  const shown = occurrenceAt(event, event.occurrenceDate);
+  const repeatSummary = formatRepeat(event);
 
   function remove() {
     setError(null);
@@ -57,8 +61,11 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
       <div className="min-w-0 space-y-1">
         <p className="wrap-anywhere">{event.title}</p>
         <p className="text-sm text-muted-foreground tabular-nums">
-          {formatEventRange(event, today)}
+          {formatEventRange(shown, today)}
         </p>
+        {repeatSummary && (
+          <p className="text-sm text-muted-foreground">{repeatSummary}</p>
+        )}
         {event.location && (
           <p className="text-sm wrap-anywhere text-muted-foreground">
             <span className="sr-only">Local: </span>

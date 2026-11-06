@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
@@ -11,6 +11,11 @@ import {
 } from "@/lib/reminders/service";
 import type { ReminderValue } from "@/lib/reminders/types";
 
+import {
+  expandOccurrences,
+  lastOccurrence,
+  nextOccurrence,
+} from "./recurrence";
 import type { CreateEventInput, EventPeriod } from "./schema";
 import type { CalendarEvent } from "./types";
 
@@ -39,6 +44,9 @@ function toEvent(
     startTime: shortTime(row.startTime),
     endDate: row.endDate,
     endTime: shortTime(row.endTime),
+    repeat: row.repeat,
+    repeatUntil: row.repeatUntil,
+    occurrenceDate: row.startDate,
     reminders,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -55,7 +63,30 @@ function columns(input: CreateEventInput) {
     startTime: input.allDay ? null : input.startTime,
     endDate: input.endDate,
     endTime: input.allDay ? null : input.endTime,
+    repeat: input.repeat ?? null,
+    repeatUntil: input.repeat ? (input.repeatUntil ?? null) : null,
   };
+}
+
+// Ordem da agenda e da lista: data da ocorrência, sem hora antes de com hora, e a criação.
+function byOccurrence(a: CalendarEvent, b: CalendarEvent) {
+  return (
+    a.occurrenceDate.localeCompare(b.occurrenceDate) ||
+    (a.startTime ?? "").localeCompare(b.startTime ?? "") ||
+    a.createdAt.getTime() - b.createdAt.getTime()
+  );
+}
+
+// Séries que podem ter ocorrência terminando em `from` ou depois: sem fim, ou com a última
+// ocorrência possível (repeat_until + duração) a partir de `from` (ADR 0012).
+function seriesEndingFrom(from: string) {
+  return and(
+    isNotNull(event.repeat),
+    or(
+      isNull(event.repeatUntil),
+      sql`${event.repeatUntil} + (${event.endDate} - ${event.startDate}) >= ${from}::date`,
+    ),
+  );
 }
 
 function activeEvent(userId: string, id: string) {
@@ -132,38 +163,50 @@ export async function createEvent(
 
 // Próximos: terminam hoje ou depois, inclusive os de vários dias em andamento.
 // Passados: terminaram antes de hoje. `today` é "AAAA-MM-DD" em America/Sao_Paulo.
+// Uma série aparece uma vez, com as datas originais (as do formulário) e occurrenceDate na
+// próxima ocorrência; sem próxima, vai para Passados com a última (SPEC-49).
 export async function listEvents(
   userId: string,
   { period, today }: { period: EventPeriod; today: string },
 ): Promise<CalendarEvent[]> {
   const owned = and(eq(event.userId, userId), isNull(event.deletedAt));
 
-  const rows =
-    period === "past"
-      ? await getDb()
-          .select()
-          .from(event)
-          .where(and(owned, lt(event.endDate, today)))
-          .orderBy(
-            sql`${event.startDate} desc`,
-            sql`${event.startTime} desc nulls last`,
-            sql`${event.createdAt} desc`,
-          )
-      : await getDb()
-          .select()
-          .from(event)
-          .where(and(owned, gte(event.endDate, today)))
-          .orderBy(
-            sql`${event.startDate} asc`,
-            sql`${event.startTime} asc nulls first`,
-            sql`${event.createdAt} asc`,
-          );
+  const rows = await getDb()
+    .select()
+    .from(event)
+    .where(
+      and(
+        owned,
+        period === "past"
+          ? or(
+              and(isNull(event.repeat), lt(event.endDate, today)),
+              isNotNull(event.repeatUntil),
+            )
+          : or(
+              and(isNull(event.repeat), gte(event.endDate, today)),
+              seriesEndingFrom(today),
+            ),
+      ),
+    );
 
-  return withReminders(getDb(), rows);
+  const events = (await withReminders(getDb(), rows)).flatMap((item) => {
+    if (!item.repeat) return [item];
+    const next = nextOccurrence(item, today);
+    if (period === "upcoming")
+      return next ? [{ ...item, occurrenceDate: next.occurrenceDate }] : [];
+    if (next) return [];
+    const last = lastOccurrence(item);
+    return last ? [{ ...item, occurrenceDate: last.occurrenceDate }] : [];
+  });
+
+  events.sort(byOccurrence);
+  if (period === "past") events.reverse();
+  return events;
 }
 
 // Eventos que ocupam algum dia entre `from` e `to`, inclusive: começam até `to` e
 // terminam a partir de `from` (sobreposição do ADR 0006). Usado pela agenda (SPEC-17).
+// As séries voltam como uma entrada por ocorrência no intervalo (SPEC-49).
 export async function listEventsInRange(
   userId: string,
   from: string,
@@ -177,15 +220,17 @@ export async function listEventsInRange(
         eq(event.userId, userId),
         isNull(event.deletedAt),
         lte(event.startDate, to),
-        gte(event.endDate, from),
+        or(
+          and(isNull(event.repeat), gte(event.endDate, from)),
+          seriesEndingFrom(from),
+        ),
       ),
-    )
-    .orderBy(
-      sql`${event.startDate} asc`,
-      sql`${event.startTime} asc nulls first`,
-      sql`${event.createdAt} asc`,
     );
-  return withReminders(getDb(), rows);
+
+  const events = (await withReminders(getDb(), rows)).flatMap((item) =>
+    expandOccurrences(item, from, to),
+  );
+  return events.sort(byOccurrence);
 }
 
 export function updateEvent(
