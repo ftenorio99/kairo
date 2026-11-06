@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import webPush from "web-push";
 
 import { AUTH_FILE } from "./e2e/test-user";
 
@@ -12,6 +13,10 @@ if (!e2eDatabaseUrl) {
     "E2E_DATABASE_URL não definida: copie .env.example para .env",
   );
 }
+
+// Par VAPID novo a cada execução, para a tela de ajustes ter as notificações configuradas
+// sem nenhuma chave no repositório nem no CI (SPEC-25). O push real não é testado aqui.
+const vapid = webPush.generateVAPIDKeys();
 
 export default defineConfig({
   testDir: "e2e",
@@ -50,6 +55,9 @@ export default defineConfig({
     env: {
       DATABASE_URL: e2eDatabaseUrl,
       BETTER_AUTH_URL: baseURL,
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+      VAPID_SUBJECT: "mailto:e2e@kairo.invalid",
     },
   },
 });

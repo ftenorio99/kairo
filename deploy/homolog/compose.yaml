@@ -13,6 +13,10 @@ x-app-env: &app-env
   BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET no .env}
   BETTER_AUTH_URL: ${BETTER_AUTH_URL:?defina BETTER_AUTH_URL no .env}
   AUTH_IP_HEADER: x-real-ip
+  # Opcionais: sem elas, as notificações ficam desligadas (ADR 0010).
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
 
 services:
   app:

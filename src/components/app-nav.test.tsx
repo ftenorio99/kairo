@@ -15,6 +15,7 @@ const LINKS = [
   ["Semana", "/semana"],
   ["Tarefas", "/tarefas"],
   ["Eventos", "/eventos"],
+  ["Ajustes", "/ajustes"],
 ] as const;
 
 function renderAt(pathname: string) {
@@ -26,7 +27,7 @@ function renderAt(pathname: string) {
 describe("AppNav", () => {
   beforeEach(() => vi.mocked(usePathname).mockReset());
 
-  it("tem os quatro links, com os endereços, e o botão Sair", () => {
+  it("tem os cinco links, na ordem, com os endereços, e o botão Sair", () => {
     const nav = renderAt("/");
 
     for (const [name, href] of LINKS) {
@@ -35,7 +36,11 @@ describe("AppNav", () => {
         href,
       );
     }
-    expect(within(nav).getAllByRole("link")).toHaveLength(4);
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(LINKS.map(([name]) => name));
     expect(
       within(nav).getByRole("button", { name: "Sair" }),
     ).toBeInTheDocument();
@@ -68,6 +73,7 @@ describe("isActive", () => {
     ["/tarefasx", "/tarefas", false],
     ["/eventos/x", "/eventos", true],
     ["/login", "/eventos", false],
+    ["/ajustes", "/ajustes", true],
   ])("%s com o link %s: %s", (pathname, href, expected) => {
     expect(isActive(pathname, href)).toBe(expected);
   });

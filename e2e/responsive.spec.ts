@@ -98,7 +98,10 @@ test.describe("navegação no celular", () => {
     expect(nav!.y + nav!.height).toBeCloseTo(MOBILE.height, 0);
 
     const items = mainNav(page).locator("a, button");
-    await expect(items).toHaveCount(5);
+    await expect(items).toHaveCount(6);
+    await expect(
+      mainNav(page).getByRole("link", { name: "Ajustes" }),
+    ).toBeVisible();
     for (const item of await items.all()) {
       const box = await item.boundingBox();
       expect(box!.width).toBeGreaterThanOrEqual(44);
