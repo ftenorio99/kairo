@@ -321,44 +321,58 @@ describe("EventForm na edição", () => {
   });
 });
 
-// SPEC-26, CA12: o campo Lembrete do evento.
-describe("EventForm com lembrete", () => {
+// SPEC-26, CA12, e SPEC-27, CA4: a lista de lembretes do evento.
+describe("EventForm com lembretes", () => {
   beforeEach(() => {
     create.mockReset();
     update.mockReset();
   });
 
-  it("evento novo vem sem lembrete e manda a antecedência escolhida", async () => {
+  function addReminder() {
+    click("Adicionar lembrete");
+  }
+
+  it("evento novo vem sem lembretes e manda os escolhidos, em ordem de disparo", async () => {
     create.mockResolvedValue(success);
     render(<EventForm mode="create" today={TODAY} />);
 
-    expect(screen.getByLabelText("Lembrete")).toHaveValue("");
+    expect(screen.queryByLabelText("Lembrete 1")).not.toBeInTheDocument();
     type("Título", "Dentista");
     type("Hora de início", "09:00");
-    type("Lembrete", "15");
+    addReminder();
+    type("Lembrete 1", "15");
+    // O segundo começa na primeira antecedência livre ("Na hora") e vai para o fim.
+    addReminder();
+    expect(screen.getByLabelText("Lembrete 2")).toHaveValue("0");
+    type("Lembrete 1", "1440");
     click("Adicionar");
 
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
-        expect.objectContaining({ reminders: [15] }),
+        expect.objectContaining({ reminders: [1440, 0] }),
       ),
     );
-    // Depois de criar, o formulário volta para "Sem lembrete".
+    // Depois de criar, a lista volta vazia.
     await waitFor(() =>
-      expect(screen.getByLabelText("Lembrete")).toHaveValue(""),
+      expect(screen.queryByLabelText("Lembrete 1")).not.toBeInTheDocument(),
     );
   });
 
-  it("trocar para dia inteiro volta para Sem lembrete e oferece o dia anterior", async () => {
+  it("trocar para dia inteiro esvazia a lista e oferece só o dia anterior", async () => {
     create.mockResolvedValue(success);
     render(<EventForm mode="create" today={TODAY} allDayTime="20:00" />);
 
     type("Título", "Feriado");
-    type("Lembrete", "60");
+    addReminder();
+    addReminder();
     fireEvent.click(allDayBox());
 
-    expect(screen.getByLabelText("Lembrete")).toHaveValue("");
-    type("Lembrete", "day-before");
+    expect(screen.queryByLabelText("Lembrete 1")).not.toBeInTheDocument();
+    addReminder();
+    expect(screen.getByLabelText("Lembrete 1")).toHaveValue("day-before");
+    expect(
+      screen.queryByRole("button", { name: "Adicionar lembrete" }),
+    ).not.toBeInTheDocument();
     click("Adicionar");
 
     await waitFor(() =>
@@ -368,21 +382,33 @@ describe("EventForm com lembrete", () => {
     );
   });
 
-  it("dia inteiro sem horário nos Ajustes desabilita o campo", () => {
+  it("dia inteiro sem horário nos Ajustes mostra o link e não deixa adicionar", () => {
     render(<EventForm mode="create" today={TODAY} />);
     fireEvent.click(allDayBox());
-    expect(screen.getByLabelText("Lembrete")).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Adicionar lembrete" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ajustes" })).toBeInTheDocument();
   });
 
-  it("na edição, vem com o lembrete do evento", () => {
+  it("na edição, vem com os lembretes do evento e remove um", async () => {
+    update.mockResolvedValue(success);
     render(
       <EventForm
         mode="edit"
-        event={{ ...EVENT, reminders: [1440] }}
+        event={{ ...EVENT, reminders: [1440, 15] }}
         today={TODAY}
       />,
     );
-    expect(screen.getByLabelText("Lembrete")).toHaveValue("1440");
+    expect(screen.getByLabelText("Lembrete 1")).toHaveValue("1440");
+    expect(screen.getByLabelText("Lembrete 2")).toHaveValue("15");
+
+    click("Remover lembrete 1");
+    click("Salvar");
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "e1", reminders: [15] }),
+      ),
+    );
   });
 });

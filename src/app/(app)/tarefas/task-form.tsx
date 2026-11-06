@@ -3,7 +3,7 @@
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 
 import { createTask, updateTask } from "@/app/actions/tasks";
-import { ReminderField, SELECT_CLASS } from "@/components/reminder-field";
+import { RemindersField, SELECT_CLASS } from "@/components/reminders-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,9 +46,9 @@ export function TaskForm({
   const [description, setDescription] = useState(task?.description ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [dueTime, setDueTime] = useState(task?.dueTime ?? "");
-  // Um lembrete por item nesta issue (SPEC-26); a #27 traz vários.
-  const [reminder, setReminder] = useState<ReminderValue | null>(
-    task?.reminders[0] ?? null,
+  // Até 5 lembretes, na ordem em que disparam (SPEC-27).
+  const [reminders, setReminders] = useState<ReminderValue[]>(
+    task?.reminders ?? [],
   );
   // "" é "Sem lista". Uma lista que não está entre as do usuário (excluída em outra aba) conta como nenhuma.
   const initialListId = task ? task.listId : defaultListId;
@@ -68,13 +68,13 @@ export function TaskForm({
     // Hora sem data não tem sentido (#10): apagar a data apaga a hora e o lembrete.
     if (!value) {
       setDueTime("");
-      setReminder(null);
+      setReminders([]);
     }
   }
 
-  // Ganhar ou perder a hora muda as opções de lembrete: o campo volta para "Sem lembrete".
+  // Ganhar ou perder a hora muda as opções de lembrete: a lista de lembretes esvazia.
   function changeDueTime(value: string) {
-    if (Boolean(value) !== Boolean(dueTime)) setReminder(null);
+    if (Boolean(value) !== Boolean(dueTime)) setReminders([]);
     setDueTime(value);
   }
 
@@ -88,7 +88,7 @@ export function TaskForm({
       description: description.trim() || null,
       dueDate: dueDate || null,
       dueTime: (dueDate && dueTime) || null,
-      reminders: dueDate && reminder !== null ? [reminder] : [],
+      reminders: dueDate ? reminders : [],
     };
     // Na criação, sem lista é o mesmo que não mandar o campo. Com os detalhes fechados,
     // vale a lista do filtro ativo.
@@ -123,7 +123,7 @@ export function TaskForm({
           setDescription("");
           setDueDate("");
           setDueTime("");
-          setReminder(null);
+          setReminders([]);
           setListId(defaultListId ?? "");
           titleRef.current?.focus();
         }
@@ -209,12 +209,12 @@ export function TaskForm({
             </div>
           </div>
           {dueDate && (
-            <ReminderField
+            <RemindersField
               id={`${id}-reminders`}
               timed={Boolean(dueTime)}
               allDayTime={allDayTime}
-              value={reminder}
-              onChange={setReminder}
+              value={reminders}
+              onChange={setReminders}
               disabled={isPending}
               error={errors.reminders?.[0]}
             />

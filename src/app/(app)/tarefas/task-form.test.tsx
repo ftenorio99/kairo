@@ -356,37 +356,42 @@ describe("TaskForm e listas", () => {
   });
 });
 
-// SPEC-26, CA12: o campo Lembrete da tarefa.
-describe("TaskForm com lembrete", () => {
+// SPEC-26, CA12, e SPEC-27, CA4: a lista de lembretes da tarefa.
+describe("TaskForm com lembretes", () => {
   beforeEach(() => {
     create.mockReset();
     update.mockReset();
   });
 
-  it("o campo só aparece com data e muda as opções com a hora", () => {
+  it("a lista só aparece com data e esvazia quando a hora entra ou sai", () => {
     render(<TaskForm mode="create" allDayTime="20:00" />);
     click("Mais detalhes");
 
-    expect(screen.queryByLabelText("Lembrete")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Lembretes" }),
+    ).not.toBeInTheDocument();
     type("Data", "2026-11-13");
-    expect(screen.getByLabelText("Lembrete")).toHaveValue("");
-    type("Lembrete", "day-before");
+    click("Adicionar lembrete");
+    expect(screen.getByLabelText("Lembrete 1")).toHaveValue("day-before");
 
-    // Ganhar a hora troca as opções e volta para "Sem lembrete".
+    // Ganhar a hora troca as opções e esvazia a lista.
     type("Hora", "09:30");
-    expect(screen.getByLabelText("Lembrete")).toHaveValue("");
-    type("Lembrete", "30");
+    expect(screen.queryByLabelText("Lembrete 1")).not.toBeInTheDocument();
+    click("Adicionar lembrete");
+    type("Lembrete 1", "30");
 
     // Mudar a hora sem perdê-la mantém a escolha.
     type("Hora", "10:00");
-    expect(screen.getByLabelText("Lembrete")).toHaveValue("30");
+    expect(screen.getByLabelText("Lembrete 1")).toHaveValue("30");
 
-    // Apagar a data some com o campo.
+    // Apagar a data some com a lista.
     type("Data", "");
-    expect(screen.queryByLabelText("Lembrete")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Lembretes" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("manda o lembrete com a data e a hora", async () => {
+  it("manda os lembretes com a data e a hora", async () => {
     create.mockResolvedValue(success);
     render(<TaskForm mode="create" />);
     click("Mais detalhes");
@@ -394,7 +399,9 @@ describe("TaskForm com lembrete", () => {
     type("Título", "Pagar a conta de luz");
     type("Data", "2026-11-13");
     type("Hora", "09:30");
-    type("Lembrete", "1440");
+    click("Adicionar lembrete");
+    type("Lembrete 1", "1440");
+    click("Adicionar lembrete");
     click("Adicionar");
 
     await waitFor(() =>
@@ -402,27 +409,25 @@ describe("TaskForm com lembrete", () => {
         expect.objectContaining({
           dueDate: "2026-11-13",
           dueTime: "09:30",
-          reminders: [1440],
+          reminders: [1440, 0],
         }),
       ),
     );
   });
 
-  it("tarefa só com data sem horário nos Ajustes desabilita o campo", () => {
+  it("tarefa só com data sem horário nos Ajustes não deixa adicionar", () => {
     render(<TaskForm mode="create" />);
     click("Mais detalhes");
     type("Data", "2026-11-13");
-    expect(screen.getByLabelText("Lembrete")).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Adicionar lembrete" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ajustes" })).toBeInTheDocument();
   });
 
-  it("na edição, vem com o lembrete da tarefa", () => {
-    render(
-      <TaskForm
-        mode="edit"
-        task={{ ...TASK, dueTime: null, reminders: ["day-before"] }}
-        allDayTime="07:00"
-      />,
-    );
-    expect(screen.getByLabelText("Lembrete")).toHaveValue("day-before");
+  it("na edição, vem com os lembretes da tarefa", () => {
+    render(<TaskForm mode="edit" task={{ ...TASK, reminders: [1440, 60] }} />);
+    expect(screen.getByLabelText("Lembrete 1")).toHaveValue("1440");
+    expect(screen.getByLabelText("Lembrete 2")).toHaveValue("60");
   });
 });
