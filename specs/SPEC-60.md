@@ -1,7 +1,7 @@
 # SPEC-60: Token de sessão e parâmetros de query aparecem no log do container
 
 **Issue:** #60 · **PRD:** base (log de erros, item 26 do fatiamento; pré-requisito da produção, item 4, #9) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-06
+**Status:** aprovada · **Atualizada em:** 2026-11-06
 
 ## Contexto
 
@@ -102,3 +102,4 @@ Nenhum caminho de log do servidor grava os valores dos parâmetros de uma query 
 ## Histórico
 
 - 2026-11-06: criação.
+- 2026-11-06: aprovada.
