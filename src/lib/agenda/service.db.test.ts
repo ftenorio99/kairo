@@ -172,4 +172,63 @@ describe("serviço da agenda", () => {
       expect(dayMs).toBeLessThan(1000);
     });
   });
+
+  // SPEC-49, CA5 e CA9.
+  describe("eventos recorrentes", () => {
+    it("a semana mostra a ocorrência de uma série semanal antiga só no dia certo", async () => {
+      // 10 semanas antes de 09/11 (segunda), numa quarta: 02/09/2026.
+      await createEvent(OWNER, {
+        title: "Feira",
+        allDay: true,
+        startDate: "2026-09-02",
+        startTime: null,
+        endDate: "2026-09-02",
+        endTime: null,
+        repeat: "weekly",
+      });
+      await createEvent(OWNER, {
+        title: "Acabou",
+        allDay: true,
+        startDate: "2026-09-03",
+        startTime: null,
+        endDate: "2026-09-03",
+        endTime: null,
+        repeat: "weekly",
+        repeatUntil: "2026-11-05",
+      });
+
+      const week = await getWeekAgenda(OWNER, { date: TODAY, today: TODAY });
+
+      expect(week.days.map((day) => titles(day.items))).toEqual([
+        [],
+        [],
+        ["Feira"],
+        [],
+        [],
+        [],
+        [],
+      ]);
+      expect(week.days[2].date).toBe("2026-11-11");
+    });
+
+    it("responde a semana com 50 séries diárias de um ano em menos de 1 s", async () => {
+      const series = Array.from({ length: 50 }, (_, index) => ({
+        userId: OWNER,
+        title: `Série ${index}`,
+        startDate: "2025-11-10",
+        startTime: index % 2 ? "07:00" : null,
+        endDate: "2025-11-10",
+        endTime: index % 2 ? "07:30" : null,
+        repeat: "daily" as const,
+      }));
+      await getDb().insert(event).values(series);
+
+      const started = performance.now();
+      const week = await getWeekAgenda(OWNER, { date: TODAY, today: TODAY });
+      const elapsed = performance.now() - started;
+
+      expect(week.days.every((day) => day.items.length === 50)).toBe(true);
+      expect(elapsed).toBeLessThan(1000);
+    });
+  });
 });

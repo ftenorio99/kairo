@@ -167,6 +167,23 @@ describe("serviço de eventos", () => {
           endTime: null,
         },
       ],
+      [
+        "repetição desconhecida",
+        { startDate: TODAY, endDate: TODAY, repeat: "hourly" as "daily" },
+      ],
+      [
+        "fim da repetição sem repetição",
+        { startDate: TODAY, endDate: TODAY, repeatUntil: "2026-12-31" },
+      ],
+      [
+        "fim da repetição antes do início",
+        {
+          startDate: TODAY,
+          endDate: TODAY,
+          repeat: "weekly" as const,
+          repeatUntil: "2026-11-09",
+        },
+      ],
     ])("recusa %s", async (_, values) => {
       await expect(
         getDb()
@@ -389,6 +406,112 @@ describe("serviço de eventos", () => {
         "Começa antes",
         "Dentro",
         "Termina depois",
+      ]);
+    });
+  });
+
+  // SPEC-49, CA4 e a parte de serviço do CA6.
+  describe("repetição", () => {
+    it("grava e devolve a regra, e editar para não repetir limpa as duas colunas", async () => {
+      const created = await createEvent(OWNER, {
+        ...allDay("Feira", "2026-11-13", "2026-11-13"),
+        repeat: "weekly",
+        repeatUntil: "2026-12-31",
+      });
+      expect(created).toMatchObject({
+        repeat: "weekly",
+        repeatUntil: "2026-12-31",
+        occurrenceDate: "2026-11-13",
+      });
+
+      const updated = await updateEvent(OWNER, created.id, {
+        ...allDay("Feira", "2026-11-13", "2026-11-13"),
+        repeat: null,
+        repeatUntil: "2026-12-31",
+      });
+      expect(updated).toMatchObject({ repeat: null, repeatUntil: null });
+
+      const [row] = await getDb()
+        .select()
+        .from(event)
+        .where(eq(event.id, created.id));
+      expect(row).toMatchObject({ repeat: null, repeatUntil: null });
+    });
+
+    it("lista a série uma vez, nos próximos, com a próxima ocorrência", async () => {
+      // 02/11 é segunda; hoje (10/11) é terça: a próxima é 16/11.
+      await createEvent(OWNER, {
+        ...allDay("Reunião", "2026-11-02", "2026-11-02"),
+        repeat: "weekly",
+      });
+      await createEvent(OWNER, allDay("Avulso", "2026-11-12", "2026-11-12"));
+
+      const upcoming = await listEvents(OWNER, {
+        period: "upcoming",
+        today: TODAY,
+      });
+      expect(
+        upcoming.map((item) => [
+          item.title,
+          item.occurrenceDate,
+          item.startDate,
+        ]),
+      ).toEqual([
+        ["Avulso", "2026-11-12", "2026-11-12"],
+        ["Reunião", "2026-11-16", "2026-11-02"],
+      ]);
+      expect(
+        titles(await listEvents(OWNER, { period: "past", today: TODAY })),
+      ).toEqual([]);
+    });
+
+    it("a série em andamento hoje continua nos próximos", async () => {
+      // Sábado a segunda, toda semana: a de 07/11 termina em 09/11; a de 14/11 é a próxima.
+      await createEvent(OWNER, {
+        ...allDay("Fim de semana", "2026-11-07", "2026-11-09"),
+        repeat: "weekly",
+      });
+      const [item] = await listEvents(OWNER, {
+        period: "upcoming",
+        today: "2026-11-09",
+      });
+      expect(item.occurrenceDate).toBe("2026-11-07");
+    });
+
+    it("a série cujo Até já passou vai para os passados, com a última ocorrência", async () => {
+      await createEvent(OWNER, {
+        ...allDay("Curso", "2026-10-05", "2026-10-05"),
+        repeat: "weekly",
+        repeatUntil: "2026-10-30",
+      });
+
+      expect(
+        titles(await listEvents(OWNER, { period: "upcoming", today: TODAY })),
+      ).toEqual([]);
+      const past = await listEvents(OWNER, { period: "past", today: TODAY });
+      expect(past.map((item) => [item.title, item.occurrenceDate])).toEqual([
+        ["Curso", "2026-10-26"],
+      ]);
+    });
+
+    it("listEventsInRange devolve uma entrada por ocorrência no intervalo", async () => {
+      await createEvent(OWNER, {
+        ...timed("Aula", "2026-09-01", "19:00", "2026-09-01", "20:00"),
+        repeat: "weekly",
+      });
+      await createEvent(OWNER, {
+        ...allDay("Terminou", "2026-09-02", "2026-09-02"),
+        repeat: "weekly",
+        repeatUntil: "2026-11-03",
+      });
+
+      const result = await listEventsInRange(OWNER, "2026-11-01", "2026-11-14");
+
+      expect(
+        result.map((item) => [item.title, item.startDate, item.startTime]),
+      ).toEqual([
+        ["Aula", "2026-11-03", "19:00"],
+        ["Aula", "2026-11-10", "19:00"],
       ]);
     });
   });
