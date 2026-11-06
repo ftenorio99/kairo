@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs
+.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -47,6 +47,11 @@ db-generate:
 # Cria o usuário único ou redefine a senha dele (pede a senha sem mostrar).
 user-create:
 	pnpm exec tsx scripts/create-user.ts
+
+# Gera um par de chaves VAPID para as notificações e só o imprime: copie para o .env
+# (ADR 0010). Não grava nada em arquivo.
+vapid-keys:
+	pnpm exec web-push generate-vapid-keys
 
 # Homologação no servidor n8n (Hetzner), atrás do Nginx Proxy Manager (ADR 0007).
 HOMOLOG_HOST ?= root@n8n

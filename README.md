@@ -38,6 +38,7 @@ O app sobe em http://localhost:3000.
 | `make e2e`         | Testes de ponta a ponta com o Playwright: veja a seção "Testes de ponta a ponta". |
 | `make db-*`        | Comandos do banco de dados: veja a seção "Banco de dados".                        |
 | `make user-create` | Cria o usuário único ou redefine a senha dele: veja a seção "Login".              |
+| `make vapid-keys`  | Gera as chaves das notificações por push: veja a seção "Notificações".            |
 | `make homolog-*`   | Imagem e deploy da homologação: veja a seção "Homologação".                       |
 
 O CI (GitHub Actions) roda `make lint` e `make test` (job `check`) e `make e2e` (job `e2e`) em todo PR e em todo push na `main`.
@@ -83,6 +84,18 @@ O app tem um único usuário e não tem tela de cadastro nem "esqueci a senha". 
 Sem login, as páginas levam para `/login`, e as rotas de `/api/` respondem `401`. A exceção é `/api/health`. A sessão dura 30 dias e é renovada com o uso. O login aceita até 5 tentativas por minuto do mesmo IP.
 
 Toda Server Action e todo route handler novo deve chamar `requireSession()` (de `@/lib/auth/session`) no início. O proxy protege as páginas, mas não é a única barreira.
+
+### Notificações
+
+As notificações por push (Web Push com VAPID) ficam em **Ajustes**, por aparelho: em cada celular ou navegador, toque em "Ativar notificações neste aparelho" e aceite o pedido do navegador. "Enviar notificação de teste" manda uma notificação para todos os aparelhos ativos. As decisões estão em `docs/adr/0010-web-push-com-vapid.md`.
+
+1. Gere um par de chaves com `make vapid-keys`. O comando só imprime as chaves.
+2. No `.env`, preencha `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` com o par e `VAPID_SUBJECT` com um contato seu (`mailto:voce@exemplo.com`). A chave privada é segredo: fica só no `.env`, nunca no repositório.
+3. Reinicie o app. Sem as três variáveis, o app funciona normalmente e a tela de ajustes avisa que as notificações não estão configuradas.
+
+Trocar o par invalida as inscrições existentes: cada aparelho precisa ativar de novo. O push funciona só em HTTPS ou em `localhost`. Os testes de ponta a ponta geram um par novo a cada execução e simulam o navegador, sem enviar push de verdade.
+
+**Na homologação:** gere um par só para ela com `make vapid-keys`, acrescente as três variáveis ao `/opt/kairo-homolog/.env` do servidor (veja [`deploy/homolog/.env.example`](deploy/homolog/.env.example)) e rode `make homolog-install`, porque o `compose.yaml` mudou, e depois `make homolog-deploy`.
 
 ### Testes de ponta a ponta
 
