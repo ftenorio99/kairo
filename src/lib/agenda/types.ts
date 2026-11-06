@@ -23,6 +23,16 @@ export type DayAgenda = {
   overdue: Task[];
 };
 
+export type MonthAgenda = {
+  today: string;
+  // Dia 1 do mês mostrado.
+  month: string;
+  // Segunda-feira da primeira semana da grade.
+  start: string;
+  // Todos os dias da grade, de start ao domingo da última semana.
+  days: AgendaDay[];
+};
+
 export type WeekAgenda = {
   today: string;
   // Segunda-feira da semana.

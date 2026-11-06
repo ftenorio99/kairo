@@ -35,3 +35,36 @@ export function formatWeekTitle(start: string, today: string): string {
   }
   return `${formatDayMonth(start, today)} a ${formatDayMonth(end, today)}`;
 }
+
+const monthYear = new Intl.DateTimeFormat("pt-BR", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+// "novembro de 2026" (SPEC-52). `month` é o dia 1 do mês.
+export function formatMonthTitle(month: string): string {
+  return monthYear.format(new Date(`${month}T00:00:00Z`));
+}
+
+// Cabeçalho das colunas da grade do mês, de segunda a domingo.
+export const WEEKDAY_LABELS = [
+  "seg.",
+  "ter.",
+  "qua.",
+  "qui.",
+  "sex.",
+  "sáb.",
+  "dom.",
+] as const;
+
+// Nome acessível da célula de um dia: "sex., 13 de nov., 3 itens"; sem itens, só a data.
+export function formatDayCellLabel(
+  date: string,
+  count: number,
+  today: string,
+): string {
+  const day = formatDue(date, null, today)!;
+  if (count === 0) return day;
+  return `${day}, ${count} ${count === 1 ? "item" : "itens"}`;
+}

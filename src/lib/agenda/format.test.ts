@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { formatDayTitle, formatWeekTitle } from "./format";
+import {
+  formatDayCellLabel,
+  formatDayTitle,
+  formatMonthTitle,
+  formatWeekTitle,
+} from "./format";
 
 const TODAY = "2026-11-10";
 
@@ -33,5 +38,25 @@ describe("formatWeekTitle", () => {
 
   it("semana de outro ano mostra o ano", () => {
     expect(formatWeekTitle("2027-03-08", TODAY)).toBe("8 a 14 de mar. de 2027");
+  });
+});
+
+// SPEC-52, CA2.
+describe("formatMonthTitle", () => {
+  it("devolve o mês por extenso e o ano", () => {
+    expect(formatMonthTitle("2026-11-01")).toBe("novembro de 2026");
+    expect(formatMonthTitle("2027-03-01")).toBe("março de 2027");
+  });
+});
+
+describe("formatDayCellLabel", () => {
+  it("traz a data e a quantidade de itens", () => {
+    expect(formatDayCellLabel("2026-11-13", 0, TODAY)).toBe("sex., 13 de nov.");
+    expect(formatDayCellLabel("2026-11-13", 1, TODAY)).toBe(
+      "sex., 13 de nov., 1 item",
+    );
+    expect(formatDayCellLabel("2026-11-13", 3, TODAY)).toBe(
+      "sex., 13 de nov., 3 itens",
+    );
   });
 });

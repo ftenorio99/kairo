@@ -2,8 +2,8 @@ import { listEventsInRange } from "@/lib/events/service";
 import { listOverdueTasks, listTasksInRange } from "@/lib/tasks/service";
 
 import { buildDays } from "./build";
-import { addDays, weekStart } from "./dates";
-import type { DayAgenda, WeekAgenda } from "./types";
+import { addDays, monthGrid, weekStart } from "./dates";
+import type { DayAgenda, MonthAgenda, WeekAgenda } from "./types";
 
 // Serviço da agenda: recebe o userId e o "hoje" já calculado, e não conhece sessão
 // (docs/adr/0004-padrao-de-dados-e-mutacoes.md). As datas chegam já validadas.
@@ -37,4 +37,19 @@ export async function getWeekAgenda(
   ]);
 
   return { today, start, days: buildDays(start, end, events, tasks) };
+}
+
+// Mês (SPEC-52): as semanas completas que contêm o mês, com a mesma regra de dia da
+// semana, inclusive as ocorrências das séries (SPEC-49). Sem as atrasadas.
+export async function getMonthAgenda(
+  userId: string,
+  { date, today }: Input,
+): Promise<MonthAgenda> {
+  const { month, start, end } = monthGrid(date);
+  const [events, tasks] = await Promise.all([
+    listEventsInRange(userId, start, end),
+    listTasksInRange(userId, start, end),
+  ]);
+
+  return { today, month, start, days: buildDays(start, end, events, tasks) };
 }
