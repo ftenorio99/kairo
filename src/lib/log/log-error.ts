@@ -2,6 +2,8 @@
 // processo, que o Docker guarda e gira. Usa só o `process`, sem módulos do Node,
 // para rodar também no runtime do `proxy`.
 
+import { redactQueryParams } from "./redact";
+
 export type LogExtra = Record<string, string | number | undefined>;
 
 export type ErrorLogEntry = {
@@ -30,17 +32,24 @@ export function buildErrorEntry(
     message: "",
   };
 
+  // A redação vem antes do corte, para um `params:` cortado ao meio não escapar.
   if (error instanceof Error) {
     entry.name = error.name;
-    entry.message = error.message.slice(0, MAX_MESSAGE_LENGTH);
+    entry.message = redactQueryParams(error.message).slice(
+      0,
+      MAX_MESSAGE_LENGTH,
+    );
     if (error.stack) {
-      entry.stack = error.stack
+      entry.stack = redactQueryParams(error.stack)
         .split("\n")
         .slice(0, MAX_STACK_LINES)
         .join("\n");
     }
   } else {
-    entry.message = String(error).slice(0, MAX_MESSAGE_LENGTH);
+    entry.message = redactQueryParams(String(error)).slice(
+      0,
+      MAX_MESSAGE_LENGTH,
+    );
   }
 
   for (const [key, value] of Object.entries(extra)) {
