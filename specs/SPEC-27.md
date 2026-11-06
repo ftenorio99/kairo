@@ -1,7 +1,7 @@
 # SPEC-27: Vários lembretes por item
 
 **Issue:** #27 · **PRD:** F9 (item 13 do fatiamento, M4) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-06
+**Status:** aprovada · **Atualizada em:** 2026-11-06
 
 ## Contexto
 
@@ -93,3 +93,4 @@ O campo **Lembrete** dos formulários de evento e de tarefa da SPEC-26 vira a li
 ## Histórico
 
 - 2026-11-06: criação.
+- 2026-11-06: aprovada.
