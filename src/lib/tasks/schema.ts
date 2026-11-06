@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { reminderScheduleError, remindersInput } from "@/lib/reminders/schema";
+
 export const TITLE_MAX = 200;
 export const DESCRIPTION_MAX = 5000;
 
@@ -56,6 +58,44 @@ const timeRequiresDateError = {
   path: ["dueTime"],
 };
 
+export const REMINDERS_NEED_DUE =
+  "Envie a data e a hora junto com os lembretes.";
+
+// Lembretes compatíveis com o vencimento (SPEC-26): sem data, nenhum; com hora, antecedência;
+// só com data, "no dia anterior". Na edição parcial, os lembretes vêm com a data e a hora,
+// para a regra não depender do que está gravado.
+function checkReminders(
+  input: {
+    dueDate?: string | null;
+    dueTime?: string | null;
+    reminders?: z.output<typeof remindersInput>;
+  },
+  ctx: z.RefinementCtx,
+  partial: boolean,
+) {
+  if (input.reminders === undefined) return;
+  const issue = (message: string) =>
+    ctx.addIssue({ code: "custom", message, path: ["reminders"] });
+
+  const dueMissing =
+    input.dueDate === undefined ||
+    (input.dueDate !== null && input.dueTime === undefined);
+  if (partial && dueMissing) {
+    if (input.reminders.length > 0) issue(REMINDERS_NEED_DUE);
+    return;
+  }
+  const message = reminderScheduleError(input.reminders, {
+    hasDate: input.dueDate != null,
+    timed: input.dueTime != null,
+  });
+  if (message) issue(message);
+}
+
+const remindersAreValid = {
+  when: (payload: z.core.ParsePayload) =>
+    payload.issues.every((issue) => issue.path?.[0] !== "reminders"),
+};
+
 export const createTaskInput = z
   .object({
     title,
@@ -63,8 +103,13 @@ export const createTaskInput = z
     dueDate: dueDate.optional(),
     dueTime: dueTime.optional(),
     listId: listId.optional(),
+    reminders: remindersInput.optional(),
   })
-  .refine(timeRequiresDate, timeRequiresDateError);
+  .refine(timeRequiresDate, timeRequiresDateError)
+  .superRefine(
+    (input, ctx) => checkReminders(input, ctx, false),
+    remindersAreValid,
+  );
 
 // Atualização parcial: só os campos enviados mudam. Uma hora enviada precisa vir com a data.
 export const updateTaskInput = z
@@ -75,8 +120,14 @@ export const updateTaskInput = z
     dueDate: dueDate.optional(),
     dueTime: dueTime.optional(),
     listId: listId.optional(),
+    // Ausente, mantém os lembretes (as ações rápidas não os apagam); [] remove todos.
+    reminders: remindersInput.optional(),
   })
-  .refine(timeRequiresDate, timeRequiresDateError);
+  .refine(timeRequiresDate, timeRequiresDateError)
+  .superRefine(
+    (input, ctx) => checkReminders(input, ctx, true),
+    remindersAreValid,
+  );
 
 // listId ausente traz todas as tarefas; null, só as sem lista; um id, só as daquela lista.
 export const listTasksInput = z

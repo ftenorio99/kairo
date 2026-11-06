@@ -5,3 +5,4 @@ export * from "./lists-schema";
 export * from "./tasks-schema";
 export * from "./events-schema";
 export * from "./push-schema";
+export * from "./reminders-schema";

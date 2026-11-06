@@ -36,6 +36,7 @@ const TASK: Task = {
   dueTime: "09:30",
   listId: null,
   completedAt: null,
+  reminders: [],
   createdAt: new Date("2026-10-30T10:00:00Z"),
   updatedAt: new Date("2026-10-30T10:00:00Z"),
 };
@@ -119,6 +120,7 @@ describe("TaskItem", () => {
         description: TASK.description,
         dueDate: TASK.dueDate,
         dueTime: TASK.dueTime,
+        reminders: [],
         listId: null,
       }),
     );

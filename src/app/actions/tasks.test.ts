@@ -41,6 +41,7 @@ const someTask: Task = {
   dueTime: null,
   listId: null,
   completedAt: null,
+  reminders: [],
   createdAt: new Date(),
   updatedAt: new Date(),
 };

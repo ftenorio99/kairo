@@ -97,6 +97,20 @@ Trocar o par invalida as inscrições existentes: cada aparelho precisa ativar d
 
 **Na homologação:** gere um par só para ela com `make vapid-keys`, acrescente as três variáveis ao `/opt/kairo-homolog/.env` do servidor (veja [`deploy/homolog/.env.example`](deploy/homolog/.env.example)) e rode `make homolog-install`, porque o `compose.yaml` mudou, e depois `make homolog-deploy`.
 
+### Lembretes
+
+Eventos e tarefas com data podem ter um lembrete, escolhido no formulário: uma antecedência ("15 minutos antes", "1 dia antes" etc.) para itens com hora, ou "no dia anterior" para eventos de dia inteiro e tarefas só com data, no horário escolhido em **Ajustes → Lembretes**. As decisões estão em `docs/adr/0011-lembretes-e-agendador-no-servidor.md`.
+
+O agendador roda dentro do próprio servidor e verifica os lembretes a cada 30 segundos. Ele só começa com as chaves VAPID configuradas (seção "Notificações"), e `REMINDER_SCHEDULER=off` desliga o laço (o e2e usa isso). Um lembrete com até 1 hora de atraso (servidor fora do ar, deploy) ainda é enviado; com mais, fica registrado como `missed`.
+
+Cada disparo vira uma linha na tabela `reminder_delivery`, com o horário previsto, o de envio e o resultado (`sent`, `failed`, `no_device`, `missed`, ou `pending` se o envio foi interrompido no meio). Os resultados que não são `sent` também aparecem no log de erros como `reminder.error` (`make homolog-logs`). Para ver a taxa de entrega dos últimos 30 dias:
+
+```sql
+select status, count(*) from reminder_delivery
+where scheduled_for > now() - interval '30 days'
+group by status;
+```
+
 ### Testes de ponta a ponta
 
 Os testes de ponta a ponta usam o [Playwright](https://playwright.dev), no Chromium. As decisões estão em `docs/adr/0005-testes-de-ponta-a-ponta.md`.

@@ -28,6 +28,7 @@ const EVENT: CalendarEvent = {
   startTime: "09:00",
   endDate: "2026-11-13",
   endTime: "10:00",
+  reminders: [],
   createdAt: new Date("2026-11-01T10:00:00Z"),
   updatedAt: new Date("2026-11-01T10:00:00Z"),
 };

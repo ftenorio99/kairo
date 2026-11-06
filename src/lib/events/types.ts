@@ -1,3 +1,5 @@
+import type { ReminderValue } from "@/lib/reminders/types";
+
 export type { ActionResult } from "@/lib/tasks/types";
 
 // Evento como as telas recebem: datas em "AAAA-MM-DD" e horas em "HH:MM", locais.
@@ -13,6 +15,8 @@ export type CalendarEvent = {
   startTime: string | null;
   endDate: string;
   endTime: string | null;
+  // Lembretes ativos, na ordem em que disparam (SPEC-26).
+  reminders: ReminderValue[];
   createdAt: Date;
   updatedAt: Date;
 };

@@ -17,13 +17,19 @@ type TaskItemProps = {
   task: Task;
   today: string;
   lists?: TaskList[];
+  allDayTime?: string | null;
 };
 
 function firstError(errors: Record<string, string[]>) {
   return errors.id?.[0] ?? Object.values(errors)[0]?.[0] ?? SAVE_ERROR;
 }
 
-export function TaskItem({ task, today, lists = [] }: TaskItemProps) {
+export function TaskItem({
+  task,
+  today,
+  lists = [],
+  allDayTime = null,
+}: TaskItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -53,6 +59,7 @@ export function TaskItem({ task, today, lists = [] }: TaskItemProps) {
           mode="edit"
           task={task}
           lists={lists}
+          allDayTime={allDayTime}
           onDone={() => setMode("view")}
           onCancel={() => setMode("view")}
         />

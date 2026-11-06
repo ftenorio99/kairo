@@ -1,3 +1,5 @@
+import type { ReminderValue } from "@/lib/reminders/types";
+
 // Tarefa como as telas recebem: dueDate em "AAAA-MM-DD" e dueTime em "HH:MM", ambos locais.
 export type Task = {
   id: string;
@@ -7,6 +9,8 @@ export type Task = {
   dueTime: string | null;
   listId: string | null;
   completedAt: Date | null;
+  // Lembretes ativos, na ordem em que disparam (SPEC-26).
+  reminders: ReminderValue[];
   createdAt: Date;
   updatedAt: Date;
 };

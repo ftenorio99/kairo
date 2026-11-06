@@ -3,6 +3,8 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { describe, expect, it } from "vitest";
 
 import { getDb } from "@/db";
+import { event, reminder, reminderDelivery, user } from "@/db/schema";
+import { resetAuthTables } from "@/test/db";
 import { migrationsFolder } from "@/test/db-global-setup";
 
 async function countMigrations() {
@@ -14,10 +16,103 @@ async function countMigrations() {
 
 describe("migrações", () => {
   it("registram cada migração uma única vez", async () => {
-    expect(await countMigrations()).toBe(7);
+    expect(await countMigrations()).toBe(8);
 
     await migrate(getDb(), { migrationsFolder });
 
-    expect(await countMigrations()).toBe(7);
+    expect(await countMigrations()).toBe(8);
+  });
+});
+
+// SPEC-26, CA1: as tabelas dos lembretes e as restrições delas.
+describe("tabelas dos lembretes", () => {
+  async function columns(table: string) {
+    const rows = await getDb().execute<{ column_name: string }>(
+      sql`select column_name from information_schema.columns where table_name = ${table} order by column_name`,
+    );
+    return rows.map((row) => row.column_name);
+  }
+
+  async function seedEvent() {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values({ id: "u1", name: "Dono", email: "dono@exemplo.com" });
+    const [row] = await getDb()
+      .insert(event)
+      .values({
+        userId: "u1",
+        title: "Dentista",
+        startDate: "2026-11-10",
+        endDate: "2026-11-10",
+      })
+      .returning();
+    return row.id;
+  }
+
+  it("criam reminder, reminder_delivery e user_preference com as colunas da spec", async () => {
+    expect(await columns("reminder")).toEqual([
+      "created_at",
+      "deleted_at",
+      "event_id",
+      "id",
+      "offset_minutes",
+      "task_id",
+      "updated_at",
+      "user_id",
+    ]);
+    expect(await columns("reminder_delivery")).toEqual([
+      "created_at",
+      "failed",
+      "id",
+      "reminder_id",
+      "removed",
+      "scheduled_for",
+      "sent",
+      "sent_at",
+      "status",
+      "user_id",
+    ]);
+    expect(await columns("user_preference")).toEqual([
+      "all_day_reminder_time",
+      "created_at",
+      "updated_at",
+      "user_id",
+    ]);
+  });
+
+  it("o lembrete é de exatamente um item e não tem antecedência negativa", async () => {
+    const eventId = await seedEvent();
+    await expect(
+      getDb().insert(reminder).values({ userId: "u1", offsetMinutes: 15 }),
+    ).rejects.toThrow();
+    await expect(
+      getDb()
+        .insert(reminder)
+        .values({ userId: "u1", eventId, offsetMinutes: -1 }),
+    ).rejects.toThrow();
+  });
+
+  it("o log aceita uma linha por lembrete e horário previsto, com status válido", async () => {
+    const eventId = await seedEvent();
+    const [row] = await getDb()
+      .insert(reminder)
+      .values({ userId: "u1", eventId, offsetMinutes: 15 })
+      .returning();
+    const delivery = {
+      reminderId: row.id,
+      userId: "u1",
+      scheduledFor: new Date("2026-11-10T12:45:00Z"),
+      status: "pending" as const,
+    };
+    await getDb().insert(reminderDelivery).values(delivery);
+    await expect(
+      getDb().insert(reminderDelivery).values(delivery),
+    ).rejects.toThrow();
+    await expect(
+      getDb().execute(
+        sql`insert into reminder_delivery (id, reminder_id, user_id, scheduled_for, status) values ('x', ${row.id}, 'u1', now(), 'enviado')`,
+      ),
+    ).rejects.toThrow();
   });
 });

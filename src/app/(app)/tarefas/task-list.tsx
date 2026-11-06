@@ -15,6 +15,8 @@ type TaskListProps = {
   lists?: List[];
   // undefined: "Todas"; null: "Sem lista"; um id: aquela lista.
   activeListId?: string | null;
+  // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
+  allDayTime?: string | null;
 };
 
 // As listas chegam na ordem da listTasks (#10), já filtradas pela lista ativa; aqui só se mostram.
@@ -24,6 +26,7 @@ export function TaskList({
   today,
   lists = [],
   activeListId,
+  allDayTime = null,
 }: TaskListProps) {
   return (
     <div className="space-y-6">
@@ -37,6 +40,7 @@ export function TaskList({
           mode="create"
           lists={lists}
           defaultListId={activeListId ?? null}
+          allDayTime={allDayTime}
         />
       </section>
 
@@ -44,7 +48,13 @@ export function TaskList({
         {open.length > 0 ? (
           <ul className="space-y-2">
             {open.map((task) => (
-              <TaskItem key={task.id} task={task} today={today} lists={lists} />
+              <TaskItem
+                key={task.id}
+                task={task}
+                today={today}
+                lists={lists}
+                allDayTime={allDayTime}
+              />
             ))}
           </ul>
         ) : (
@@ -59,7 +69,13 @@ export function TaskList({
           </summary>
           <ul className="mt-2 space-y-2">
             {completed.map((task) => (
-              <TaskItem key={task.id} task={task} today={today} lists={lists} />
+              <TaskItem
+                key={task.id}
+                task={task}
+                today={today}
+                lists={lists}
+                allDayTime={allDayTime}
+              />
             ))}
           </ul>
         </details>

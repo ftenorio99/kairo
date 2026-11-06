@@ -3,20 +3,18 @@
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 
 import { createTask, updateTask } from "@/app/actions/tasks";
+import { ReminderField, SELECT_CLASS } from "@/components/reminder-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { TaskList } from "@/lib/lists/types";
+import type { ReminderValue } from "@/lib/reminders/types";
 import type { Task } from "@/lib/tasks/types";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
 type Field = "title" | "description" | "dueDate" | "dueTime" | "listId";
-
-// O <select> nativo usa a aparência do Input (SPEC-12: sem componente novo para um campo só).
-const SELECT_CLASS =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30";
 
 type TaskFormProps = {
   mode: "create" | "edit";
@@ -25,6 +23,8 @@ type TaskFormProps = {
   lists?: TaskList[];
   // Na criação, a lista do filtro ativo: a tarefa nasce nela mesmo sem abrir os detalhes.
   defaultListId?: string | null;
+  // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
+  allDayTime?: string | null;
   onDone?: () => void;
   onCancel?: () => void;
 };
@@ -34,6 +34,7 @@ export function TaskForm({
   task,
   lists = [],
   defaultListId = null,
+  allDayTime = null,
   onDone,
   onCancel,
 }: TaskFormProps) {
@@ -45,6 +46,10 @@ export function TaskForm({
   const [description, setDescription] = useState(task?.description ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [dueTime, setDueTime] = useState(task?.dueTime ?? "");
+  // Um lembrete por item nesta issue (SPEC-26); a #27 traz vários.
+  const [reminder, setReminder] = useState<ReminderValue | null>(
+    task?.reminders[0] ?? null,
+  );
   // "" é "Sem lista". Uma lista que não está entre as do usuário (excluída em outra aba) conta como nenhuma.
   const initialListId = task ? task.listId : defaultListId;
   const [listId, setListId] = useState(
@@ -60,8 +65,17 @@ export function TaskForm({
 
   function changeDueDate(value: string) {
     setDueDate(value);
-    // Hora sem data não tem sentido (#10): apagar a data apaga a hora.
-    if (!value) setDueTime("");
+    // Hora sem data não tem sentido (#10): apagar a data apaga a hora e o lembrete.
+    if (!value) {
+      setDueTime("");
+      setReminder(null);
+    }
+  }
+
+  // Ganhar ou perder a hora muda as opções de lembrete: o campo volta para "Sem lembrete".
+  function changeDueTime(value: string) {
+    if (Boolean(value) !== Boolean(dueTime)) setReminder(null);
+    setDueTime(value);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -74,6 +88,7 @@ export function TaskForm({
       description: description.trim() || null,
       dueDate: dueDate || null,
       dueTime: (dueDate && dueTime) || null,
+      reminders: dueDate && reminder !== null ? [reminder] : [],
     };
     // Na criação, sem lista é o mesmo que não mandar o campo. Com os detalhes fechados,
     // vale a lista do filtro ativo.
@@ -108,6 +123,7 @@ export function TaskForm({
           setDescription("");
           setDueDate("");
           setDueTime("");
+          setReminder(null);
           setListId(defaultListId ?? "");
           titleRef.current?.focus();
         }
@@ -185,13 +201,24 @@ export function TaskForm({
                 {...fieldProps("dueTime")}
                 type="time"
                 value={dueTime}
-                onChange={(event) => setDueTime(event.target.value)}
+                onChange={(event) => changeDueTime(event.target.value)}
                 readOnly={isPending}
                 disabled={!dueDate}
               />
               {fieldError("dueTime")}
             </div>
           </div>
+          {dueDate && (
+            <ReminderField
+              id={`${id}-reminders`}
+              timed={Boolean(dueTime)}
+              allDayTime={allDayTime}
+              value={reminder}
+              onChange={setReminder}
+              disabled={isPending}
+              error={errors.reminders?.[0]}
+            />
+          )}
           <div className="space-y-1">
             <Label htmlFor={`${id}-listId`}>Lista</Label>
             <select

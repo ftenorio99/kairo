@@ -14,9 +14,10 @@ type Mode = "view" | "edit" | "confirm-delete";
 type EventItemProps = {
   event: CalendarEvent;
   today: string;
+  allDayTime?: string | null;
 };
 
-export function EventItem({ event, today }: EventItemProps) {
+export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -43,6 +44,7 @@ export function EventItem({ event, today }: EventItemProps) {
           mode="edit"
           event={event}
           today={today}
+          allDayTime={allDayTime}
           onDone={() => setMode("view")}
           onCancel={() => setMode("view")}
         />

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { listEvents } from "@/app/actions/events";
+import { getReminderSettings } from "@/app/actions/reminders";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
 import { EventList, PAST_PARAM } from "./event-list";
@@ -37,7 +38,10 @@ async function Events({ searchParams }: { searchParams: SearchParams }) {
   const period =
     (await searchParams).periodo === PAST_PARAM ? "past" : "upcoming";
 
-  const result = await listEvents({ period });
+  const [result, settings] = await Promise.all([
+    listEvents({ period }),
+    getReminderSettings(),
+  ]);
   if (!result.ok) {
     return (
       <p role="alert" className="text-destructive">
@@ -47,6 +51,11 @@ async function Events({ searchParams }: { searchParams: SearchParams }) {
   }
 
   return (
-    <EventList events={result.data} period={period} today={todayInSaoPaulo()} />
+    <EventList
+      events={result.data}
+      period={period}
+      today={todayInSaoPaulo()}
+      allDayTime={settings.ok ? settings.data.allDayTime : null}
+    />
   );
 }
