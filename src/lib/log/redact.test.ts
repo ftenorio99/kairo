@@ -46,4 +46,17 @@ describe("redactQueryParams", () => {
 
     expect(redactQueryParams(text)).toBe(text);
   });
+
+  it("redige valores com quebra de linha até a stack ou o fim do texto", () => {
+    const message =
+      "Failed query: insert $1, $2\nparams: compra,linha1\nSEGREDO-NOTA\rSEGREDO-CR";
+    const stack = `Error: ${message}\n    at query (db.js:1:1)\n    at main (app.js:2:2)`;
+
+    expect(redactQueryParams(message)).toBe(
+      "Failed query: insert $1, $2\nparams: <omitidos>",
+    );
+    expect(redactQueryParams(stack)).toBe(
+      "Error: Failed query: insert $1, $2\nparams: <omitidos>\n    at query (db.js:1:1)\n    at main (app.js:2:2)",
+    );
+  });
 });

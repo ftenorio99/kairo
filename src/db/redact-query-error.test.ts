@@ -42,4 +42,14 @@ describe("inspect do DrizzleQueryError", () => {
     expect(error.message).toContain("params: segredo-123");
     expect(error.params).toEqual(["segredo-123"]);
   });
+
+  it("esconde também um valor com quebra de linha", () => {
+    const error = new DrizzleQueryError(
+      "insert $1",
+      ["linha1\nSEGREDO-NOTA"],
+      new Error("x"),
+    );
+
+    expect(inspect(error)).not.toContain("SEGREDO");
+  });
 });

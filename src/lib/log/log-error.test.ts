@@ -103,4 +103,19 @@ describe("logError", () => {
     );
     expect(entry.stack).toContain("params: <omitidos>");
   });
+
+  it("não grava um valor com quebra de linha, como a descrição de uma tarefa", () => {
+    const stderr = captureStderr();
+    const error = new DrizzleQueryError(
+      'insert into "tasks" ("title", "description") values ($1, $2)',
+      ["compra", "linha1\nSEGREDO-NOTA\rSEGREDO-CR"],
+      new Error("connect ECONNREFUSED"),
+    );
+
+    logError("request.error", error);
+
+    const line = stderr.lines()[0];
+    expect(line).not.toContain("SEGREDO");
+    expect(JSON.parse(line).stack).toMatch(/params: <omitidos>\n {4}at /);
+  });
 });
