@@ -312,5 +312,27 @@ describe("lembretes de eventos e tarefas", () => {
     expect(
       await listItemReminders(OWNER, { kind: "task", id: five.id }),
     ).toEqual([10080, 1440, 60, 30, 0]);
+
+    // Editar a tarefa trocando um dos 5: os outros 4 mantêm o id, o trocado sai.
+    const taskRows = async () =>
+      (await reminderRows()).filter((row) => row.taskId === five.id);
+    const taskBefore = await taskRows();
+    const edited = await updateTask(OWNER, five.id, {
+      reminders: [0, 30, 10080, 120, 1440],
+    });
+    expect(edited?.reminders).toEqual([10080, 1440, 120, 30, 0]);
+    const taskAfter = await taskRows();
+    for (const offset of [0, 30, 10080, 1440]) {
+      const after = taskAfter.find(
+        (row) => row.offsetMinutes === offset && row.deletedAt === null,
+      );
+      expect(after?.id).toBe(
+        taskBefore.find((row) => row.offsetMinutes === offset)?.id,
+      );
+    }
+    expect(
+      taskAfter.find((row) => row.offsetMinutes === 60)?.deletedAt,
+    ).not.toBeNull();
+    expect(taskAfter.filter((row) => row.deletedAt === null)).toHaveLength(5);
   });
 });
