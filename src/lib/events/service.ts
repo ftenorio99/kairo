@@ -3,6 +3,13 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import { event } from "@/db/schema";
+import { reminderScheduleError } from "@/lib/reminders/schema";
+import {
+  loadReminders,
+  setItemReminders,
+  type Executor,
+} from "@/lib/reminders/service";
+import type { ReminderValue } from "@/lib/reminders/types";
 
 import type { CreateEventInput, EventPeriod } from "./schema";
 import type { CalendarEvent } from "./types";
@@ -18,7 +25,10 @@ function shortTime(value: string | null) {
   return value ? value.slice(0, 5) : null;
 }
 
-function toEvent(row: EventRow): CalendarEvent {
+function toEvent(
+  row: EventRow,
+  reminders: ReminderValue[] = [],
+): CalendarEvent {
   return {
     id: row.id,
     title: row.title,
@@ -29,6 +39,7 @@ function toEvent(row: EventRow): CalendarEvent {
     startTime: shortTime(row.startTime),
     endDate: row.endDate,
     endTime: shortTime(row.endTime),
+    reminders,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -56,27 +67,67 @@ function activeEvent(userId: string, id: string) {
 }
 
 async function updateActive(
+  db: Executor,
   userId: string,
   id: string,
   values: PgUpdateSetSource<typeof event>,
 ) {
-  const [row] = await getDb()
+  const [row] = await db
     .update(event)
     .set({ ...values, updatedAt: sql`now()` })
     .where(activeEvent(userId, id))
     .returning();
-  return row ? toEvent(row) : null;
+  return row ?? null;
+}
+
+// Junta os lembretes ativos aos eventos, em uma consulta só.
+async function withReminders(
+  db: Executor,
+  rows: EventRow[],
+): Promise<CalendarEvent[]> {
+  const reminders = await loadReminders(
+    db,
+    "event",
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => toEvent(row, reminders.get(row.id) ?? []));
+}
+
+// Grava os lembretes pedidos ou, sem pedido, mantém só os que ainda combinam com o horário
+// do evento (um evento que virou dia inteiro perde as antecedências).
+async function saveReminders(
+  db: Executor,
+  userId: string,
+  row: EventRow,
+  requested: ReminderValue[] | undefined,
+) {
+  const timed = row.startTime !== null;
+  const current =
+    requested ??
+    ((await loadReminders(db, "event", [row.id])).get(row.id) ?? []).filter(
+      (value) =>
+        reminderScheduleError([value], { hasDate: true, timed }) === null,
+    );
+  return setItemReminders(db, userId, { kind: "event", id: row.id }, current);
 }
 
 export async function createEvent(
   userId: string,
   input: CreateEventInput,
 ): Promise<CalendarEvent> {
-  const [row] = await getDb()
-    .insert(event)
-    .values({ userId, ...columns(input) })
-    .returning();
-  return toEvent(row);
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .insert(event)
+      .values({ userId, ...columns(input) })
+      .returning();
+    const reminders = await setItemReminders(
+      tx,
+      userId,
+      { kind: "event", id: row.id },
+      input.reminders ?? [],
+    );
+    return toEvent(row, reminders);
+  });
 }
 
 // Próximos: terminam hoje ou depois, inclusive os de vários dias em andamento.
@@ -108,7 +159,7 @@ export async function listEvents(
             sql`${event.createdAt} asc`,
           );
 
-  return rows.map(toEvent);
+  return withReminders(getDb(), rows);
 }
 
 // Eventos que ocupam algum dia entre `from` e `to`, inclusive: começam até `to` e
@@ -134,17 +185,30 @@ export async function listEventsInRange(
       sql`${event.startTime} asc nulls first`,
       sql`${event.createdAt} asc`,
     );
-  return rows.map(toEvent);
+  return withReminders(getDb(), rows);
 }
 
 export function updateEvent(
   userId: string,
   id: string,
   input: CreateEventInput,
-) {
-  return updateActive(userId, id, columns(input));
+): Promise<CalendarEvent | null> {
+  return getDb().transaction(async (tx) => {
+    const row = await updateActive(tx, userId, id, columns(input));
+    if (!row) return null;
+    const reminders = await saveReminders(tx, userId, row, input.reminders);
+    return toEvent(row, reminders);
+  });
 }
 
-export function deleteEvent(userId: string, id: string) {
-  return updateActive(userId, id, { deletedAt: sql`now()` });
+// O evento excluído deixa de disparar os lembretes, que ficam no banco com ele (ADR 0004).
+export async function deleteEvent(
+  userId: string,
+  id: string,
+): Promise<CalendarEvent | null> {
+  const db = getDb();
+  const row = await updateActive(db, userId, id, { deletedAt: sql`now()` });
+  if (!row) return null;
+  const [deleted] = await withReminders(db, [row]);
+  return deleted;
 }

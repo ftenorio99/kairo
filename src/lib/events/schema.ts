@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { reminderScheduleError, remindersInput } from "@/lib/reminders/schema";
 import { DESCRIPTION_MAX, TITLE_MAX } from "@/lib/tasks/schema";
 
 export { fieldErrors } from "@/lib/tasks/schema";
@@ -58,6 +59,8 @@ const eventFields = z.object({
   startTime: time,
   endDate: date,
   endTime: time,
+  // Ausente na edição, mantém os lembretes; [] remove todos (SPEC-26).
+  reminders: remindersInput.optional(),
 });
 
 type EventFields = z.output<typeof eventFields>;
@@ -96,20 +99,37 @@ const SCHEDULE_FIELDS: (PropertyKey | undefined)[] = [
   "endTime",
 ];
 
+// Lembretes compatíveis com o horário: com hora, antecedência; dia inteiro, "no dia anterior".
+function checkReminders(input: EventFields, ctx: z.RefinementCtx) {
+  const message = reminderScheduleError(input.reminders ?? [], {
+    hasDate: true,
+    timed: !input.allDay,
+  });
+  if (message) ctx.addIssue({ code: "custom", message, path: ["reminders"] });
+}
+
+const remindersAreValid = {
+  when: (payload: z.core.ParsePayload) =>
+    payload.issues.every(
+      (issue) =>
+        issue.path?.[0] !== "reminders" && issue.path?.[0] !== "allDay",
+    ),
+};
+
 const scheduleIsValid = {
   when: (payload: z.core.ParsePayload) =>
     payload.issues.every((issue) => !SCHEDULE_FIELDS.includes(issue.path?.[0])),
 };
 
-export const createEventInput = eventFields.superRefine(
-  checkSchedule,
-  scheduleIsValid,
-);
+export const createEventInput = eventFields
+  .superRefine(checkSchedule, scheduleIsValid)
+  .superRefine(checkReminders, remindersAreValid);
 
 // A edição substitui todos os campos: as regras de horário cruzam vários deles (SPEC-16).
 export const updateEventInput = eventFields
   .extend({ id: eventId })
-  .superRefine(checkSchedule, scheduleIsValid);
+  .superRefine(checkSchedule, scheduleIsValid)
+  .superRefine(checkReminders, remindersAreValid);
 
 export const eventPeriod = z.enum(["upcoming", "past"], {
   error: "Período inválido.",

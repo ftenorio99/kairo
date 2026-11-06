@@ -45,6 +45,7 @@ const someEvent: CalendarEvent = {
   startTime: "09:00",
   endDate: TODAY,
   endTime: "10:00",
+  reminders: [],
   createdAt: new Date(),
   updatedAt: new Date(),
 };

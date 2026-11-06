@@ -24,6 +24,7 @@ function someEvent(id: string, title: string): CalendarEvent {
     startTime: null,
     endDate: "2026-11-13",
     endTime: null,
+    reminders: [],
     createdAt: new Date("2026-11-01T10:00:00Z"),
     updatedAt: new Date("2026-11-01T10:00:00Z"),
   };

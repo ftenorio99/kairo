@@ -32,6 +32,7 @@ function event(
     startTime: start[1],
     endDate: end[0],
     endTime: end[1],
+    reminders: [],
     createdAt: date,
     updatedAt: date,
   };
@@ -52,6 +53,7 @@ function task(
     dueTime,
     listId: null,
     completedAt: completed ? date : null,
+    reminders: [],
     createdAt: date,
     updatedAt: date,
   };

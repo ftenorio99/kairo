@@ -14,6 +14,13 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { task } from "@/db/schema";
 import { assertOwnList } from "@/lib/lists/service";
+import { reminderScheduleError } from "@/lib/reminders/schema";
+import {
+  loadReminders,
+  setItemReminders,
+  type Executor,
+} from "@/lib/reminders/service";
+import type { ReminderValue } from "@/lib/reminders/types";
 
 import type {
   CreateTaskInput,
@@ -29,7 +36,7 @@ import type { Task } from "./types";
 
 type TaskRow = typeof task.$inferSelect;
 
-function toTask(row: TaskRow): Task {
+function toTask(row: TaskRow, reminders: ReminderValue[] = []): Task {
   return {
     id: row.id,
     title: row.title,
@@ -39,6 +46,7 @@ function toTask(row: TaskRow): Task {
     dueTime: row.dueTime ? row.dueTime.slice(0, 5) : null,
     listId: row.listId,
     completedAt: row.completedAt,
+    reminders,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -48,17 +56,62 @@ function activeTask(userId: string, id: string) {
   return and(eq(task.id, id), eq(task.userId, userId), isNull(task.deletedAt));
 }
 
+async function updateRow(
+  db: Executor,
+  userId: string,
+  id: string,
+  values: PgUpdateSetSource<typeof task>,
+) {
+  const [row] = await db
+    .update(task)
+    .set({ ...values, updatedAt: sql`now()` })
+    .where(activeTask(userId, id))
+    .returning();
+  return row ?? null;
+}
+
+// Junta os lembretes ativos às tarefas, em uma consulta só.
+async function withReminders(db: Executor, rows: TaskRow[]): Promise<Task[]> {
+  const reminders = await loadReminders(
+    db,
+    "task",
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => toTask(row, reminders.get(row.id) ?? []));
+}
+
+// Mudanças que não mexem no vencimento nem nos lembretes (concluir, reabrir, excluir).
 async function updateActive(
   userId: string,
   id: string,
   values: PgUpdateSetSource<typeof task>,
 ) {
-  const [row] = await getDb()
-    .update(task)
-    .set({ ...values, updatedAt: sql`now()` })
-    .where(activeTask(userId, id))
-    .returning();
-  return row ? toTask(row) : null;
+  const db = getDb();
+  const row = await updateRow(db, userId, id, values);
+  if (!row) return null;
+  const [updated] = await withReminders(db, [row]);
+  return updated;
+}
+
+// Grava os lembretes pedidos ou, sem pedido, mantém só os que ainda combinam com o
+// vencimento: a tarefa que perde a data perde os lembretes (SPEC-26).
+async function saveReminders(
+  db: Executor,
+  userId: string,
+  row: TaskRow,
+  requested: ReminderValue[] | undefined,
+) {
+  const schedule = {
+    hasDate: row.dueDate !== null,
+    timed: row.dueTime !== null,
+  };
+  const current =
+    requested ??
+    ((await loadReminders(db, "task", [row.id])).get(row.id) ?? []).filter(
+      (value) => reminderScheduleError([value], schedule) === null,
+    );
+  const values = schedule.hasDate ? current : [];
+  return setItemReminders(db, userId, { kind: "task", id: row.id }, values);
 }
 
 export async function createTask(
@@ -67,18 +120,26 @@ export async function createTask(
 ): Promise<Task> {
   await assertOwnList(userId, input.listId);
 
-  const [row] = await getDb()
-    .insert(task)
-    .values({
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .insert(task)
+      .values({
+        userId,
+        title: input.title,
+        description: input.description ?? null,
+        dueDate: input.dueDate ?? null,
+        dueTime: input.dueTime ?? null,
+        listId: input.listId ?? null,
+      })
+      .returning();
+    const reminders = await setItemReminders(
+      tx,
       userId,
-      title: input.title,
-      description: input.description ?? null,
-      dueDate: input.dueDate ?? null,
-      dueTime: input.dueTime ?? null,
-      listId: input.listId ?? null,
-    })
-    .returning();
-  return toTask(row);
+      { kind: "task", id: row.id },
+      input.reminders ?? [],
+    );
+    return toTask(row, reminders);
+  });
 }
 
 export async function listTasks(
@@ -112,7 +173,7 @@ export async function listTasks(
             asc(task.createdAt),
           );
 
-  return rows.map(toTask);
+  return withReminders(getDb(), rows);
 }
 
 // Tarefas abertas e concluídas com vencimento entre `from` e `to`, inclusive (agenda, SPEC-17).
@@ -136,7 +197,7 @@ export async function listTasksInRange(
       sql`${task.dueTime} asc nulls first`,
       asc(task.createdAt),
     );
-  return rows.map(toTask);
+  return withReminders(getDb(), rows);
 }
 
 // Abertas que venceram antes de `today`: por vencimento, as sem hora antes, depois a criação.
@@ -160,12 +221,15 @@ export async function listOverdueTasks(
       sql`${task.dueTime} asc nulls first`,
       asc(task.createdAt),
     );
-  return rows.map(toTask);
+  return withReminders(getDb(), rows);
 }
 
 export async function getTask(userId: string, id: string) {
-  const [row] = await getDb().select().from(task).where(activeTask(userId, id));
-  return row ? toTask(row) : null;
+  const db = getDb();
+  const [row] = await db.select().from(task).where(activeTask(userId, id));
+  if (!row) return null;
+  const [found] = await withReminders(db, [row]);
+  return found;
 }
 
 export async function updateTask(
@@ -184,7 +248,12 @@ export async function updateTask(
   // Sem data não há hora: tirar o vencimento tira os dois.
   if (input.dueDate === null) values.dueTime = null;
 
-  return updateActive(userId, id, values);
+  return getDb().transaction(async (tx) => {
+    const row = await updateRow(tx, userId, id, values);
+    if (!row) return null;
+    const reminders = await saveReminders(tx, userId, row, input.reminders);
+    return toTask(row, reminders);
+  });
 }
 
 // Concluir de novo mantém a data da primeira conclusão.
