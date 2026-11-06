@@ -346,4 +346,56 @@ describe("runReminderTick", () => {
     expect(send).toHaveBeenCalledTimes(2);
     expect(await deliveries()).toHaveLength(2);
   });
+
+  // SPEC-49, CA8: os lembretes valem para cada ocorrência de uma série.
+  it("envia o lembrete de uma série semanal na ocorrência da semana, uma vez", async () => {
+    // Toda terça desde 20/10; a série e o lembrete foram gravados em 09/11, depois da
+    // ocorrência de 03/11, que fica sem linha.
+    const saved = new Date("2026-11-09T10:00:00Z");
+    const eventId = await addEvent({
+      startDate: "2026-10-20",
+      endDate: "2026-10-20",
+      repeat: "weekly",
+      createdAt: saved,
+      updatedAt: saved,
+    });
+    const reminderId = await addReminder({ eventId }, 15, {
+      createdAt: saved,
+      updatedAt: saved,
+    });
+
+    expect((await runReminderTick(JUST_AFTER, send)).sent).toBe(1);
+    expect(JSON.parse(send.mock.calls[0][1]).url).toBe("/?dia=2026-11-10");
+    await runReminderTick(new Date(JUST_AFTER.getTime() + 30_000), send);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    const rows = await deliveries();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ reminderId, status: "sent" });
+    expect(rows[0].scheduledFor.toISOString()).toBe(DUE.toISOString());
+  });
+
+  it("dispara o dia anterior de uma série mensal de dia inteiro na véspera da ocorrência", async () => {
+    await getDb()
+      .insert(userPreference)
+      .values({ userId: OWNER, allDayReminderTime: "20:00" });
+    const eventId = await addEvent({
+      startDate: "2026-09-11",
+      startTime: null,
+      endDate: "2026-09-11",
+      endTime: null,
+      repeat: "monthly",
+    });
+    await addReminder({ eventId }, null);
+
+    // 10/11 20:00 em São Paulo = 23:00 UTC, véspera da ocorrência de 11/11.
+    expect(
+      (await runReminderTick(new Date("2026-11-10T22:59:50Z"), send)).sent,
+    ).toBe(0);
+    expect(
+      (await runReminderTick(new Date("2026-11-10T23:00:10Z"), send)).sent,
+    ).toBe(1);
+    const [row] = await deliveries();
+    expect(row.scheduledFor.toISOString()).toBe("2026-11-10T23:00:00.000Z");
+  });
 });
