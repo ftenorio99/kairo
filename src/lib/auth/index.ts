@@ -5,6 +5,8 @@ import { nextCookies } from "better-auth/next-js";
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
 
+import { authLogger } from "./logger";
+
 export const MIN_PASSWORD_LENGTH = 12;
 
 // Atrás de um proxy reverso que sobrescreve o cabeçalho (ex.: `X-Real-IP` no
@@ -42,6 +44,8 @@ function createAuth(secret: string) {
       },
     },
     advanced: advancedOptions(process.env.AUTH_IP_HEADER),
+    // Erros em JSON e sem os valores das queries (#60, ADR 0008).
+    logger: authLogger,
     telemetry: { enabled: false },
     plugins: [nextCookies()],
   });
