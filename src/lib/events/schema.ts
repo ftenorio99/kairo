@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { repeatSpanError } from "@/lib/events/recurrence";
+import { REPEAT_VALUES } from "@/lib/events/types";
 import { reminderScheduleError, remindersInput } from "@/lib/reminders/schema";
 import { DESCRIPTION_MAX, TITLE_MAX } from "@/lib/tasks/schema";
 
@@ -9,6 +11,9 @@ export const LOCATION_MAX = 500;
 
 export const END_BEFORE_START = "O fim precisa ser depois do início.";
 export const ALL_DAY_WITH_TIME = "Evento de dia inteiro não tem hora.";
+export const REPEAT_UNTIL_BEFORE_START = "A repetição termina antes do início.";
+export const REPEAT_UNTIL_WITHOUT_REPEAT =
+  "Escolha a repetição antes da data final.";
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TIME_ERROR = "Use uma hora válida no formato HH:MM.";
@@ -59,6 +64,12 @@ const eventFields = z.object({
   startTime: time,
   endDate: date,
   endTime: time,
+  // Ausentes, valem null: a edição substitui todos os campos (SPEC-49).
+  repeat: z
+    .enum(REPEAT_VALUES, { error: "Repetição inválida." })
+    .nullable()
+    .default(null),
+  repeatUntil: date.nullable().default(null),
   // Ausente na edição, mantém os lembretes; [] remove todos (SPEC-26).
   reminders: remindersInput.optional(),
 });
@@ -99,6 +110,23 @@ const SCHEDULE_FIELDS: (PropertyKey | undefined)[] = [
   "endTime",
 ];
 
+// Regras da repetição (SPEC-49, CA3): o fim vem com uma repetição e não antes do início, e
+// a ocorrência termina antes de a seguinte começar.
+function checkRepeat(input: EventFields, ctx: z.RefinementCtx) {
+  const issue = (path: keyof EventFields, message: string) =>
+    ctx.addIssue({ code: "custom", message, path: [path] });
+
+  if (input.repeatUntil !== null) {
+    if (input.repeat === null)
+      issue("repeatUntil", REPEAT_UNTIL_WITHOUT_REPEAT);
+    else if (input.repeatUntil < input.startDate)
+      issue("repeatUntil", REPEAT_UNTIL_BEFORE_START);
+  }
+
+  const span = repeatSpanError(input);
+  if (span) issue("repeat", span);
+}
+
 // Lembretes compatíveis com o horário: com hora, antecedência; dia inteiro, "no dia anterior".
 function checkReminders(input: EventFields, ctx: z.RefinementCtx) {
   const message = reminderScheduleError(input.reminders ?? [], {
@@ -116,6 +144,17 @@ const remindersAreValid = {
     ),
 };
 
+// A repetição só é conferida com o horário inteiro válido, sem erro de horário nem dela.
+const repeatIsValid = {
+  when: (payload: z.core.ParsePayload) =>
+    payload.issues.every(
+      (issue) =>
+        !SCHEDULE_FIELDS.includes(issue.path?.[0]) &&
+        issue.path?.[0] !== "repeat" &&
+        issue.path?.[0] !== "repeatUntil",
+    ),
+};
+
 const scheduleIsValid = {
   when: (payload: z.core.ParsePayload) =>
     payload.issues.every((issue) => !SCHEDULE_FIELDS.includes(issue.path?.[0])),
@@ -123,12 +162,14 @@ const scheduleIsValid = {
 
 export const createEventInput = eventFields
   .superRefine(checkSchedule, scheduleIsValid)
+  .superRefine(checkRepeat, repeatIsValid)
   .superRefine(checkReminders, remindersAreValid);
 
 // A edição substitui todos os campos: as regras de horário cruzam vários deles (SPEC-16).
 export const updateEventInput = eventFields
   .extend({ id: eventId })
   .superRefine(checkSchedule, scheduleIsValid)
+  .superRefine(checkRepeat, repeatIsValid)
   .superRefine(checkReminders, remindersAreValid);
 
 export const eventPeriod = z.enum(["upcoming", "past"], {
@@ -139,6 +180,12 @@ export const listEventsInput = z
   .object({ period: eventPeriod.default("upcoming") })
   .default({ period: "upcoming" });
 
-export type CreateEventInput = z.output<typeof createEventInput>;
+// A repetição é opcional para quem chama o serviço direto: ausente, o evento não repete.
+type ParsedEventInput = z.output<typeof createEventInput>;
+export type CreateEventInput = Omit<
+  ParsedEventInput,
+  "repeat" | "repeatUntil"
+> &
+  Partial<Pick<ParsedEventInput, "repeat" | "repeatUntil">>;
 export type UpdateEventInput = z.output<typeof updateEventInput>;
 export type EventPeriod = z.output<typeof eventPeriod>;

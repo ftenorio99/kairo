@@ -45,6 +45,9 @@ const someEvent: CalendarEvent = {
   startTime: "09:00",
   endDate: TODAY,
   endTime: "10:00",
+  repeat: null,
+  repeatUntil: null,
+  occurrenceDate: TODAY,
   reminders: [],
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -105,13 +108,19 @@ describe("actions de eventos", () => {
       expect(service.createEvent).toHaveBeenCalledWith(USER_ID, {
         ...fields,
         location: null,
+        repeat: null,
+        repeatUntil: null,
       });
     });
 
     it("updateEvent separa o id dos campos", async () => {
       await updateEvent({ ...fields, id: "e1" });
 
-      expect(service.updateEvent).toHaveBeenCalledWith(USER_ID, "e1", fields);
+      expect(service.updateEvent).toHaveBeenCalledWith(USER_ID, "e1", {
+        ...fields,
+        repeat: null,
+        repeatUntil: null,
+      });
     });
 
     it("listEvents usa os próximos e o hoje de São Paulo, sem chamar refresh", async () => {

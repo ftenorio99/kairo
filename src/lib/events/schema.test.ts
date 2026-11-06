@@ -1,9 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { REPEAT_SPAN } from "./recurrence";
 import {
   ALL_DAY_WITH_TIME,
   END_BEFORE_START,
+  REPEAT_UNTIL_BEFORE_START,
+  REPEAT_UNTIL_WITHOUT_REPEAT,
   createEventInput,
   fieldErrors,
   listEventsInput,
@@ -48,6 +51,8 @@ describe("createEventInput", () => {
       ...timed,
       location: "Rua A, 10",
       description: "Levar exames",
+      repeat: null,
+      repeatUntil: null,
     });
   });
 
@@ -169,6 +174,78 @@ describe("createEventInput", () => {
     expect(errorsOf({ ...allDay, endDate: "2026-11-12" })).toEqual({
       endDate: [END_BEFORE_START],
     });
+  });
+});
+
+// SPEC-49, CA3: regras da repetição.
+describe("createEventInput com repetição", () => {
+  it("aceita repetição com e sem Até, e o Até no próprio início", () => {
+    for (const repeatUntil of [null, "2026-12-31", "2026-11-10"]) {
+      const result = createEventInput.safeParse({
+        ...timed,
+        repeat: "weekly",
+        repeatUntil,
+      });
+      expect(result.success).toBe(true);
+      expect(result.data).toMatchObject({ repeat: "weekly", repeatUntil });
+    }
+  });
+
+  it("recusa repetição desconhecida", () => {
+    expect(errorsOf({ ...timed, repeat: "hourly" }).repeat).toBeDefined();
+  });
+
+  it("recusa Até antes do início", () => {
+    expect(
+      errorsOf({ ...timed, repeat: "daily", repeatUntil: "2026-11-09" })
+        .repeatUntil,
+    ).toEqual([REPEAT_UNTIL_BEFORE_START]);
+  });
+
+  it("recusa Até sem repetição", () => {
+    expect(
+      errorsOf({ ...timed, repeat: null, repeatUntil: "2026-12-31" })
+        .repeatUntil,
+    ).toEqual([REPEAT_UNTIL_WITHOUT_REPEAT]);
+  });
+
+  it("recusa evento que dura mais que o intervalo", () => {
+    expect(
+      errorsOf({ ...allDay, endDate: "2026-11-14", repeat: "daily" }).repeat,
+    ).toEqual([REPEAT_SPAN]);
+    expect(
+      errorsOf({
+        ...timed,
+        startTime: "22:00",
+        endDate: "2026-11-17",
+        endTime: "23:00",
+        repeat: "weekly",
+      }).repeat,
+    ).toEqual([REPEAT_SPAN]);
+  });
+
+  it("aceita das 22:00 às 02:00 que repete todo dia", () => {
+    expect(
+      createEventInput.safeParse({
+        ...timed,
+        startTime: "22:00",
+        endDate: "2026-11-11",
+        endTime: "02:00",
+        repeat: "daily",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("com uma hora malformada, não dá também o erro de duração", () => {
+    const errors = errorsOf({
+      ...allDay,
+      allDay: false,
+      startTime: "25:00",
+      endTime: "10:00",
+      repeat: "daily",
+    });
+    expect(errors.startTime).toBeDefined();
+    expect(errors.repeat).toBeUndefined();
   });
 });
 
