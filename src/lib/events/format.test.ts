@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { addOneHour, formatEventRange } from "./format";
+import { addOneHour, formatEventRange, formatRepeat } from "./format";
 
 const TODAY = "2026-11-10";
 
@@ -117,5 +117,24 @@ describe("addOneHour", () => {
       date: "2027-01-01",
       time: "00:00",
     });
+  });
+});
+
+// SPEC-49: resumo da regra na lista de /eventos.
+describe("formatRepeat", () => {
+  it("resume cada repetição, com e sem fim", () => {
+    expect(formatRepeat({ repeat: null, repeatUntil: null })).toBeNull();
+    expect(formatRepeat({ repeat: "daily", repeatUntil: null })).toBe(
+      "Repete todo dia",
+    );
+    expect(formatRepeat({ repeat: "weekly", repeatUntil: "2026-12-20" })).toBe(
+      "Repete toda semana, até 20/12/2026",
+    );
+    expect(formatRepeat({ repeat: "monthly", repeatUntil: null })).toBe(
+      "Repete todo mês",
+    );
+    expect(formatRepeat({ repeat: "yearly", repeatUntil: "2030-01-05" })).toBe(
+      "Repete todo ano, até 05/01/2030",
+    );
   });
 });

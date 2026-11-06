@@ -3,14 +3,15 @@
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 
 import { createEvent, updateEvent } from "@/app/actions/events";
-import { RemindersField } from "@/components/reminders-field";
+import { RemindersField, SELECT_CLASS } from "@/components/reminders-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addOneHour } from "@/lib/events/format";
-import type { CalendarEvent } from "@/lib/events/types";
+import { NO_REPEAT_LABEL, REPEAT_OPTIONS } from "@/lib/events/recurrence";
+import type { CalendarEvent, Repeat } from "@/lib/events/types";
 import type { ReminderValue } from "@/lib/reminders/types";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
@@ -21,6 +22,8 @@ type Field =
   | "startTime"
   | "endDate"
   | "endTime"
+  | "repeat"
+  | "repeatUntil"
   | "location"
   | "description";
 
@@ -53,6 +56,9 @@ export function EventForm({
   const [startTime, setStartTime] = useState(event?.startTime ?? "");
   const [endDate, setEndDate] = useState(event?.endDate ?? today);
   const [endTime, setEndTime] = useState(event?.endTime ?? "");
+  // "" é "Não repete"; o Até vazio é sem fim (SPEC-49).
+  const [repeat, setRepeat] = useState<Repeat | "">(event?.repeat ?? "");
+  const [repeatUntil, setRepeatUntil] = useState(event?.repeatUntil ?? "");
   const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
   // Até 5 lembretes, na ordem em que disparam (SPEC-27).
@@ -97,6 +103,12 @@ export function EventForm({
     setEndTime(end.time);
   }
 
+  // Voltar para "Não repete" limpa o Até.
+  function changeRepeat(value: Repeat | "") {
+    setRepeat(value);
+    if (!value) setRepeatUntil("");
+  }
+
   function reset() {
     setTitle("");
     setAllDay(false);
@@ -104,6 +116,8 @@ export function EventForm({
     setStartTime("");
     setEndDate(today);
     setEndTime("");
+    setRepeat("");
+    setRepeatUntil("");
     setLocation("");
     setDescription("");
     setReminders([]);
@@ -122,6 +136,8 @@ export function EventForm({
       startTime: allDay ? null : startTime || null,
       endDate,
       endTime: allDay ? null : endTime || null,
+      repeat: repeat || null,
+      repeatUntil: repeat ? repeatUntil || null : null,
       location: location.trim() || null,
       description: description.trim() || null,
       reminders,
@@ -259,6 +275,42 @@ export function EventForm({
           )}
         </div>
       </fieldset>
+
+      <div className="flex flex-wrap gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <Label htmlFor={`${id}-repeat`}>Repetir</Label>
+          <select
+            {...fieldProps("repeat")}
+            className={SELECT_CLASS}
+            value={repeat}
+            onChange={(change) =>
+              changeRepeat(change.target.value as Repeat | "")
+            }
+            disabled={isPending}
+          >
+            <option value="">{NO_REPEAT_LABEL}</option>
+            {REPEAT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {fieldError("repeat")}
+        </div>
+        {repeat && (
+          <div className="min-w-0 flex-1 space-y-1">
+            <Label htmlFor={`${id}-repeatUntil`}>Até</Label>
+            <Input
+              {...fieldProps("repeatUntil")}
+              type="date"
+              value={repeatUntil}
+              onChange={(change) => setRepeatUntil(change.target.value)}
+              readOnly={isPending}
+            />
+            {fieldError("repeatUntil")}
+          </div>
+        )}
+      </div>
 
       <RemindersField
         id={`${id}-reminders`}

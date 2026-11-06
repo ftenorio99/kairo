@@ -168,6 +168,44 @@ test.describe("em 360 px de largura", () => {
   });
 });
 
+// SPEC-49, CA10: uma série semanal com fim aparece uma vez na lista e em cada semana até o fim.
+test("um evento semanal com fim aparece uma vez na lista e na semana certa", async ({
+  page,
+}) => {
+  const title = uniqueTitle("Feira");
+
+  await page.goto("/eventos");
+  const form = page.getByRole("region", { name: "Novo evento" });
+  await form.getByLabel("Título").fill(title);
+  await form.getByRole("checkbox", { name: "Dia inteiro" }).click();
+  // 04/03/2099 é uma quarta-feira.
+  await form.getByLabel("Data de início").fill("2099-03-04");
+  await form
+    .getByLabel("Repetir", { exact: true })
+    .selectOption({ label: "Toda semana" });
+  await form.getByLabel("Até", { exact: true }).fill("2099-03-18");
+  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(form.getByLabel("Título")).toHaveValue("");
+
+  const item = eventItem(upcoming(page), title);
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText("Repete toda semana, até 18/03/2099");
+
+  await page.goto("/semana?dia=2099-03-11");
+  await expect(
+    page
+      .getByRole("region", { name: "qua., 11 de mar. de 2099" })
+      .getByText(title),
+  ).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(1);
+
+  await page.goto("/semana?dia=2099-03-25");
+  await expect(
+    page.getByRole("heading", { level: 2, name: "23 a 29 de mar. de 2099" }),
+  ).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+});
+
 test.describe("sem sessão", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 

@@ -26,6 +26,9 @@ const EVENT: CalendarEvent = {
   startTime: "09:00",
   endDate: "2026-11-13",
   endTime: "10:00",
+  repeat: null,
+  repeatUntil: null,
+  occurrenceDate: "2026-11-13",
   reminders: [],
   createdAt: new Date("2026-11-01T10:00:00Z"),
   updatedAt: new Date("2026-11-01T10:00:00Z"),
@@ -80,6 +83,8 @@ describe("EventForm na criação", () => {
         startTime: "09:00",
         endDate: "2026-11-13",
         endTime: "09:45",
+        repeat: null,
+        repeatUntil: null,
         location: "Rua A, 10",
         description: null,
         reminders: [],
@@ -286,6 +291,8 @@ describe("EventForm na edição", () => {
         startTime: "09:00",
         endDate: "2026-11-13",
         endTime: "10:00",
+        repeat: null,
+        repeatUntil: null,
         location: "Rua A, 10",
         description: "Levar exames",
         reminders: [],
@@ -409,6 +416,91 @@ describe("EventForm com lembretes", () => {
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({ id: "e1", reminders: [15] }),
       ),
+    );
+  });
+});
+
+// SPEC-49, CA7.
+describe("EventForm com repetição", () => {
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+  });
+
+  function repeatSelect() {
+    return screen.getByLabelText("Repetir");
+  }
+
+  it("mostra as cinco opções e o Até só com uma repetição escolhida", () => {
+    render(<EventForm mode="create" today={TODAY} />);
+
+    expect(
+      Array.from(
+        repeatSelect().querySelectorAll("option"),
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      "Não repete",
+      "Todo dia",
+      "Toda semana",
+      "Todo mês",
+      "Todo ano",
+    ]);
+    expect(repeatSelect()).toHaveValue("");
+    expect(screen.queryByLabelText("Até")).not.toBeInTheDocument();
+
+    type("Repetir", "weekly");
+    expect(screen.getByLabelText("Até")).toBeInTheDocument();
+  });
+
+  it("envia a regra e limpa o Até ao voltar para Não repete", async () => {
+    create.mockResolvedValue(success);
+    render(<EventForm mode="create" today={TODAY} />);
+
+    type("Título", "Feira");
+    type("Repetir", "monthly");
+    type("Até", "2026-12-31");
+    type("Repetir", "");
+    expect(screen.queryByLabelText("Até")).not.toBeInTheDocument();
+    type("Repetir", "monthly");
+    expect(screen.getByLabelText("Até")).toHaveValue("");
+    type("Até", "2027-03-31");
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Feira",
+          repeat: "monthly",
+          repeatUntil: "2027-03-31",
+        }),
+      ),
+    );
+  });
+
+  it("na edição, vem com a regra salva e mostra o erro do Até", async () => {
+    update.mockResolvedValue({
+      ok: false,
+      errors: { repeatUntil: ["A repetição termina antes do início."] },
+    });
+    render(
+      <EventForm
+        mode="edit"
+        today={TODAY}
+        event={{ ...EVENT, repeat: "yearly", repeatUntil: "2030-11-13" }}
+      />,
+    );
+
+    expect(repeatSelect()).toHaveValue("yearly");
+    expect(screen.getByLabelText("Até")).toHaveValue("2030-11-13");
+
+    click("Salvar");
+    expect(
+      await screen.findByText("A repetição termina antes do início."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Até")).toHaveAttribute(
+      "aria-invalid",
+      "true",
     );
   });
 });
