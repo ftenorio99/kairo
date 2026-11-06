@@ -1,7 +1,7 @@
 # SPEC-26: Agendador de lembretes com log de envio
 
 **Issue:** #26 · **PRD:** F5 (item 12 do fatiamento, M4) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-06
+**Status:** aprovada · **Atualizada em:** 2026-11-06
 
 ## Contexto
 
@@ -183,7 +183,7 @@ A consulta do agendador calcula o instante no SQL, com `(<data> + <hora>) at tim
 - drizzle-orm 0.45.4 — não verificada nesta spec (`transaction`, `onConflictDoNothing().returning()`, `check`); conhecimento do modelo, com os padrões já usados no repositório (`onConflictDoUpdate` em `src/lib/push/service.ts`, `check` em `src/db/events-schema.ts`).
 - PostgreSQL 18 — `timestamp at time zone 'America/Sao_Paulo'` para converter data e hora locais em `timestamptz`; não verificada nesta spec, conhecimento do modelo.
 
-**ADR:** [docs/adr/0011-lembretes-e-agendador-no-servidor.md](../docs/adr/0011-lembretes-e-agendador-no-servidor.md) (proposto).
+**ADR:** [docs/adr/0011-lembretes-e-agendador-no-servidor.md](../docs/adr/0011-lembretes-e-agendador-no-servidor.md) (aceito).
 
 ## Testes
 
@@ -210,3 +210,4 @@ A consulta do agendador calcula o instante no SQL, com `(<data> + <hora>) at tim
 ## Histórico
 
 - 2026-11-06: criação.
+- 2026-11-06: aprovada.

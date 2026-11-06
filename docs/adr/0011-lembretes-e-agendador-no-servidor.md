@@ -1,6 +1,6 @@
 # ADR 0011: Lembretes em tabela própria, agendador no processo do servidor e log de envio no banco
 
-**Status:** proposto · **Data:** 2026-11-06 · **Origem:** issue #26
+**Status:** aceito · **Data:** 2026-11-06 · **Origem:** issue #26
 
 ## Contexto
 
