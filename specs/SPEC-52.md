@@ -1,7 +1,7 @@
 # SPEC-52: Visão mensal
 
 **Issue:** #52 · **PRD:** F8 (item 17 do fatiamento, M5) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-06
+**Status:** aprovada · **Atualizada em:** 2026-11-06
 
 ## Contexto
 
@@ -138,3 +138,4 @@ A F8 do PRD pede o "calendário do mês com eventos e tarefas com data", e o `do
 ## Histórico
 
 - 2026-11-06: criação.
+- 2026-11-06: aprovada.
