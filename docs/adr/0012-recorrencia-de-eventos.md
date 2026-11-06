@@ -1,6 +1,6 @@
 # ADR 0012: Recorrência em duas colunas, expandida em TypeScript com a rrule em horário flutuante
 
-**Status:** proposto · **Data:** 2026-11-06 · **Origem:** issue #49
+**Status:** aceito · **Data:** 2026-11-06 · **Origem:** issue #49
 
 ## Contexto
 

@@ -1,7 +1,7 @@
 # SPEC-49: Regras de recorrência e exibição de eventos recorrentes
 
 **Issue:** #49 · **PRD:** F7 (item 14 do fatiamento, M5) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-06
+**Status:** aprovada · **Atualizada em:** 2026-11-06
 
 ## Contexto
 
@@ -160,3 +160,4 @@ Um evento pode repetir todo dia, toda semana, todo mês ou todo ano, até uma da
 ## Histórico
 
 - 2026-11-06: criação.
+- 2026-11-06: aprovada.
