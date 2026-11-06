@@ -37,7 +37,9 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("push", (event) => {
   const payload = readPayload(event);
   const title =
-    typeof payload.title === "string" && payload.title ? payload.title : "kairo";
+    typeof payload.title === "string" && payload.title
+      ? payload.title
+      : "kairo";
   const body = typeof payload.body === "string" ? payload.body : "";
 
   event.waitUntil(
