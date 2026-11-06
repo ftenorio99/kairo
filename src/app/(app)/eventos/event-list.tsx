@@ -27,17 +27,24 @@ type EventListProps = {
   events: CalendarEvent[];
   period: EventPeriod;
   today: string;
+  // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
+  allDayTime?: string | null;
 };
 
 // Os eventos chegam na ordem da listEvents; aqui só se mostram.
-export function EventList({ events, period, today }: EventListProps) {
+export function EventList({
+  events,
+  period,
+  today,
+  allDayTime = null,
+}: EventListProps) {
   const labels = LABELS[period];
 
   return (
     <div className="space-y-6">
       {period === "upcoming" && (
         <section aria-label="Novo evento">
-          <EventForm mode="create" today={today} />
+          <EventForm mode="create" today={today} allDayTime={allDayTime} />
         </section>
       )}
 
@@ -46,7 +53,12 @@ export function EventList({ events, period, today }: EventListProps) {
         {events.length > 0 ? (
           <ul className="space-y-2">
             {events.map((event) => (
-              <EventItem key={event.id} event={event} today={today} />
+              <EventItem
+                key={event.id}
+                event={event}
+                today={today}
+                allDayTime={allDayTime}
+              />
             ))}
           </ul>
         ) : (

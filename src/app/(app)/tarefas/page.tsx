@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { listLists } from "@/app/actions/lists";
+import { getReminderSettings } from "@/app/actions/reminders";
 import { listTasks } from "@/app/actions/tasks";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
@@ -62,9 +63,10 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const [open, completed] = await Promise.all([
+  const [open, completed, settings] = await Promise.all([
     listTasks({ status: "open", listId }),
     listTasks({ status: "completed", listId }),
+    getReminderSettings(),
   ]);
 
   if (!open.ok || !completed.ok) return <LoadError />;
@@ -76,6 +78,7 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
       today={todayInSaoPaulo()}
       lists={lists.data}
       activeListId={listId}
+      allDayTime={settings.ok ? settings.data.allDayTime : null}
     />
   );
 }

@@ -3,6 +3,7 @@
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 
 import { createEvent, updateEvent } from "@/app/actions/events";
+import { ReminderField } from "@/components/reminder-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addOneHour } from "@/lib/events/format";
 import type { CalendarEvent } from "@/lib/events/types";
+import type { ReminderValue } from "@/lib/reminders/types";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
@@ -27,6 +29,8 @@ type EventFormProps = {
   event?: CalendarEvent;
   // "AAAA-MM-DD" em America/Sao_Paulo: a data inicial de um evento novo.
   today: string;
+  // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
+  allDayTime?: string | null;
   onDone?: () => void;
   onCancel?: () => void;
 };
@@ -35,6 +39,7 @@ export function EventForm({
   mode,
   event,
   today,
+  allDayTime = null,
   onDone,
   onCancel,
 }: EventFormProps) {
@@ -50,6 +55,10 @@ export function EventForm({
   const [endTime, setEndTime] = useState(event?.endTime ?? "");
   const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
+  // Um lembrete por item nesta issue (SPEC-26); a #27 traz vários.
+  const [reminder, setReminder] = useState<ReminderValue | null>(
+    event?.reminders[0] ?? null,
+  );
   // Na criação, local e descrição ficam escondidos até "Mais detalhes".
   const [showDetails, setShowDetails] = useState(mode === "edit");
 
@@ -58,6 +67,8 @@ export function EventForm({
 
   function changeAllDay(checked: boolean) {
     setAllDay(checked);
+    // As opções de lembrete mudam com o tipo de horário: o campo volta para "Sem lembrete".
+    setReminder(null);
     // Ao voltar para "com hora", as horas recomeçam vazias.
     if (!checked) {
       setStartTime("");
@@ -95,6 +106,7 @@ export function EventForm({
     setEndTime("");
     setLocation("");
     setDescription("");
+    setReminder(null);
   }
 
   function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
@@ -112,6 +124,7 @@ export function EventForm({
       endTime: allDay ? null : endTime || null,
       location: location.trim() || null,
       description: description.trim() || null,
+      reminders: reminder === null ? [] : [reminder],
     };
 
     startTransition(async () => {
@@ -246,6 +259,16 @@ export function EventForm({
           )}
         </div>
       </fieldset>
+
+      <ReminderField
+        id={`${id}-reminders`}
+        timed={!allDay}
+        allDayTime={allDayTime}
+        value={reminder}
+        onChange={setReminder}
+        disabled={isPending}
+        error={errors.reminders?.[0]}
+      />
 
       {showDetails && (
         <>

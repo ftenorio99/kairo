@@ -23,6 +23,7 @@ const TASK: Task = {
   dueTime: "09:30",
   listId: null,
   completedAt: null,
+  reminders: [],
   createdAt: new Date("2026-10-30T10:00:00Z"),
   updatedAt: new Date("2026-10-30T10:00:00Z"),
 };
@@ -73,6 +74,7 @@ describe("TaskForm na criação", () => {
         description: "Pelo aplicativo",
         dueDate: "2026-11-13",
         dueTime: "09:30",
+        reminders: [],
       }),
     );
     await waitFor(() =>
@@ -98,6 +100,7 @@ describe("TaskForm na criação", () => {
         description: null,
         dueDate: null,
         dueTime: null,
+        reminders: [],
       }),
     );
   });
@@ -199,6 +202,7 @@ describe("TaskForm na edição", () => {
         description: "Pelo aplicativo do banco",
         dueDate: "2026-11-13",
         dueTime: "09:30",
+        reminders: [],
         listId: null,
       }),
     );
@@ -349,5 +353,76 @@ describe("TaskForm e listas", () => {
       field.getAttribute("aria-describedby"),
     );
     expect(screen.getByLabelText("Título")).toHaveValue("Varrer");
+  });
+});
+
+// SPEC-26, CA12: o campo Lembrete da tarefa.
+describe("TaskForm com lembrete", () => {
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+  });
+
+  it("o campo só aparece com data e muda as opções com a hora", () => {
+    render(<TaskForm mode="create" allDayTime="20:00" />);
+    click("Mais detalhes");
+
+    expect(screen.queryByLabelText("Lembrete")).not.toBeInTheDocument();
+    type("Data", "2026-11-13");
+    expect(screen.getByLabelText("Lembrete")).toHaveValue("");
+    type("Lembrete", "day-before");
+
+    // Ganhar a hora troca as opções e volta para "Sem lembrete".
+    type("Hora", "09:30");
+    expect(screen.getByLabelText("Lembrete")).toHaveValue("");
+    type("Lembrete", "30");
+
+    // Mudar a hora sem perdê-la mantém a escolha.
+    type("Hora", "10:00");
+    expect(screen.getByLabelText("Lembrete")).toHaveValue("30");
+
+    // Apagar a data some com o campo.
+    type("Data", "");
+    expect(screen.queryByLabelText("Lembrete")).not.toBeInTheDocument();
+  });
+
+  it("manda o lembrete com a data e a hora", async () => {
+    create.mockResolvedValue(success);
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+
+    type("Título", "Pagar a conta de luz");
+    type("Data", "2026-11-13");
+    type("Hora", "09:30");
+    type("Lembrete", "1440");
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dueDate: "2026-11-13",
+          dueTime: "09:30",
+          reminders: [1440],
+        }),
+      ),
+    );
+  });
+
+  it("tarefa só com data sem horário nos Ajustes desabilita o campo", () => {
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+    type("Data", "2026-11-13");
+    expect(screen.getByLabelText("Lembrete")).toBeDisabled();
+  });
+
+  it("na edição, vem com o lembrete da tarefa", () => {
+    render(
+      <TaskForm
+        mode="edit"
+        task={{ ...TASK, dueTime: null, reminders: ["day-before"] }}
+        allDayTime="07:00"
+      />,
+    );
+    expect(screen.getByLabelText("Lembrete")).toHaveValue("day-before");
   });
 });
