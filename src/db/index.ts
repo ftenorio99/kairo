@@ -2,6 +2,9 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres, { type Sql } from "postgres";
 import * as schema from "./schema";
 
+// Esconde os valores das queries que falharam na impressão de erros (#60).
+import "./redact-query-error";
+
 export type Database = PostgresJsDatabase<typeof schema> & { $client: Sql };
 
 // Em desenvolvimento o hot reload reavalia o módulo; guardar a instância em globalThis

@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DrizzleQueryError } from "drizzle-orm/errors";
+
 import { logError } from "./log-error";
 
 function captureStderr() {
@@ -81,5 +83,39 @@ describe("logError", () => {
     expect(first).toMatchObject({ name: "NonError", message: "x" });
     expect(first).not.toHaveProperty("stack");
     expect(second).toMatchObject({ name: "NonError", message: "42" });
+  });
+
+  it("não grava os valores dos parâmetros de um erro de query e mantém a SQL", () => {
+    const stderr = captureStderr();
+    const error = new DrizzleQueryError(
+      'select * from "session" where "token" = $1',
+      ["segredo-123"],
+      new Error("connect ECONNREFUSED"),
+    );
+
+    logError("request.error", error);
+
+    const line = stderr.lines()[0];
+    expect(line).not.toContain("segredo-123");
+    const entry = JSON.parse(line);
+    expect(entry.message).toBe(
+      'Failed query: select * from "session" where "token" = $1\nparams: <omitidos>',
+    );
+    expect(entry.stack).toContain("params: <omitidos>");
+  });
+
+  it("não grava um valor com quebra de linha, como a descrição de uma tarefa", () => {
+    const stderr = captureStderr();
+    const error = new DrizzleQueryError(
+      'insert into "tasks" ("title", "description") values ($1, $2)',
+      ["compra", "linha1\nSEGREDO-NOTA\rSEGREDO-CR"],
+      new Error("connect ECONNREFUSED"),
+    );
+
+    logError("request.error", error);
+
+    const line = stderr.lines()[0];
+    expect(line).not.toContain("SEGREDO");
+    expect(JSON.parse(line).stack).toMatch(/params: <omitidos>\n {4}at /);
   });
 });

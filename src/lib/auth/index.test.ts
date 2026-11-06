@@ -18,6 +18,23 @@ describe("getAuth", () => {
   });
 });
 
+describe("configuração do Better Auth", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("usa o authLogger, que grava os erros sem os valores das queries", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "segredo-de-teste-com-32-caracteres!!");
+    vi.stubEnv("DATABASE_URL", "postgres://kairo:kairo@127.0.0.1:1/kairo");
+
+    const { getAuth } = await import("@/lib/auth");
+    const { authLogger } = await import("@/lib/auth/logger");
+
+    expect(getAuth().options.logger).toBe(authLogger);
+  });
+});
+
 describe("advancedOptions", () => {
   it("usa o cabeçalho de IP informado em AUTH_IP_HEADER", async () => {
     const { advancedOptions } = await import("@/lib/auth");

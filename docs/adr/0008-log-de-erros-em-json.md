@@ -38,3 +38,13 @@ O PRD quer que os erros da homologação voltem como issues (Mudanças de 2026-1
 - as duas linhas são montadas pelo `logRequestError` (`src/lib/log/log-request-error.ts`), que corta a query num lugar só.
 
 **Quando revisitar:** se o Next passar a chamar o `onRequestError` para o `proxy` em Node, o `try/catch` do `proxy` e o filtro do `onRequestError` podem sair juntos.
+
+## Atualização (2026-11-06, #60)
+
+**Os valores das queries ficam fora do log.** O erro de query do Drizzle (`DrizzleQueryError`) põe a SQL e os valores na mensagem, numa linha `params: …`. Com o banco fora do ar, o token da sessão chegava ao log por três caminhos. Agora:
+
+- **Na linha JSON do kairo:** o `logError` passa a `message` e a `stack` pelo `redactQueryParams` (`src/lib/log/redact.ts`), que troca o que vem depois do `params:` por `<omitidos>`, até a primeira linha de stack ou o fim do texto: um valor pode ter quebras de linha, como a descrição de uma tarefa. A SQL usa `$1`, `$2`… e continua no log.
+- **No Better Auth:** os erros saem pelo `authLogger` (`src/lib/auth/logger.ts`) como a linha `auth.error`, com o campo `authMessage`. Os avisos (`warn`) continuam em texto, sem os argumentos extras.
+- **Na impressão do próprio Next:** o Next imprime o erro que não foi tratado com o `console.error`, que usa o `util.inspect`. Um gancho `util.inspect.custom` no protótipo do `DrizzleQueryError` (`src/db/redact-query-error.ts`, importado pelo `src/db/index.ts`) mostra o erro sem os valores, também quando ele é a `cause` de outro erro.
+
+**Quando revisitar:** se o Drizzle deixar de pôr os valores na mensagem, ou se o log passar a ter avisos em JSON.
