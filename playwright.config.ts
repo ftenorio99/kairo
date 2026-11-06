@@ -58,6 +58,8 @@ export default defineConfig({
       VAPID_PUBLIC_KEY: vapid.publicKey,
       VAPID_PRIVATE_KEY: vapid.privateKey,
       VAPID_SUBJECT: "mailto:e2e@kairo.invalid",
+      // O agendador mandaria push para as inscrições simuladas do e2e (SPEC-26).
+      REMINDER_SCHEDULER: "off",
     },
   },
 });

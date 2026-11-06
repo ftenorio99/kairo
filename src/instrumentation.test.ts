@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { onRequestError } from "./instrumentation";
+import { startReminderScheduler } from "@/lib/reminders/scheduler";
+
+import { onRequestError, register } from "./instrumentation";
+
+vi.mock("@/lib/reminders/scheduler", () => ({
+  startReminderScheduler: vi.fn(() => () => {}),
+}));
 
 type Context = Parameters<typeof onRequestError>[2];
 
@@ -93,5 +99,51 @@ describe("onRequestError", () => {
       ([chunk]) => JSON.parse(String(chunk)).routeType,
     );
     expect(types).toEqual(["render", "route", "action"]);
+  });
+});
+
+// SPEC-26, CA11: o agendador só começa no Node, com as chaves VAPID e sem
+// REMINDER_SCHEDULER=off, e uma vez só por processo.
+describe("register", () => {
+  const globalForScheduler = globalThis as unknown as {
+    kairoReminderScheduler?: () => void;
+  };
+
+  function withVapid() {
+    vi.stubEnv("VAPID_PUBLIC_KEY", "publica");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "privada");
+    vi.stubEnv("VAPID_SUBJECT", "mailto:eu@exemplo.com");
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.mocked(startReminderScheduler).mockClear();
+    delete globalForScheduler.kairoReminderScheduler;
+  });
+
+  it("inicia o agendador no Node com as chaves configuradas, uma vez só", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    withVapid();
+
+    await register();
+    await register();
+
+    expect(startReminderScheduler).toHaveBeenCalledTimes(1);
+  });
+
+  it("não inicia no Edge, sem as chaves nem com REMINDER_SCHEDULER=off", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "edge");
+    withVapid();
+    await register();
+
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("REMINDER_SCHEDULER", "off");
+    await register();
+
+    vi.stubEnv("REMINDER_SCHEDULER", "");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "");
+    await register();
+
+    expect(startReminderScheduler).not.toHaveBeenCalled();
   });
 });
