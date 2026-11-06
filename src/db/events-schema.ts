@@ -30,6 +30,10 @@ export const event = pgTable(
     startTime: time("start_time"),
     endDate: date("end_date", { mode: "string" }).notNull(),
     endTime: time("end_time"),
+    // Repetição (F7, ADR 0012): null não repete; repeat_until é o último dia em que uma
+    // ocorrência pode começar (inclusivo), e null é sem fim.
+    repeat: text("repeat", { enum: ["daily", "weekly", "monthly", "yearly"] }),
+    repeatUntil: date("repeat_until", { mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -55,6 +59,15 @@ export const event = pgTable(
     check(
       "event_end_after_start",
       sql`${table.endDate} > ${table.startDate} or (${table.endDate} = ${table.startDate} and (${table.startTime} is null or ${table.endTime} > ${table.startTime}))`,
+    ),
+    check(
+      "event_repeat_valid",
+      sql`${table.repeat} in ('daily', 'weekly', 'monthly', 'yearly')`,
+    ),
+    // O fim da repetição só existe com uma repetição e não vem antes do início.
+    check(
+      "event_repeat_until_valid",
+      sql`${table.repeatUntil} is null or (${table.repeat} is not null and ${table.repeatUntil} >= ${table.startDate})`,
     ),
   ],
 );

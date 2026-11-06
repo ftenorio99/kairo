@@ -57,6 +57,13 @@
       "when": 1793957359729,
       "tag": "0007_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793969320061,
+      "tag": "0008_event_recurrence",
+      "breakpoints": true
     }
   ]
 }
