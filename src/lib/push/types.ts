@@ -21,6 +21,8 @@ export type SendFn = (
 
 export type PushStatus = {
   configured: boolean;
+  // Chave pública VAPID, para o navegador criar a inscrição; null sem chaves no servidor.
+  publicKey: string | null;
   count: number;
   subscribed: boolean;
 };

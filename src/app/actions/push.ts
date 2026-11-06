@@ -52,12 +52,20 @@ export async function getPushStatus(
 ): Promise<ActionResult<PushStatus>> {
   const session = await requireSession();
   const userId = session.user.id;
-  const configured = getVapidConfig() !== null;
+  const vapid = getVapidConfig();
   const count = await service.countPushSubscriptions(userId);
   const subscribed = input.endpoint
     ? await service.hasPushSubscription(userId, input.endpoint)
     : false;
-  return { ok: true, data: { configured, count, subscribed } };
+  return {
+    ok: true,
+    data: {
+      configured: vapid !== null,
+      publicKey: vapid?.publicKey ?? null,
+      count,
+      subscribed,
+    },
+  };
 }
 
 export async function sendTestNotification(): Promise<

@@ -123,7 +123,12 @@ describe("actions de push", () => {
 
       expect(await getPushStatus({ endpoint: ENDPOINT })).toEqual({
         ok: true,
-        data: { configured: true, count: 1, subscribed: true },
+        data: {
+          configured: true,
+          publicKey: "pub",
+          count: 1,
+          subscribed: true,
+        },
       });
       expect(service.hasPushSubscription).toHaveBeenCalledWith(
         USER_ID,
@@ -134,7 +139,12 @@ describe("actions de push", () => {
     it("sem chaves e sem endpoint, não está configurado nem inscrito", async () => {
       expect(await getPushStatus()).toEqual({
         ok: true,
-        data: { configured: false, count: 1, subscribed: false },
+        data: {
+          configured: false,
+          publicKey: null,
+          count: 1,
+          subscribed: false,
+        },
       });
       expect(service.hasPushSubscription).not.toHaveBeenCalled();
     });
