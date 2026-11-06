@@ -1,6 +1,6 @@
 # ADR 0010: Web Push com a biblioteca web-push, chaves VAPID em tempo de execução e inscrições sem exclusão lógica
 
-**Status:** proposto · **Data:** 2026-11-06 · **Origem:** issue #25
+**Status:** aceito · **Data:** 2026-11-06 · **Origem:** issue #25
 
 ## Contexto
 

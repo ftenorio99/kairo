@@ -1,7 +1,7 @@
 # SPEC-25: Inscrição de push e envio de notificação
 
 **Issue:** #25 · **PRD:** F5 (item 11 do fatiamento, M4) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-06
+**Status:** aprovada · **Atualizada em:** 2026-11-06
 
 ## Contexto
 
@@ -119,7 +119,7 @@ push_subscription
 - Next.js 16.4.3 — doc local: `node_modules/next/dist/docs/01-app/02-guides/progressive-web-apps.md` (seção "Implementing Web Push Notifications": Server Actions de inscrição, `urlBase64ToUint8Array`, `pushManager.subscribe` com `userVisibleOnly`).
 - Push API e Notifications API do service worker (`push`, `notificationclick`, `clients.matchAll`, `clients.openWindow`) — não verificada nesta spec; conhecimento do modelo.
 
-**ADR:** [docs/adr/0010-web-push-com-vapid.md](../docs/adr/0010-web-push-com-vapid.md) (proposto).
+**ADR:** [docs/adr/0010-web-push-com-vapid.md](../docs/adr/0010-web-push-com-vapid.md) (aceito).
 
 ## Testes
 
@@ -143,3 +143,4 @@ push_subscription
 ## Histórico
 
 - 2026-11-06: criação.
+- 2026-11-06: aprovada.
