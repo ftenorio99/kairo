@@ -1,4 +1,7 @@
 // Dados de teste dos componentes da agenda (só usados nos *.test.tsx).
+import { buildDays } from "@/lib/agenda/build";
+import { monthGrid } from "@/lib/agenda/dates";
+import type { MonthAgenda } from "@/lib/agenda/types";
 import type { CalendarEvent } from "@/lib/events/types";
 import type { Task } from "@/lib/tasks/types";
 
@@ -45,4 +48,15 @@ export function someEvent(
   return overrides.occurrenceDate
     ? event
     : { ...event, occurrenceDate: event.startDate };
+}
+
+// Agenda do mês de `date`, montada pela mesma regra do serviço (SPEC-52).
+export function someMonthAgenda(
+  date: string,
+  today: string,
+  events: CalendarEvent[] = [],
+  tasks: Task[] = [],
+): MonthAgenda {
+  const { month, start, end } = monthGrid(date);
+  return { today, month, start, days: buildDays(start, end, events, tasks) };
 }

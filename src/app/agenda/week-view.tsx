@@ -7,7 +7,7 @@ import type { WeekAgenda } from "@/lib/agenda/types";
 import { formatDue } from "@/lib/tasks/format";
 
 import { AgendaList, Progress } from "./agenda-list";
-import { dayHref, weekHref } from "./routes";
+import { dayHref, monthHref, weekHref } from "./routes";
 
 const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 
@@ -39,6 +39,9 @@ export function WeekView({ agenda }: { agenda: WeekAgenda }) {
           </Link>
           <Link href={dayHref(focus)} className={NAV_LINK}>
             Ver dia
+          </Link>
+          <Link href={monthHref(focus)} className={NAV_LINK}>
+            Ver mês
           </Link>
         </nav>
       </div>

@@ -3,7 +3,7 @@
 import { requireSession } from "@/lib/auth/session";
 import { parseDay } from "@/lib/agenda/dates";
 import * as service from "@/lib/agenda/service";
-import type { DayAgenda, WeekAgenda } from "@/lib/agenda/types";
+import type { DayAgenda, MonthAgenda, WeekAgenda } from "@/lib/agenda/types";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 import type { ActionResult } from "@/lib/tasks/types";
 
@@ -35,6 +35,21 @@ export async function getWeekAgenda(
   return {
     ok: true,
     data: await service.getWeekAgenda(session.user.id, {
+      date: parseDay(input.date, today),
+      today,
+    }),
+  };
+}
+
+export async function getMonthAgenda(
+  input: { date?: string } = {},
+): Promise<ActionResult<MonthAgenda>> {
+  const session = await requireSession();
+  const today = todayInSaoPaulo();
+
+  return {
+    ok: true,
+    data: await service.getMonthAgenda(session.user.id, {
       date: parseDay(input.date, today),
       today,
     }),

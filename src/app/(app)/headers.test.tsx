@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import EventsPage from "@/app/(app)/eventos/page";
+import MonthPage from "@/app/(app)/mes/page";
 import Home from "@/app/(app)/page";
 import WeekPage from "@/app/(app)/semana/page";
 import TasksPage from "@/app/(app)/tarefas/page";
@@ -12,6 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/app/actions/agenda", () => ({
   getDayAgenda: vi.fn(),
   getWeekAgenda: vi.fn(),
+  getMonthAgenda: vi.fn(),
 }));
 vi.mock("@/app/actions/tasks", () => ({ listTasks: vi.fn() }));
 vi.mock("@/app/actions/lists", () => ({ listLists: vi.fn() }));
@@ -25,6 +27,11 @@ const pages: Array<[string, string, ReactElement]> = [
     "visão da semana",
     "kairo",
     <WeekPage key="week" searchParams={searchParams} />,
+  ],
+  [
+    "visão do mês",
+    "kairo",
+    <MonthPage key="month" searchParams={searchParams} />,
   ],
   ["tarefas", "Tarefas", <TasksPage key="tasks" searchParams={searchParams} />],
   [

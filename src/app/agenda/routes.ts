@@ -10,3 +10,7 @@ export function dayHref(date: string) {
 export function weekHref(date: string) {
   return `/semana?${DAY_PARAM}=${date}`;
 }
+
+export function monthHref(date: string) {
+  return `/mes?${DAY_PARAM}=${date}`;
+}
