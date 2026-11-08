@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createEvent, updateEvent } from "@/app/actions/events";
+import {
+  createEvent,
+  updateEvent,
+  updateEventOccurrence,
+} from "@/app/actions/events";
 import type { ActionResult, CalendarEvent } from "@/lib/events/types";
 
 import { EventForm, SAVE_ERROR } from "./event-form";
@@ -9,6 +13,7 @@ import { EventForm, SAVE_ERROR } from "./event-form";
 vi.mock("@/app/actions/events", () => ({
   createEvent: vi.fn(),
   updateEvent: vi.fn(),
+  updateEventOccurrence: vi.fn(),
 }));
 
 const create = vi.mocked(createEvent);
@@ -501,6 +506,104 @@ describe("EventForm com repetição", () => {
     expect(screen.getByLabelText("Até")).toHaveAttribute(
       "aria-invalid",
       "true",
+    );
+  });
+});
+
+// SPEC-50: o formulário de uma ocorrência da série.
+describe("EventForm de uma ocorrência", () => {
+  const daily: CalendarEvent = {
+    ...EVENT,
+    repeat: "daily",
+    reminders: [15],
+  };
+  const occurrence = vi.mocked(updateEventOccurrence);
+
+  beforeEach(() => {
+    update.mockReset();
+    occurrence.mockReset();
+    occurrence.mockResolvedValue(success);
+  });
+
+  it("em só este, esconde Repetir, Até e Lembretes e aceita durar mais que o intervalo (CA9)", async () => {
+    const onDone = vi.fn();
+    render(
+      <EventForm
+        mode="edit"
+        event={daily}
+        today={TODAY}
+        occurrence={{ date: "2026-11-13", scope: "this" }}
+        onDone={onDone}
+      />,
+    );
+
+    expect(screen.queryByLabelText("Repetir")).not.toBeInTheDocument();
+    expect(screen.queryByText("Lembretes")).not.toBeInTheDocument();
+    type("Data de fim", "2026-11-14");
+    click("Salvar");
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(occurrence).toHaveBeenCalledWith({
+      id: "e1",
+      occurrenceDate: "2026-11-13",
+      scope: "this",
+      title: "Dentista",
+      allDay: false,
+      startDate: "2026-11-13",
+      startTime: "09:00",
+      endDate: "2026-11-14",
+      endTime: "10:00",
+      location: "Rua A, 10",
+      description: "Levar exames",
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("em este e os próximos, manda a repetição e os lembretes", async () => {
+    render(
+      <EventForm
+        mode="edit"
+        event={daily}
+        today={TODAY}
+        occurrence={{ date: "2026-11-13", scope: "following" }}
+      />,
+    );
+
+    expect(screen.getByLabelText("Repetir")).toHaveValue("daily");
+    click("Salvar");
+
+    await waitFor(() =>
+      expect(occurrence).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "e1",
+          occurrenceDate: "2026-11-13",
+          scope: "following",
+          repeat: "daily",
+          repeatUntil: null,
+          reminders: [15],
+        }),
+      ),
+    );
+  });
+
+  it("mostra Ocorrência não encontrada como alerta", async () => {
+    occurrence.mockResolvedValue({
+      ok: false,
+      errors: { id: ["Ocorrência não encontrada."] },
+    });
+    render(
+      <EventForm
+        mode="edit"
+        event={daily}
+        today={TODAY}
+        occurrence={{ date: "2026-11-13", scope: "this" }}
+      />,
+    );
+
+    click("Salvar");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ocorrência não encontrada.",
     );
   });
 });

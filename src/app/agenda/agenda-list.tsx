@@ -1,15 +1,24 @@
 import type { AgendaDay, AgendaItem as Item } from "@/lib/agenda/types";
 
 import { AgendaItem } from "./agenda-item";
+import type { Editable } from "./event-agenda-item";
 
-export function AgendaList({ items, empty }: { items: Item[]; empty: string }) {
+export function AgendaList({
+  items,
+  empty,
+  editable,
+}: {
+  items: Item[];
+  empty: string;
+  editable?: Editable;
+}) {
   if (items.length === 0) {
     return <p className="text-muted-foreground">{empty}</p>;
   }
   return (
     <ul className="space-y-2">
       {items.map((item) => (
-        <AgendaItem key={item.key} item={item} />
+        <AgendaItem key={item.key} item={item} editable={editable} />
       ))}
     </ul>
   );
