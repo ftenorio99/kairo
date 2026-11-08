@@ -15,6 +15,8 @@ export function someTask(overrides: Partial<Task> = {}): Task {
     dueDate: "2026-11-10",
     dueTime: null,
     listId: null,
+    repeat: null,
+    repeatUntil: null,
     completedAt: null,
     reminders: [],
     createdAt: CREATED,

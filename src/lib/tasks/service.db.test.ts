@@ -197,6 +197,176 @@ describe("serviço de tarefas", () => {
     });
   });
 
+  // SPEC-51: tarefas recorrentes. "Hoje" é sábado, 07/11/2026.
+  describe("tarefas recorrentes", () => {
+    const TODAY = "2026-11-07";
+
+    async function openTasks() {
+      return listTasks(OWNER, { status: "open" });
+    }
+
+    it("CA3: concluir cria a próxima com os mesmos campos e lembretes e tira a regra da concluída", async () => {
+      const list = await createList(OWNER, { name: "Casa" });
+      // 02/11/2026 é segunda-feira.
+      const weekly = await createTask(OWNER, {
+        title: "Levar o lixo",
+        description: "Reciclável também",
+        dueDate: "2026-11-02",
+        dueTime: "19:00",
+        listId: list.id,
+        repeat: "weekly",
+        reminders: [15, 1440],
+      });
+
+      const completed = await completeTask(OWNER, weekly.id, TODAY);
+
+      expect(completed).toMatchObject({
+        id: weekly.id,
+        repeat: null,
+        repeatUntil: null,
+      });
+      expect(completed?.completedAt).toBeInstanceOf(Date);
+
+      const open = await openTasks();
+      expect(open).toHaveLength(1);
+      expect(open[0]).toMatchObject({
+        title: "Levar o lixo",
+        description: "Reciclável também",
+        dueDate: "2026-11-09",
+        dueTime: "19:00",
+        listId: list.id,
+        repeat: "weekly",
+        repeatUntil: null,
+        completedAt: null,
+        reminders: [1440, 15],
+      });
+      expect(open[0].id).not.toBe(weekly.id);
+    });
+
+    it("CA4: concluir, reabrir e concluir de novo deixa uma tarefa nova só", async () => {
+      const daily = await createTask(OWNER, {
+        title: "Meditar",
+        dueDate: "2026-11-05",
+        repeat: "daily",
+      });
+
+      await completeTask(OWNER, daily.id, TODAY);
+      const reopened = await reopenTask(OWNER, daily.id);
+      expect(reopened).toMatchObject({ repeat: null, completedAt: null });
+      await completeTask(OWNER, daily.id, TODAY);
+
+      const series = (await openTasks()).filter((item) => item.repeat);
+      expect(series).toHaveLength(1);
+      expect(series[0].dueDate).toBe(TODAY);
+    });
+
+    it("CA4: duas conclusões simultâneas criam uma tarefa nova só", async () => {
+      const daily = await createTask(OWNER, {
+        title: "Beber água",
+        dueDate: TODAY,
+        repeat: "daily",
+      });
+
+      const results = await Promise.all([
+        completeTask(OWNER, daily.id, TODAY),
+        completeTask(OWNER, daily.id, TODAY),
+      ]);
+
+      expect(results.every((item) => item?.completedAt)).toBe(true);
+      const open = await openTasks();
+      expect(open).toHaveLength(1);
+      expect(open[0].dueDate).toBe("2026-11-08");
+    });
+
+    it("CA5: concluir a última ocorrência antes do Até não cria tarefa", async () => {
+      const weekly = await createTask(OWNER, {
+        title: "Aula",
+        dueDate: "2026-11-09",
+        repeat: "weekly",
+        repeatUntil: "2026-11-15",
+      });
+
+      const completed = await completeTask(OWNER, weekly.id, TODAY);
+
+      expect(completed).toMatchObject({ repeat: null, repeatUntil: null });
+      expect(await openTasks()).toEqual([]);
+    });
+
+    it("CA5: concluir uma tarefa sem regra continua como antes", async () => {
+      const plain = await createTask(OWNER, {
+        title: "Comprar pão",
+        dueDate: "2026-11-02",
+      });
+
+      const completed = await completeTask(OWNER, plain.id, TODAY);
+
+      expect(completed?.completedAt).toBeInstanceOf(Date);
+      expect(await openTasks()).toEqual([]);
+    });
+
+    it("CA6: cria e edita com a regra, e tirar a data tira a regra", async () => {
+      const created = await createTask(OWNER, {
+        title: "Regar",
+        dueDate: "2026-11-09",
+        repeat: "weekly",
+        repeatUntil: "2026-12-20",
+      });
+      expect(created).toMatchObject({
+        repeat: "weekly",
+        repeatUntil: "2026-12-20",
+      });
+
+      const monthly = await updateTask(OWNER, created.id, {
+        dueDate: "2026-11-09",
+        repeat: "monthly",
+        repeatUntil: null,
+      });
+      expect(monthly).toMatchObject({ repeat: "monthly", repeatUntil: null });
+
+      const kept = await updateTask(OWNER, created.id, { title: "Regar tudo" });
+      expect(kept).toMatchObject({ repeat: "monthly" });
+
+      const undated = await updateTask(OWNER, created.id, { dueDate: null });
+      expect(undated).toMatchObject({
+        dueDate: null,
+        repeat: null,
+        repeatUntil: null,
+      });
+    });
+
+    it("CA6: o Até sem regra é gravado como null na criação", async () => {
+      const created = await createTask(OWNER, {
+        title: "Regar",
+        dueDate: "2026-11-09",
+        repeat: null,
+        repeatUntil: "2026-12-20",
+      });
+      expect(created.repeatUntil).toBeNull();
+    });
+
+    it.each([
+      ["repetição sem data", { repeat: "daily", dueDate: null }],
+      [
+        "Até sem repetição",
+        { repeat: null, repeatUntil: "2026-12-20", dueDate: "2026-11-09" },
+      ],
+      [
+        "Até antes da data",
+        { repeat: "daily", repeatUntil: "2026-11-01", dueDate: "2026-11-09" },
+      ],
+    ])("CA6: o banco recusa %s", async (_, values) => {
+      await expect(
+        getDb()
+          .insert(task)
+          .values({
+            userId: OWNER,
+            title: "Inválida",
+            ...(values as Partial<typeof task.$inferInsert>),
+          }),
+      ).rejects.toThrow();
+    });
+  });
+
   describe("listTasks", () => {
     it("ordena as abertas por data (sem data no fim), sem hora antes de com hora, e pela criação", async () => {
       // Criadas fora de ordem de propósito.

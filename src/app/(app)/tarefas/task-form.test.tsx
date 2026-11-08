@@ -22,6 +22,8 @@ const TASK: Task = {
   dueDate: "2026-11-13",
   dueTime: "09:30",
   listId: null,
+  repeat: null,
+  repeatUntil: null,
   completedAt: null,
   reminders: [],
   createdAt: new Date("2026-10-30T10:00:00Z"),
@@ -204,6 +206,8 @@ describe("TaskForm na edição", () => {
         dueTime: "09:30",
         reminders: [],
         listId: null,
+        repeat: null,
+        repeatUntil: null,
       }),
     );
     expect(onDone).toHaveBeenCalled();

@@ -30,6 +30,8 @@ function task(id: string, title: string, completed = false): Task {
     dueDate: null,
     dueTime: null,
     listId: null,
+    repeat: null,
+    repeatUntil: null,
     completedAt: completed ? new Date("2026-10-30T12:00:00Z") : null,
     reminders: [],
     createdAt: new Date("2026-10-30T10:00:00Z"),
