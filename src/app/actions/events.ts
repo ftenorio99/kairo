@@ -6,10 +6,14 @@ import type { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
 import {
   createEventInput,
+  deleteOccurrenceInput,
   eventId,
   fieldErrors,
   listEventsInput,
+  OCCURRENCE_NOT_FOUND,
   updateEventInput,
+  updateOccurrenceFollowingInput,
+  updateOccurrenceThisInput,
 } from "@/lib/events/schema";
 import * as service from "@/lib/events/service";
 import type { ActionResult, CalendarEvent } from "@/lib/events/types";
@@ -61,6 +65,60 @@ export async function deleteEvent(
   if (!parsed.success) return NOT_FOUND;
 
   return found(await service.deleteEvent(session.user.id, parsed.data));
+}
+
+// A série com os lembretes, para o formulário de "Todos" na visão do dia (SPEC-50).
+export async function getEvent(
+  id: string,
+): Promise<ActionResult<CalendarEvent>> {
+  const session = await requireSession();
+  const parsed = eventId.safeParse(id);
+  if (!parsed.success) return NOT_FOUND;
+
+  const result = await service.getEvent(session.user.id, parsed.data);
+  return result ? { ok: true, data: result } : NOT_FOUND;
+}
+
+// Ocorrência de outro usuário, de série excluída ou de data fora da regra (SPEC-50, CA9).
+const OCCURRENCE_MISSING: ActionResult<never> = {
+  ok: false,
+  errors: { id: [OCCURRENCE_NOT_FOUND] },
+};
+
+// Editar "só este" ou "este e os próximos": o schema sai do alcance (SPEC-50).
+export async function updateEventOccurrence(
+  input:
+    | z.input<typeof updateOccurrenceThisInput>
+    | z.input<typeof updateOccurrenceFollowingInput>,
+): Promise<ActionResult<CalendarEvent>> {
+  const session = await requireSession();
+  const parsed =
+    input?.scope === "following"
+      ? updateOccurrenceFollowingInput.safeParse(input)
+      : updateOccurrenceThisInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
+
+  const result = await service.updateEventOccurrence(
+    session.user.id,
+    parsed.data,
+  );
+  if (!result) return OCCURRENCE_MISSING;
+  refresh();
+  return { ok: true, data: result };
+}
+
+// Excluir "só este" ou "este e os próximos" (SPEC-50).
+export async function deleteEventOccurrence(
+  input: z.input<typeof deleteOccurrenceInput>,
+): Promise<ActionResult<null>> {
+  const session = await requireSession();
+  const parsed = deleteOccurrenceInput.safeParse(input);
+  if (!parsed.success) return OCCURRENCE_MISSING;
+
+  if (!(await service.deleteEventOccurrence(session.user.id, parsed.data)))
+    return OCCURRENCE_MISSING;
+  refresh();
+  return { ok: true, data: null };
 }
 
 // "Hoje" é calculado no servidor, no fuso America/Sao_Paulo (ADR 0004).
