@@ -12,6 +12,13 @@ export function generateApiToken(): string {
   return TOKEN_PREFIX + randomBytes(32).toString("base64url");
 }
 
+const TOKEN_FORMAT = /^kairo_[A-Za-z0-9_-]{43}$/;
+
+// Confere o formato antes de ir ao banco (SPEC-70).
+export function isApiTokenFormat(token: string): boolean {
+  return TOKEN_FORMAT.test(token);
+}
+
 export function tokenPrefix(token: string): string {
   return token.slice(0, PREFIX_LENGTH);
 }
