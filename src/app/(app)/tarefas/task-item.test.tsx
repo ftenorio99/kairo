@@ -35,6 +35,8 @@ const TASK: Task = {
   dueDate: "2026-11-13",
   dueTime: "09:30",
   listId: null,
+  repeat: null,
+  repeatUntil: null,
   completedAt: null,
   reminders: [],
   createdAt: new Date("2026-10-30T10:00:00Z"),
@@ -67,6 +69,18 @@ function renderItem(task: Task = TASK) {
 describe("TaskItem", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+  });
+
+  it("SPEC-51 CA7: mostra o resumo da repetição", () => {
+    renderItem({ ...TASK, repeat: "weekly", repeatUntil: "2026-12-20" });
+    expect(
+      screen.getByText("Repete toda semana, até 20/12/2026"),
+    ).toBeInTheDocument();
+  });
+
+  it("sem regra, não mostra resumo de repetição", () => {
+    renderItem();
+    expect(screen.queryByText(/^Repete/)).not.toBeInTheDocument();
   });
 
   it("mostra o título, a descrição e o vencimento formatado", () => {
@@ -122,6 +136,8 @@ describe("TaskItem", () => {
         dueTime: TASK.dueTime,
         reminders: [],
         listId: null,
+        repeat: null,
+        repeatUntil: null,
       }),
     );
     await waitFor(() =>

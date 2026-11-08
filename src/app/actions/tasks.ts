@@ -12,6 +12,7 @@ import {
   taskId,
   updateTaskInput,
 } from "@/lib/tasks/schema";
+import { todayInSaoPaulo } from "@/lib/tasks/format";
 import * as service from "@/lib/tasks/service";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
@@ -85,8 +86,12 @@ async function changeTask(
   return found(await operation(session.user.id, parsed.data));
 }
 
+// "Hoje" é calculado no servidor, no fuso America/Sao_Paulo (ADR 0004): a próxima tarefa
+// de uma série não nasce antes dele (SPEC-51).
 export async function completeTask(id: string) {
-  return changeTask(id, service.completeTask);
+  return changeTask(id, (userId, taskId) =>
+    service.completeTask(userId, taskId, todayInSaoPaulo()),
+  );
 }
 
 export async function reopenTask(id: string) {

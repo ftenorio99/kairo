@@ -32,6 +32,10 @@ export const task = pgTable(
     }),
     dueDate: date("due_date", { mode: "string" }),
     dueTime: time("due_time"),
+    // Repetição (F10, ADR 0014), com as opções dos eventos (ADR 0012) e a regra partindo do
+    // vencimento. Só a tarefa aberta da série tem a regra: concluir a passa para a próxima.
+    repeat: text("repeat", { enum: ["daily", "weekly", "monthly", "yearly"] }),
+    repeatUntil: date("repeat_until", { mode: "string" }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -49,6 +53,20 @@ export const task = pgTable(
     check(
       "task_due_time_requires_date",
       sql`${table.dueTime} is null or ${table.dueDate} is not null`,
+    ),
+    check(
+      "task_repeat_valid",
+      sql`${table.repeat} in ('daily', 'weekly', 'monthly', 'yearly')`,
+    ),
+    // A regra parte do vencimento: sem data, não há repetição.
+    check(
+      "task_repeat_requires_date",
+      sql`${table.repeat} is null or ${table.dueDate} is not null`,
+    ),
+    // O fim da repetição só existe com uma repetição e não vem antes do vencimento.
+    check(
+      "task_repeat_until_valid",
+      sql`${table.repeatUntil} is null or (${table.repeat} is not null and ${table.repeatUntil} >= ${table.dueDate})`,
     ),
   ],
 );

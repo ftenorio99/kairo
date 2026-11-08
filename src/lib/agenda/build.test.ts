@@ -55,6 +55,8 @@ function task(
     dueDate,
     dueTime,
     listId: null,
+    repeat: null,
+    repeatUntil: null,
     completedAt: completed ? date : null,
     reminders: [],
     createdAt: date,
