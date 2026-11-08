@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db";
 import {
   event,
+  eventException,
   pushSubscription,
   reminder,
   reminderDelivery,
@@ -397,5 +398,79 @@ describe("runReminderTick", () => {
     ).toBe(1);
     const [row] = await deliveries();
     expect(row.scheduledFor.toISOString()).toBe("2026-11-10T23:00:00.000Z");
+  });
+
+  // SPEC-50, CA8: as exceções da série valem para os lembretes. Série semanal das 14:00,
+  // toda terça desde 03/11; a ocorrência de 10/11 dispara às 16:45 UTC sem exceção.
+  describe("exceções da série", () => {
+    async function weeklyWithException(
+      values: Partial<typeof eventException.$inferInsert>,
+    ) {
+      const eventId = await addEvent({
+        startDate: "2026-11-03",
+        endDate: "2026-11-03",
+        repeat: "weekly",
+      });
+      await getDb()
+        .insert(eventException)
+        .values({
+          userId: OWNER,
+          eventId,
+          occurrenceDate: "2026-11-10",
+          createdAt: SAVED,
+          updatedAt: SAVED,
+          ...values,
+        });
+      await addReminder({ eventId });
+      return eventId;
+    }
+
+    it("não envia o lembrete da ocorrência cancelada", async () => {
+      await weeklyWithException({ cancelled: true });
+
+      expect((await runReminderTick(JUST_AFTER, send)).sent).toBe(0);
+      expect(await deliveries()).toEqual([]);
+    });
+
+    it("envia o lembrete da ocorrência editada pelo horário novo", async () => {
+      await weeklyWithException({
+        title: "Dentista remarcado",
+        location: "Rua B",
+        startDate: "2026-11-10",
+        startTime: "15:00",
+        endDate: "2026-11-10",
+        endTime: "16:00",
+      });
+
+      // 14:45 em São Paulo = 17:45 UTC, e não às 16:45 do horário da série.
+      expect((await runReminderTick(JUST_AFTER, send)).sent).toBe(0);
+      expect(
+        (await runReminderTick(new Date("2026-11-10T17:45:10Z"), send)).sent,
+      ).toBe(1);
+      const payload = JSON.parse(send.mock.calls[0][1]);
+      expect(payload.title).toContain("Dentista remarcado");
+      const [row] = await deliveries();
+      expect(row.scheduledFor.toISOString()).toBe("2026-11-10T17:45:00.000Z");
+    });
+
+    it("pula o lembrete com antecedência na ocorrência editada para dia inteiro", async () => {
+      await getDb()
+        .insert(userPreference)
+        .values({ userId: OWNER, allDayReminderTime: "20:00" });
+      await weeklyWithException({
+        title: "Dentista",
+        startDate: "2026-11-10",
+        endDate: "2026-11-10",
+      });
+
+      for (const now of [
+        new Date("2026-11-09T23:00:10Z"),
+        JUST_AFTER,
+        new Date("2026-11-10T17:45:10Z"),
+      ]) {
+        expect((await runReminderTick(now, send)).sent).toBe(0);
+      }
+      expect(await deliveries()).toEqual([]);
+    });
   });
 });
