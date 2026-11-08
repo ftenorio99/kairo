@@ -71,6 +71,18 @@ describe("TaskItem", () => {
     vi.resetAllMocks();
   });
 
+  it("SPEC-51 CA7: mostra o resumo da repetição", () => {
+    renderItem({ ...TASK, repeat: "weekly", repeatUntil: "2026-12-20" });
+    expect(
+      screen.getByText("Repete toda semana, até 20/12/2026"),
+    ).toBeInTheDocument();
+  });
+
+  it("sem regra, não mostra resumo de repetição", () => {
+    renderItem();
+    expect(screen.queryByText(/^Repete/)).not.toBeInTheDocument();
+  });
+
   it("mostra o título, a descrição e o vencimento formatado", () => {
     renderItem();
 

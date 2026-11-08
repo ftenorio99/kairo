@@ -77,6 +77,8 @@ describe("TaskForm na criação", () => {
         dueDate: "2026-11-13",
         dueTime: "09:30",
         reminders: [],
+        repeat: null,
+        repeatUntil: null,
       }),
     );
     await waitFor(() =>
@@ -103,6 +105,8 @@ describe("TaskForm na criação", () => {
         dueDate: null,
         dueTime: null,
         reminders: [],
+        repeat: null,
+        repeatUntil: null,
       }),
     );
   });
@@ -433,5 +437,110 @@ describe("TaskForm com lembretes", () => {
     render(<TaskForm mode="edit" task={{ ...TASK, reminders: [1440, 60] }} />);
     expect(screen.getByLabelText("Lembrete 1")).toHaveValue("1440");
     expect(screen.getByLabelText("Lembrete 2")).toHaveValue("60");
+  });
+});
+
+// SPEC-51, CA7: campos de repetição.
+describe("TaskForm com repetição", () => {
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+  });
+
+  function select(label: string, value: string) {
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), {
+      target: { value },
+    });
+  }
+
+  it("Repetir só aparece com data e o Até só com uma repetição", () => {
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+
+    expect(screen.queryByLabelText("Repetir")).not.toBeInTheDocument();
+    type("Data", "2026-11-09");
+    expect(screen.getByLabelText("Repetir")).toHaveValue("");
+    expect(
+      screen.queryByLabelText("Até", { exact: true }),
+    ).not.toBeInTheDocument();
+
+    select("Repetir", "weekly");
+    expect(screen.getByLabelText("Até", { exact: true })).toHaveValue("");
+  });
+
+  it("voltar para Não repete e apagar a data limpam os campos", () => {
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+    type("Data", "2026-11-09");
+    select("Repetir", "weekly");
+    select("Até", "2026-12-20");
+
+    select("Repetir", "");
+    expect(
+      screen.queryByLabelText("Até", { exact: true }),
+    ).not.toBeInTheDocument();
+    select("Repetir", "weekly");
+    expect(screen.getByLabelText("Até", { exact: true })).toHaveValue("");
+
+    type("Data", "");
+    expect(screen.queryByLabelText("Repetir")).not.toBeInTheDocument();
+    type("Data", "2026-11-09");
+    expect(screen.getByLabelText("Repetir")).toHaveValue("");
+  });
+
+  it("manda a repetição e o Até com a data", async () => {
+    create.mockResolvedValue(success);
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+    type("Título", "Regar as plantas");
+    type("Data", "2026-11-09");
+    select("Repetir", "weekly");
+    select("Até", "2026-12-20");
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dueDate: "2026-11-09",
+          repeat: "weekly",
+          repeatUntil: "2026-12-20",
+        }),
+      ),
+    );
+  });
+
+  it("na edição, vem com a regra salva", () => {
+    render(
+      <TaskForm
+        mode="edit"
+        task={{ ...TASK, repeat: "monthly", repeatUntil: "2027-01-13" }}
+      />,
+    );
+    expect(screen.getByLabelText("Repetir")).toHaveValue("monthly");
+    expect(screen.getByLabelText("Até", { exact: true })).toHaveValue(
+      "2027-01-13",
+    );
+  });
+
+  it("mostra o erro da repetição embaixo do campo", async () => {
+    create.mockResolvedValue({
+      ok: false,
+      errors: { repeatUntil: ["A repetição termina antes do início."] },
+    });
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+    type("Título", "Regar");
+    type("Data", "2026-11-09");
+    select("Repetir", "daily");
+    select("Até", "2026-11-01");
+    click("Adicionar");
+
+    expect(
+      await screen.findByText("A repetição termina antes do início."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Até", { exact: true })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
   });
 });
