@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { addDays } from "@/lib/agenda/dates";
 import { formatEventRange } from "@/lib/events/format";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
@@ -204,6 +205,58 @@ test("um evento semanal com fim aparece uma vez na lista e na semana certa", asy
     page.getByRole("heading", { level: 2, name: "23 a 29 de mar. de 2099" }),
   ).toBeVisible();
   await expect(page.getByText(title)).toHaveCount(0);
+});
+
+// SPEC-50, CA12: editar e excluir ocorrências pela visão do dia.
+test("edita só uma ocorrência e exclui uma série dali em diante pela visão do dia", async ({
+  page,
+}) => {
+  const today = todayInSaoPaulo();
+  const title = uniqueTitle("Aula");
+  const renamed = `${title} extra`;
+  const dayItems = () => page.getByRole("region", { name: "Itens do dia" });
+  const item = (text: string) =>
+    dayItems().getByRole("listitem").filter({ hasText: text });
+
+  const form = page.getByRole("region", { name: "Novo evento" });
+  await form.getByLabel("Título").fill(title);
+  await form.getByRole("checkbox", { name: "Dia inteiro" }).click();
+  await form.getByLabel("Data de início").fill(today);
+  await form
+    .getByLabel("Repetir", { exact: true })
+    .selectOption({ label: "Toda semana" });
+  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(form.getByLabel("Título")).toHaveValue("");
+
+  // Na semana seguinte, "só este" muda o título só nesse dia.
+  await page.goto(`/?dia=${addDays(today, 7)}`);
+  await item(title).getByRole("button", { name: "Editar" }).click();
+  await item(title).getByRole("button", { name: "Só este" }).click();
+  await expect(dayItems().getByLabel("Repetir")).toHaveCount(0);
+  await dayItems().getByLabel("Título").fill(renamed);
+  await dayItems().getByRole("button", { name: "Salvar" }).click();
+  await expect(item(renamed)).toBeVisible();
+
+  await page.goto(`/?dia=${addDays(today, 14)}`);
+  await expect(item(title)).toBeVisible();
+  await expect(dayItems().getByText(renamed)).toHaveCount(0);
+
+  // Na semana depois, "este e os próximos" encerra a série.
+  await item(title).getByRole("button", { name: "Excluir" }).click();
+  await item(title).getByRole("button", { name: "Este e os próximos" }).click();
+  await expect(dayItems().getByText(title)).toHaveCount(0);
+
+  await page.goto(`/?dia=${addDays(today, 21)}`);
+  await expect(
+    page.getByRole("region", { name: "Itens do dia" }),
+  ).toBeVisible();
+  await expect(dayItems().getByText(title)).toHaveCount(0);
+
+  await page.goto(`/?dia=${addDays(today, 7)}`);
+  await expect(item(renamed)).toBeVisible();
+  await page.goto("/");
+  await expect(item(title)).toBeVisible();
+  await expect(dayItems().getByText(renamed)).toHaveCount(0);
 });
 
 test.describe("sem sessão", () => {
