@@ -80,7 +80,12 @@ const eventFields = z.object({
 type EventFields = z.output<typeof eventFields>;
 
 // Regras de horário do ADR 0006. Datas AAAA-MM-DD e horas HH:MM comparam certo como texto.
-function checkSchedule(input: EventFields, ctx: z.RefinementCtx) {
+type ScheduleFields = Pick<
+  EventFields,
+  "allDay" | "startDate" | "startTime" | "endDate" | "endTime"
+>;
+
+function checkSchedule(input: ScheduleFields, ctx: z.RefinementCtx) {
   const issue = (path: keyof EventFields, message: string) =>
     ctx.addIssue({ code: "custom", message, path: [path] });
 
@@ -175,6 +180,33 @@ export const updateEventInput = eventFields
   .superRefine(checkRepeat, repeatIsValid)
   .superRefine(checkReminders, remindersAreValid);
 
+// Ocorrência de uma série (SPEC-50): o id da série e a data original da ocorrência.
+export const OCCURRENCE_NOT_FOUND = "Ocorrência não encontrada.";
+
+const occurrenceKey = {
+  id: eventId,
+  occurrenceDate: z.iso.date({ error: OCCURRENCE_NOT_FOUND }),
+};
+
+// "Só este": os campos da ocorrência, sem repetição nem lembretes (que são da série), e só
+// as regras de horário: a duração contra o intervalo não vale para uma ocorrência sozinha.
+export const updateOccurrenceThisInput = eventFields
+  .omit({ repeat: true, repeatUntil: true, reminders: true })
+  .extend({ ...occurrenceKey, scope: z.literal("this") })
+  .superRefine(checkSchedule, scheduleIsValid);
+
+// "Este e os próximos": uma série nova a partir da ocorrência, com todas as regras.
+export const updateOccurrenceFollowingInput = eventFields
+  .extend({ ...occurrenceKey, scope: z.literal("following") })
+  .superRefine(checkSchedule, scheduleIsValid)
+  .superRefine(checkRepeat, repeatIsValid)
+  .superRefine(checkReminders, remindersAreValid);
+
+export const deleteOccurrenceInput = z.object({
+  ...occurrenceKey,
+  scope: z.enum(["this", "following"], { error: "Alcance inválido." }),
+});
+
 export const eventPeriod = z.enum(["upcoming", "past"], {
   error: "Período inválido.",
 });
@@ -191,4 +223,11 @@ export type CreateEventInput = Omit<
 > &
   Partial<Pick<ParsedEventInput, "repeat" | "repeatUntil">>;
 export type UpdateEventInput = z.output<typeof updateEventInput>;
+export type UpdateOccurrenceThisInput = z.output<
+  typeof updateOccurrenceThisInput
+>;
+export type UpdateOccurrenceFollowingInput = z.output<
+  typeof updateOccurrenceFollowingInput
+>;
+export type DeleteOccurrenceInput = z.output<typeof deleteOccurrenceInput>;
 export type EventPeriod = z.output<typeof eventPeriod>;

@@ -8,9 +8,12 @@ import {
   REPEAT_UNTIL_BEFORE_START,
   REPEAT_UNTIL_WITHOUT_REPEAT,
   createEventInput,
+  deleteOccurrenceInput,
   fieldErrors,
   listEventsInput,
   updateEventInput,
+  updateOccurrenceFollowingInput,
+  updateOccurrenceThisInput,
 } from "./schema";
 
 const timed = {
@@ -262,6 +265,79 @@ describe("updateEventInput", () => {
       endTime: "08:00",
     });
     expect(result.success).toBe(false);
+  });
+});
+
+// SPEC-50, CA9: entradas das ações de ocorrência.
+describe("ocorrências", () => {
+  const key = { id: "e1", occurrenceDate: "2026-11-10" };
+  // Evento diário de dia inteiro que, só nesta ocorrência, dura 2 dias.
+  const twoDays = {
+    ...allDay,
+    startDate: "2026-11-10",
+    endDate: "2026-11-11",
+  };
+
+  it("só este aceita uma ocorrência mais longa que o intervalo da série", () => {
+    const result = updateOccurrenceThisInput.safeParse({
+      ...key,
+      scope: "this",
+      ...twoDays,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("só este descarta repetição e lembretes", () => {
+    const result = updateOccurrenceThisInput.safeParse({
+      ...key,
+      scope: "this",
+      ...timed,
+      repeat: "daily",
+      reminders: [15],
+    });
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("repeat");
+    expect(result.data).not.toHaveProperty("reminders");
+  });
+
+  it("só este aplica as regras de horário", () => {
+    const result = updateOccurrenceThisInput.safeParse({
+      ...key,
+      scope: "this",
+      ...timed,
+      endTime: "08:00",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(fieldErrors(result.error).endTime).toEqual([END_BEFORE_START]);
+  });
+
+  it("este e os próximos aplica a regra de duração contra o intervalo", () => {
+    const result = updateOccurrenceFollowingInput.safeParse({
+      ...key,
+      scope: "following",
+      ...twoDays,
+      repeat: "daily",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(fieldErrors(result.error).repeat).toEqual([REPEAT_SPAN]);
+  });
+
+  it("recusa data de ocorrência inválida e alcance desconhecido", () => {
+    const badDate = deleteOccurrenceInput.safeParse({
+      id: "e1",
+      occurrenceDate: "10/11/2026",
+      scope: "this",
+    });
+    expect(badDate.success).toBe(false);
+    if (!badDate.success)
+      expect(fieldErrors(badDate.error).occurrenceDate).toEqual([
+        "Ocorrência não encontrada.",
+      ]);
+    expect(
+      deleteOccurrenceInput.safeParse({ ...key, scope: "all" }).success,
+    ).toBe(false);
   });
 });
 
