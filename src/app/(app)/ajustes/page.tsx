@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { getApiTokens } from "@/app/actions/api-tokens";
 import { getPushStatus } from "@/app/actions/push";
 import { getReminderSettings } from "@/app/actions/reminders";
 
+import { ApiTokenSettings } from "./api-token-settings";
 import { PushSettings } from "./push-settings";
 import { ReminderSettings } from "./reminder-settings";
 
@@ -11,8 +13,8 @@ export const metadata: Metadata = {
   title: "Ajustes · kairo",
 };
 
-// Tela de ajustes (SPEC-25). Nasce com as notificações e ganha os lembretes (SPEC-26); os tokens de API (item 18) e o
-// modo escuro (F16) vão entrar como novas seções.
+// Tela de ajustes (SPEC-25). Nasce com as notificações e ganha os lembretes (SPEC-26) e os tokens de API (SPEC-69);
+// o modo escuro (F16) vai entrar como nova seção.
 export default function SettingsPage() {
   return (
     <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
@@ -39,6 +41,16 @@ export default function SettingsPage() {
           fallback={<p className="text-muted-foreground">Carregando…</p>}
         >
           <Reminders />
+        </Suspense>
+      </section>
+      <section aria-labelledby="tokens-de-api" className="space-y-3">
+        <h2 id="tokens-de-api" className="text-lg font-semibold">
+          Tokens de API
+        </h2>
+        <Suspense
+          fallback={<p className="text-muted-foreground">Carregando…</p>}
+        >
+          <ApiTokens />
         </Suspense>
       </section>
     </main>
@@ -72,4 +84,16 @@ async function Reminders() {
     );
   }
   return <ReminderSettings initialAllDayTime={result.data.allDayTime} />;
+}
+
+async function ApiTokens() {
+  const result = await getApiTokens();
+  if (!result.ok) {
+    return (
+      <p role="alert" className="text-destructive">
+        Não foi possível carregar os tokens.
+      </p>
+    );
+  }
+  return <ApiTokenSettings initialTokens={result.data} />;
 }
