@@ -2,16 +2,19 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/db";
-import { event, user } from "@/db/schema";
+import { event, eventException, user } from "@/db/schema";
 import { resetAuthTables } from "@/test/db";
 
 import type { CreateEventInput } from "./schema";
 import {
   createEvent,
   deleteEvent,
+  deleteEventOccurrence,
+  getEvent,
   listEvents,
   listEventsInRange,
   updateEvent,
+  updateEventOccurrence,
 } from "./service";
 
 const OWNER = "user-owner";
@@ -513,6 +516,296 @@ describe("serviço de eventos", () => {
         ["Aula", "2026-11-03", "19:00"],
         ["Aula", "2026-11-10", "19:00"],
       ]);
+    });
+  });
+
+  // SPEC-50: exceções das séries. A série semanal começa na segunda, 02/11/2026.
+  describe("exceções", () => {
+    const meeting = timed(
+      "Reunião",
+      "2026-11-02",
+      "10:00",
+      "2026-11-02",
+      "11:00",
+    );
+
+    async function weekly(overrides: Partial<CreateEventInput> = {}) {
+      return createEvent(OWNER, { ...meeting, repeat: "weekly", ...overrides });
+    }
+
+    async function occurrences(from: string, to: string) {
+      return (await listEventsInRange(OWNER, from, to)).map((item) => [
+        item.occurrenceDate,
+        item.startDate,
+        item.title,
+      ]);
+    }
+
+    async function activeExceptions() {
+      return getDb()
+        .select()
+        .from(eventException)
+        .where(sql`${eventException.deletedAt} is null`);
+    }
+
+    it("CA3: excluir só este tira a ocorrência e mantém as vizinhas", async () => {
+      const series = await weekly();
+
+      expect(
+        await deleteEventOccurrence(OWNER, {
+          id: series.id,
+          occurrenceDate: "2026-11-09",
+          scope: "this",
+        }),
+      ).toBe(true);
+
+      expect(await occurrences("2026-11-01", "2026-11-22")).toEqual([
+        ["2026-11-02", "2026-11-02", "Reunião"],
+        ["2026-11-16", "2026-11-16", "Reunião"],
+      ]);
+      expect(
+        await deleteEventOccurrence(OWNER, {
+          id: series.id,
+          occurrenceDate: "2026-11-09",
+          scope: "this",
+        }),
+      ).toBe(false);
+    });
+
+    it("CA4: editar só este grava uma exceção por data e pode mover a ocorrência", async () => {
+      const series = await weekly();
+      const edit = (title: string, date: string) =>
+        updateEventOccurrence(OWNER, {
+          ...timed(title, date, "15:00", date, "16:00"),
+          id: series.id,
+          occurrenceDate: "2026-11-09",
+          scope: "this",
+        });
+
+      const edited = await edit("Reunião remarcada", "2026-11-09");
+      expect(edited).toMatchObject({
+        id: series.id,
+        title: "Reunião remarcada",
+        startTime: "15:00",
+        occurrenceDate: "2026-11-09",
+      });
+      expect(await occurrences("2026-11-09", "2026-11-09")).toEqual([
+        ["2026-11-09", "2026-11-09", "Reunião remarcada"],
+      ]);
+
+      await edit("Reunião na quinta", "2026-11-12");
+      expect(await activeExceptions()).toHaveLength(1);
+      expect(await occurrences("2026-11-09", "2026-11-09")).toEqual([]);
+      expect(await occurrences("2026-11-12", "2026-11-12")).toEqual([
+        ["2026-11-09", "2026-11-12", "Reunião na quinta"],
+      ]);
+    });
+
+    it("CA4: a ocorrência movida para longe aparece no intervalo novo", async () => {
+      const series = await weekly({ repeatUntil: "2026-11-30" });
+      await updateEventOccurrence(OWNER, {
+        ...timed(
+          "Reunião em janeiro",
+          "2027-01-05",
+          "10:00",
+          "2027-01-05",
+          "11:00",
+        ),
+        id: series.id,
+        occurrenceDate: "2026-11-30",
+        scope: "this",
+      });
+
+      expect(await occurrences("2027-01-01", "2027-01-31")).toEqual([
+        ["2026-11-30", "2027-01-05", "Reunião em janeiro"],
+      ]);
+    });
+
+    it("CA5: este e os próximos encerra a série na véspera e cria uma série nova", async () => {
+      const series = await weekly({ reminders: [15] });
+
+      const created = await updateEventOccurrence(OWNER, {
+        ...timed("Reunião nova", "2026-11-16", "14:00", "2026-11-16", "15:00"),
+        repeat: "weekly",
+        repeatUntil: null,
+        reminders: [15, 60],
+        id: series.id,
+        occurrenceDate: "2026-11-16",
+        scope: "following",
+      });
+
+      expect(created).toMatchObject({
+        title: "Reunião nova",
+        startDate: "2026-11-16",
+        repeat: "weekly",
+        reminders: [60, 15],
+      });
+      expect(created!.id).not.toBe(series.id);
+      expect((await getEvent(OWNER, series.id))?.repeatUntil).toBe(
+        "2026-11-15",
+      );
+      expect(await occurrences("2026-11-01", "2026-11-30")).toEqual([
+        ["2026-11-02", "2026-11-02", "Reunião"],
+        ["2026-11-09", "2026-11-09", "Reunião"],
+        ["2026-11-16", "2026-11-16", "Reunião nova"],
+        ["2026-11-23", "2026-11-23", "Reunião nova"],
+        ["2026-11-30", "2026-11-30", "Reunião nova"],
+      ]);
+    });
+
+    it("CA5: na primeira ocorrência, este e os próximos edita a própria série", async () => {
+      const series = await weekly();
+
+      const updated = await updateEventOccurrence(OWNER, {
+        ...meeting,
+        title: "Reunião renomeada",
+        repeat: "weekly",
+        repeatUntil: null,
+        id: series.id,
+        occurrenceDate: "2026-11-02",
+        scope: "following",
+      });
+
+      expect(updated?.id).toBe(series.id);
+      const all = await listEventsInRange(OWNER, "2026-11-01", "2026-11-30");
+      expect(new Set(all.map((item) => item.id))).toEqual(new Set([series.id]));
+      expect(titles(all).every((title) => title === "Reunião renomeada")).toBe(
+        true,
+      );
+    });
+
+    it("CA6: excluir este e os próximos encurta a série ou, na primeira, a exclui", async () => {
+      const series = await weekly();
+
+      await deleteEventOccurrence(OWNER, {
+        id: series.id,
+        occurrenceDate: "2026-11-16",
+        scope: "following",
+      });
+      expect(
+        (await occurrences("2026-11-01", "2026-12-31")).map((item) => item[0]),
+      ).toEqual(["2026-11-02", "2026-11-09"]);
+
+      await deleteEventOccurrence(OWNER, {
+        id: series.id,
+        occurrenceDate: "2026-11-02",
+        scope: "following",
+      });
+      expect(await getEvent(OWNER, series.id)).toBeNull();
+    });
+
+    it("CA7: editar Todos mantém as exceções que continuam valendo e descarta as outras", async () => {
+      const series = await weekly();
+      await deleteEventOccurrence(OWNER, {
+        id: series.id,
+        occurrenceDate: "2026-11-09",
+        scope: "this",
+      });
+      await updateEventOccurrence(OWNER, {
+        ...timed("Editada", "2026-11-16", "15:00", "2026-11-16", "16:00"),
+        id: series.id,
+        occurrenceDate: "2026-11-16",
+        scope: "this",
+      });
+
+      // Só o título: as duas exceções continuam.
+      await updateEvent(OWNER, series.id, {
+        ...meeting,
+        title: "Reunião geral",
+        repeat: "weekly",
+      });
+      expect(await occurrences("2026-11-01", "2026-11-22")).toEqual([
+        ["2026-11-02", "2026-11-02", "Reunião geral"],
+        ["2026-11-16", "2026-11-16", "Editada"],
+      ]);
+
+      // Diária: as datas continuam sendo da regra, e as exceções ficam.
+      await updateEvent(OWNER, series.id, { ...meeting, repeat: "daily" });
+      expect(await activeExceptions()).toHaveLength(2);
+
+      // Começando numa terça, toda semana: 09/11 e 16/11 deixam de ser da regra.
+      await updateEvent(OWNER, series.id, {
+        ...timed("Reunião", "2026-11-03", "10:00", "2026-11-03", "11:00"),
+        repeat: "weekly",
+      });
+      expect(await activeExceptions()).toEqual([]);
+    });
+
+    it("CA7: em este e os próximos, a exceção posterior passa para a série nova", async () => {
+      const series = await weekly();
+      await deleteEventOccurrence(OWNER, {
+        id: series.id,
+        occurrenceDate: "2026-11-23",
+        scope: "this",
+      });
+
+      const created = await updateEventOccurrence(OWNER, {
+        ...meeting,
+        startDate: "2026-11-16",
+        endDate: "2026-11-16",
+        title: "Reunião nova",
+        repeat: "weekly",
+        repeatUntil: null,
+        id: series.id,
+        occurrenceDate: "2026-11-16",
+        scope: "following",
+      });
+
+      const [moved] = await activeExceptions();
+      expect(moved).toMatchObject({
+        eventId: created!.id,
+        occurrenceDate: "2026-11-23",
+        cancelled: true,
+      });
+      expect(
+        (await occurrences("2026-11-16", "2026-11-30")).map((item) => item[0]),
+      ).toEqual(["2026-11-16", "2026-11-30"]);
+    });
+
+    it("CA9: a ocorrência de outro usuário, excluída ou fora da regra não é encontrada", async () => {
+      const series = await weekly();
+      const other = await createEvent(OTHER, { ...meeting, repeat: "weekly" });
+      const input = (id: string, occurrenceDate: string) => ({
+        ...meeting,
+        id,
+        occurrenceDate,
+        scope: "this" as const,
+      });
+
+      expect(
+        await updateEventOccurrence(OWNER, input(other.id, "2026-11-09")),
+      ).toBeNull();
+      expect(
+        await updateEventOccurrence(OWNER, input(series.id, "2026-11-10")),
+      ).toBeNull();
+      expect(
+        await deleteEventOccurrence(OWNER, {
+          id: series.id,
+          occurrenceDate: "2026-11-10",
+          scope: "following",
+        }),
+      ).toBe(false);
+
+      await deleteEvent(OWNER, series.id);
+      expect(
+        await updateEventOccurrence(OWNER, input(series.id, "2026-11-09")),
+      ).toBeNull();
+    });
+
+    it("CA11: a próxima ocorrência da lista pula a data cancelada", async () => {
+      // TODAY é 10/11: a próxima seria 16/11.
+      const series = await weekly();
+      await deleteEventOccurrence(OWNER, {
+        id: series.id,
+        occurrenceDate: "2026-11-16",
+        scope: "this",
+      });
+
+      const [listed] = await listEvents(OWNER, {
+        period: "upcoming",
+        today: TODAY,
+      });
+      expect(listed.occurrenceDate).toBe("2026-11-23");
     });
   });
 });
