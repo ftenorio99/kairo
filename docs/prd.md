@@ -139,7 +139,8 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 ### M6 · API de leitura (F20)
 
 - **18.** Tokens de API: gerar, listar e revogar nas configurações (F20) · depende de 3 · #69
-- **19.** Endpoints de leitura de tarefas, eventos (ocorrências expandidas) e listas, com filtro "alterados desde" (F20) · depende de 7, 14, 16, 18 · #70
+- **19.** Autenticação da API por token, com limite de requisições e último uso, e endpoints de leitura de listas e tarefas, com filtro "alterados desde" (F20) · depende de 7, 16, 18 · #70
+- **27.** Endpoint de eventos com ocorrências expandidas e ocorrências futuras das tarefas recorrentes na API (F20) · depende de 14, 19 · #80
 
 ### M7 · Captura e extras (F13, F14, F15, F16)
 
@@ -160,6 +161,7 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 - 2026-10-29: deploy (item 4) movido para o marco M8 · Produção, para depois da primeira versão local completa (decisão na triagem da #9).
 - 2026-11-04: item 4 dividido. A homologação (item 24) entra no M3, e o item 4 fica no M8 com o HTTPS público e o backup diário. Revê a decisão de 29/10.
 - 2026-11-04: item 24 dividido. Ele fica com a homologação e o deploy manual, entregues na #38, e o deploy automático (item 25) e o log de erros (item 26) entram no M3.
+- 2026-11-08: item 19 dividido na triagem da #70. Ele fica com a autenticação da API e os endpoints de listas e tarefas, e os eventos com ocorrências expandidas (item 27) entram no M6.
 
 ### Mudanças
 
@@ -170,3 +172,5 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 | 2026-11-04 | incluir | base | O deploy automático a cada merge na `main` saiu da #38, que entregou a homologação com deploy manual.                                                           | aceita  | —      |
 | 2026-11-04 | incluir | base | O log de erros saiu da #38. Escopo: log estruturado e um comando que lista os erros recentes, de onde as issues são abertas; issue automática fica de fora.     | aceita  | —      |
 | 2026-11-04 | alterar | base | O item 24 passa a descrever só o que a #38 entregou: homologação com acesso restrito e deploy manual.                                                           | aceita  | #38    |
+| 2026-11-08 | alterar | F20  | O item 19 passava de 2 dias com a validação do token, o limite e o último uso vindos da #69. Fica com a autenticação da API e os endpoints de listas e tarefas. | aceita  | #70    |
+| 2026-11-08 | incluir | F20  | Os eventos com ocorrências expandidas e as ocorrências futuras das tarefas recorrentes saíram do item 19 e viraram o item 27.                                   | aceita  | #80    |
