@@ -1,6 +1,6 @@
 # ADR 0014: Tarefa recorrente como uma linha por ocorrência, criada na conclusão
 
-**Status:** proposto · **Data:** 2026-11-07 · **Origem:** issue #51
+**Status:** aceito · **Data:** 2026-11-07 · **Origem:** issue #51
 
 ## Contexto
 

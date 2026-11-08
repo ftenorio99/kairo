@@ -1,7 +1,7 @@
 # SPEC-51: Tarefas recorrentes
 
 **Issue:** #51 · **PRD:** F10 (item 16 do fatiamento, M5) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-07
+**Status:** aprovada · **Atualizada em:** 2026-11-07
 
 ## Contexto
 
@@ -160,3 +160,4 @@ Uma tarefa com data pode repetir todo dia, toda semana, todo mês ou todo ano. C
 ## Histórico
 
 - 2026-11-07: criação.
+- 2026-11-07: aprovada.
