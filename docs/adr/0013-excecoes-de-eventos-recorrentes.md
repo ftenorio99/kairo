@@ -1,6 +1,6 @@
 # ADR 0013: Exceções de eventos recorrentes numa tabela própria, com a série dividida em "este e os próximos"
 
-**Status:** proposto · **Data:** 2026-11-07 · **Origem:** issue #50
+**Status:** aceito · **Data:** 2026-11-07 · **Origem:** issue #50
 
 ## Contexto
 

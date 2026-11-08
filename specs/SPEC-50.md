@@ -1,7 +1,7 @@
 # SPEC-50: Editar e excluir "só este" e "este e os próximos"
 
 **Issue:** #50 · **PRD:** F7 (item 15 do fatiamento, M5) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-07
+**Status:** aprovada · **Atualizada em:** 2026-11-07
 
 ## Contexto
 
@@ -192,3 +192,4 @@ Na visão do dia, uma ocorrência de evento recorrente pode ser editada ou exclu
 ## Histórico
 
 - 2026-11-07: criação.
+- 2026-11-07: aprovada.
