@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+
+import { NAME_REQUIRED, NAME_TOO_LONG, createApiTokenInput } from "./schema";
+
+function nameErrors(name: unknown) {
+  const result = createApiTokenInput.safeParse({ name });
+  return result.success
+    ? []
+    : result.error.issues.map((issue) => issue.message);
+}
+
+// SPEC-69, CA3: nome obrigatório, de 1 a 50 caracteres sem os espaços das pontas.
+describe("createApiTokenInput", () => {
+  it.each([[""], ["   "], [undefined]])("recusa o nome %j", (name) => {
+    expect(nameErrors(name)).toEqual([NAME_REQUIRED]);
+  });
+
+  it("aceita 50 caracteres e recusa 51", () => {
+    expect(nameErrors("a".repeat(50))).toEqual([]);
+    expect(nameErrors("a".repeat(51))).toEqual([NAME_TOO_LONG]);
+  });
+
+  it("tira os espaços das pontas antes de contar", () => {
+    const result = createApiTokenInput.parse({
+      name: `  ${"a".repeat(50)}  `,
+    });
+    expect(result.name).toBe("a".repeat(50));
+  });
+});

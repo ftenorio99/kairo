@@ -3,7 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { describe, expect, it } from "vitest";
 
 import { getDb } from "@/db";
-import { event, reminder, reminderDelivery, user } from "@/db/schema";
+import { apiToken, event, reminder, reminderDelivery, user } from "@/db/schema";
 import { resetAuthTables } from "@/test/db";
 import { migrationsFolder } from "@/test/db-global-setup";
 
@@ -16,11 +16,11 @@ async function countMigrations() {
 
 describe("migrações", () => {
   it("registram cada migração uma única vez", async () => {
-    expect(await countMigrations()).toBe(11);
+    expect(await countMigrations()).toBe(12);
 
     await migrate(getDb(), { migrationsFolder });
 
-    expect(await countMigrations()).toBe(11);
+    expect(await countMigrations()).toBe(12);
   });
 });
 
@@ -114,5 +114,38 @@ describe("tabelas dos lembretes", () => {
         sql`insert into reminder_delivery (id, reminder_id, user_id, scheduled_for, status) values ('x', ${row.id}, 'u1', now(), 'enviado')`,
       ),
     ).rejects.toThrow();
+  });
+});
+
+// SPEC-69, CA9: a tabela dos tokens de API, com o hash único.
+describe("tabela dos tokens de API", () => {
+  it("cria api_token com as colunas da spec e recusa hash repetido", async () => {
+    const rows = await getDb().execute<{ column_name: string }>(
+      sql`select column_name from information_schema.columns where table_name = 'api_token' order by column_name`,
+    );
+    expect(rows.map((row) => row.column_name)).toEqual([
+      "created_at",
+      "deleted_at",
+      "id",
+      "last_used_at",
+      "name",
+      "prefix",
+      "token_hash",
+      "updated_at",
+      "user_id",
+    ]);
+
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values({ id: "u1", name: "Dono", email: "dono@exemplo.com" });
+    const token = {
+      userId: "u1",
+      name: "App",
+      prefix: "kairo_AbCdE",
+      tokenHash: "a".repeat(64),
+    };
+    await getDb().insert(apiToken).values(token);
+    await expect(getDb().insert(apiToken).values(token)).rejects.toThrow();
   });
 });
