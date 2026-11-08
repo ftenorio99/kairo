@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { EventException } from "./types";
+
 import {
   expandOccurrences,
+  isOccurrence,
   lastOccurrence,
   nextOccurrence,
   nextRepeatDate,
@@ -162,6 +165,147 @@ describe("nextOccurrence e lastOccurrence", () => {
   });
 });
 
+// SPEC-50, CA1 e CA2: exceções da série. A série semanal começa na segunda, 02/11/2026.
+function cancelled(occurrenceDate: string): EventException {
+  return {
+    occurrenceDate,
+    cancelled: true,
+    title: null,
+    description: null,
+    location: null,
+    allDay: true,
+    startDate: null,
+    startTime: null,
+    endDate: null,
+    endTime: null,
+    updatedAt: new Date("2026-11-01T10:00:00Z"),
+  };
+}
+
+function editedAt(
+  occurrenceDate: string,
+  overrides: Partial<EventException> = {},
+): EventException {
+  return {
+    occurrenceDate,
+    cancelled: false,
+    title: "Reunião remarcada",
+    description: "Nova pauta",
+    location: "Sala 2",
+    allDay: false,
+    startDate: occurrenceDate,
+    startTime: "15:00",
+    endDate: occurrenceDate,
+    endTime: "16:00",
+    updatedAt: new Date("2026-11-01T10:00:00Z"),
+    ...overrides,
+  };
+}
+
+describe("expandOccurrences com exceções", () => {
+  const meeting = {
+    ...series(),
+    title: "Reunião",
+    description: null as string | null,
+    location: null as string | null,
+    allDay: false,
+    startTime: "10:00" as string | null,
+    endTime: "11:00" as string | null,
+  };
+
+  it("sem exceções, o resultado é igual ao de antes", () => {
+    expect(expandOccurrences(meeting, "2026-11-01", "2026-11-30", [])).toEqual(
+      expandOccurrences(meeting, "2026-11-01", "2026-11-30"),
+    );
+  });
+
+  it("não devolve a data cancelada e mantém as vizinhas", () => {
+    expect(
+      expandOccurrences(meeting, "2026-11-01", "2026-11-22", [
+        cancelled("2026-11-09"),
+      ]).map((item) => item.occurrenceDate),
+    ).toEqual(["2026-11-02", "2026-11-16"]);
+  });
+
+  it("devolve a editada com os próprios dados e o occurrenceDate original", () => {
+    const [item] = expandOccurrences(meeting, "2026-11-09", "2026-11-09", [
+      editedAt("2026-11-09"),
+    ]);
+    expect(item).toMatchObject({
+      title: "Reunião remarcada",
+      description: "Nova pauta",
+      location: "Sala 2",
+      allDay: false,
+      startDate: "2026-11-09",
+      startTime: "15:00",
+      endDate: "2026-11-09",
+      endTime: "16:00",
+      occurrenceDate: "2026-11-09",
+    });
+  });
+
+  it("a editada movida entra no intervalo novo e sai do original", () => {
+    const moved = [
+      editedAt("2026-11-09", {
+        startDate: "2026-11-12",
+        endDate: "2026-11-12",
+      }),
+    ];
+    expect(
+      expandOccurrences(meeting, "2026-11-12", "2026-11-12", moved).map(
+        (item) => [item.occurrenceDate, item.startDate],
+      ),
+    ).toEqual([["2026-11-09", "2026-11-12"]]);
+    expect(
+      expandOccurrences(meeting, "2026-11-09", "2026-11-09", moved),
+    ).toEqual([]);
+  });
+
+  it("ignora a exceção cuja data não é mais da regra", () => {
+    expect(
+      expandOccurrences(meeting, "2026-11-01", "2026-11-10", [
+        editedAt("2026-11-10"),
+      ]).map((item) => item.occurrenceDate),
+    ).toEqual(["2026-11-02", "2026-11-09"]);
+  });
+
+  it("nextOccurrence pula a data cancelada e lastOccurrence também", () => {
+    const until = { ...meeting, repeatUntil: "2026-11-16" };
+    expect(
+      nextOccurrence(meeting, "2026-11-03", [cancelled("2026-11-09")])
+        ?.occurrenceDate,
+    ).toBe("2026-11-16");
+    expect(
+      lastOccurrence(until, [cancelled("2026-11-16")])?.occurrenceDate,
+    ).toBe("2026-11-09");
+  });
+});
+
+describe("isOccurrence", () => {
+  const weekly = series({ repeatUntil: "2026-11-30" });
+
+  it("aceita uma data válida da regra, inclusive editada", () => {
+    expect(isOccurrence(weekly, "2026-11-09")).toBe(true);
+    expect(isOccurrence(weekly, "2026-11-09", [editedAt("2026-11-09")])).toBe(
+      true,
+    );
+  });
+
+  it("recusa outro dia da semana, depois do Até e a data cancelada", () => {
+    expect(isOccurrence(weekly, "2026-11-10")).toBe(false);
+    expect(isOccurrence(weekly, "2026-12-07")).toBe(false);
+    expect(isOccurrence(weekly, "2026-11-09", [cancelled("2026-11-09")])).toBe(
+      false,
+    );
+  });
+
+  it("num evento sem repetição, só a data de início", () => {
+    const single = series({ repeat: null });
+    expect(isOccurrence(single, "2026-11-02")).toBe(true);
+    expect(isOccurrence(single, "2026-11-09")).toBe(false);
+  });
+});
+
 // SPEC-51, CA1: próxima data de uma tarefa recorrente concluída em 07/11/2026 (sábado).
 describe("nextRepeatDate", () => {
   const today = "2026-11-07";
@@ -300,6 +444,16 @@ describe.each([
       endDate: "2026-01-31",
     });
     expect(starts(monthly, "2026-02-01", "2026-03-31")).toEqual(["2026-03-31"]);
+    // SPEC-50: as exceções também não mudam de dia com o fuso.
+    expect(
+      starts(series(), "2026-11-01", "2026-11-30").filter(
+        (date) => date !== "2026-11-16",
+      ),
+    ).toEqual(
+      expandOccurrences(series(), "2026-11-01", "2026-11-30", [
+        cancelled("2026-11-16"),
+      ]).map((item) => item.occurrenceDate),
+    );
     // SPEC-51, CA1: a próxima data da tarefa também não muda com o fuso.
     expect(
       nextRepeatDate(
