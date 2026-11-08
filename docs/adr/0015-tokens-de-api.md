@@ -1,6 +1,6 @@
 # ADR 0015: Tokens de API em tabela própria, com hash SHA-256
 
-**Status:** proposto · **Data:** 2026-11-07 · **Origem:** issue #69
+**Status:** aceito · **Data:** 2026-11-07 · **Origem:** issue #69
 
 ## Contexto
 

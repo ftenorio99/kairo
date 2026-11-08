@@ -1,7 +1,7 @@
 # SPEC-69: Tokens de API: gerar, listar e revogar nas configurações
 
 **Issue:** #69 · **PRD:** F20 (item 18 do fatiamento, M6) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-07
+**Status:** aprovada · **Atualizada em:** 2026-11-07
 
 ## Contexto
 
@@ -119,3 +119,4 @@ Na tela `/ajustes`, uma seção nova **Tokens de API**, depois de "Lembretes":
 ## Histórico
 
 - 2026-11-07: criação.
+- 2026-11-07: aprovada.
