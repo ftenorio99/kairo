@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { repeatSpanError } from "@/lib/events/recurrence";
+import {
+  REPEAT_UNTIL_BEFORE_START,
+  REPEAT_UNTIL_WITHOUT_REPEAT,
+  repeatSpanError,
+} from "@/lib/events/recurrence";
 import { REPEAT_VALUES } from "@/lib/events/types";
 import { reminderScheduleError, remindersInput } from "@/lib/reminders/schema";
 import { DESCRIPTION_MAX, TITLE_MAX } from "@/lib/tasks/schema";
@@ -11,9 +15,8 @@ export const LOCATION_MAX = 500;
 
 export const END_BEFORE_START = "O fim precisa ser depois do início.";
 export const ALL_DAY_WITH_TIME = "Evento de dia inteiro não tem hora.";
-export const REPEAT_UNTIL_BEFORE_START = "A repetição termina antes do início.";
-export const REPEAT_UNTIL_WITHOUT_REPEAT =
-  "Escolha a repetição antes da data final.";
+// As mensagens do Até moram na recorrência, que as tarefas também usam (SPEC-51).
+export { REPEAT_UNTIL_BEFORE_START, REPEAT_UNTIL_WITHOUT_REPEAT };
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TIME_ERROR = "Use uma hora válida no formato HH:MM.";

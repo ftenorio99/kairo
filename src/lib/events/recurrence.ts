@@ -44,6 +44,9 @@ const MIN_INTERVAL_DAYS: Record<Repeat, number> = {
 };
 
 export const REPEAT_SPAN = "O evento dura mais que o intervalo da repetição.";
+export const REPEAT_UNTIL_BEFORE_START = "A repetição termina antes do início.";
+export const REPEAT_UNTIL_WITHOUT_REPEAT =
+  "Escolha a repetição antes da data final.";
 
 function toUtc(date: string) {
   return new Date(`${date}T00:00:00Z`);
