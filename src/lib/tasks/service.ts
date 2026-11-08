@@ -4,6 +4,7 @@ import {
   between,
   desc,
   eq,
+  gt,
   isNotNull,
   isNull,
   lt,
@@ -13,6 +14,7 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import { task } from "@/db/schema";
+import type { ApiTask } from "@/lib/api/types";
 import { nextRepeatDate } from "@/lib/events/recurrence";
 import { assertOwnList } from "@/lib/lists/service";
 import { reminderScheduleError } from "@/lib/reminders/schema";
@@ -343,4 +345,40 @@ export function reopenTask(userId: string, id: string) {
 
 export function deleteTask(userId: string, id: string) {
   return updateActive(userId, id, { deletedAt: sql`now()` });
+}
+
+// Tarefas para a API de leitura (SPEC-70, ADR 0016), abertas e concluídas, sem lembretes.
+// Sem since, só as não excluídas. Com since, as alteradas depois dele, inclusive as
+// excluídas, que vêm com deletedAt.
+export async function listTasksForApi(
+  userId: string,
+  since: Date | null,
+): Promise<ApiTask[]> {
+  const rows = await getDb()
+    .select()
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        since ? gt(task.updatedAt, since) : isNull(task.deletedAt),
+      ),
+    )
+    .orderBy(asc(task.updatedAt), asc(task.id));
+  return rows.map((row) => {
+    const item = toTask(row);
+    return {
+      id: item.id,
+      title: item.title,
+      description: item.description,
+      dueDate: item.dueDate,
+      dueTime: item.dueTime,
+      listId: item.listId,
+      repeat: item.repeat,
+      repeatUntil: item.repeatUntil,
+      completedAt: item.completedAt,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      deletedAt: row.deletedAt,
+    };
+  });
 }

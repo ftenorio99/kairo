@@ -1,7 +1,8 @@
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { task, taskList } from "@/db/schema";
+import type { ApiTaskList } from "@/lib/api/types";
 
 import type { CreateListInput, RenameListInput } from "./schema";
 import type { TaskList } from "./types";
@@ -155,4 +156,23 @@ export async function countListTasks(userId: string, id: string) {
       and(eq(task.listId, id), eq(task.userId, userId), isNull(task.deletedAt)),
     );
   return row.total;
+}
+
+// Listas para a API de leitura (SPEC-70, ADR 0016). Sem since, só as não excluídas. Com
+// since, as alteradas depois dele, inclusive as excluídas, que vêm com deletedAt.
+export async function listListsForApi(
+  userId: string,
+  since: Date | null,
+): Promise<ApiTaskList[]> {
+  const rows = await getDb()
+    .select()
+    .from(taskList)
+    .where(
+      and(
+        eq(taskList.userId, userId),
+        since ? gt(taskList.updatedAt, since) : isNull(taskList.deletedAt),
+      ),
+    )
+    .orderBy(asc(taskList.updatedAt), asc(taskList.id));
+  return rows.map((row) => ({ ...toTaskList(row), deletedAt: row.deletedAt }));
 }

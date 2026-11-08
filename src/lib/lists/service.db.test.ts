@@ -13,6 +13,7 @@ import {
   deleteList,
   getList,
   listLists,
+  listListsForApi,
   renameList,
 } from "./service";
 
@@ -214,5 +215,88 @@ describe("serviço de listas", () => {
     await getDb().delete(user).where(eq(user.id, OTHER));
 
     expect(await getDb().select().from(taskList)).toEqual([]);
+  });
+});
+
+// SPEC-70: listas para a API de leitura.
+describe("listListsForApi", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  async function setUpdatedSecondsAgo(id: string, seconds: number) {
+    await getDb()
+      .update(taskList)
+      .set({ updatedAt: sql`now() - make_interval(secs => ${seconds})` })
+      .where(eq(taskList.id, id));
+  }
+
+  async function dbSecondsAgo(seconds: number) {
+    const [row] = await getDb().execute<{ at: Date | string }>(
+      sql`select now() - make_interval(secs => ${seconds}) as at`,
+    );
+    return new Date(row.at);
+  }
+
+  // CA3: só as não excluídas, com os campos da API, por updatedAt.
+  it("sem since, devolve as listas não excluídas do usuário, com os campos da API", async () => {
+    const casa = await createList(OWNER, { name: "Casa" });
+    const trabalho = await createList(OWNER, { name: "Trabalho" });
+    const removed = await createList(OWNER, { name: "Excluída" });
+    await deleteList(OWNER, removed.id);
+    await createList(OTHER, { name: "Do outro" });
+    await setUpdatedSecondsAgo(trabalho.id, 20);
+    await setUpdatedSecondsAgo(casa.id, 10);
+
+    const lists = await listListsForApi(OWNER, null);
+
+    expect(names(lists)).toEqual(["Trabalho", "Casa"]);
+    expect(Object.keys(lists[0]).sort()).toEqual([
+      "createdAt",
+      "deletedAt",
+      "id",
+      "name",
+      "updatedAt",
+    ]);
+    expect(lists[0]).toMatchObject({ id: trabalho.id, deletedAt: null });
+  });
+
+  // CA5: com since, só as alteradas depois, inclusive as excluídas.
+  it("com since, devolve só as alteradas depois do instante, inclusive as excluídas", async () => {
+    const old = await createList(OWNER, { name: "Antiga" });
+    const renamed = await createList(OWNER, { name: "Renomear" });
+    const removed = await createList(OWNER, { name: "Excluída" });
+    for (const id of [old.id, renamed.id, removed.id]) {
+      await setUpdatedSecondsAgo(id, 60);
+    }
+    const since = await dbSecondsAgo(30);
+
+    await renameList(OWNER, renamed.id, { name: "Renomeada" });
+    await deleteList(OWNER, removed.id);
+
+    const lists = await listListsForApi(OWNER, since);
+
+    expect(names(lists).sort()).toEqual(["Excluída", "Renomeada"]);
+    expect(
+      lists.find((item) => item.id === removed.id)?.deletedAt,
+    ).toBeInstanceOf(Date);
+    expect(lists.find((item) => item.id === renamed.id)?.deletedAt).toBeNull();
+  });
+
+  // CA7: nada de outro usuário, nem os excluídos.
+  it("nunca devolve listas de outro usuário, com ou sem since", async () => {
+    const since = await dbSecondsAgo(30);
+    await createList(OTHER, { name: "Do outro" });
+    const removed = await createList(OTHER, { name: "Do outro excluída" });
+    await deleteList(OTHER, removed.id);
+
+    expect(await listListsForApi(OWNER, null)).toEqual([]);
+    expect(await listListsForApi(OWNER, since)).toEqual([]);
   });
 });
