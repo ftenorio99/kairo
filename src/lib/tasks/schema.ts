@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  REPEAT_UNTIL_BEFORE_START,
+  REPEAT_UNTIL_WITHOUT_REPEAT,
+} from "@/lib/events/recurrence";
+import { REPEAT_VALUES } from "@/lib/events/types";
 import { reminderScheduleError, remindersInput } from "@/lib/reminders/schema";
 
 export const TITLE_MAX = 200;
@@ -40,6 +45,15 @@ const listId = z
 export const taskId = z
   .string({ error: "Tarefa não encontrada." })
   .min(1, { error: "Tarefa não encontrada." });
+
+// Repetição (F10, SPEC-51): as opções dos eventos, partindo do vencimento.
+const repeat = z
+  .enum(REPEAT_VALUES, { error: "Repetição inválida." })
+  .nullable();
+
+const repeatUntil = z.iso
+  .date({ error: "Use uma data válida no formato AAAA-MM-DD." })
+  .nullable();
 
 export const taskStatus = z.enum(["open", "completed"], {
   error: "Status inválido.",
@@ -91,6 +105,51 @@ function checkReminders(
   if (message) issue(message);
 }
 
+export const REPEAT_NEEDS_DATE = "Informe a data para repetir a tarefa.";
+export const REPEAT_NEEDS_DUE = "Envie a data junto com a repetição.";
+
+// Regras da repetição (SPEC-51): a regra parte do vencimento, então precisa de data; o Até
+// vem com uma repetição e não antes do vencimento. Na edição parcial, a repetição vem com a
+// data, para a regra não depender do que está gravado (como os lembretes).
+function checkRepeat(
+  input: {
+    dueDate?: string | null;
+    repeat?: z.output<typeof repeat>;
+    repeatUntil?: string | null;
+  },
+  ctx: z.RefinementCtx,
+  partial: boolean,
+) {
+  const issue = (path: "repeat" | "repeatUntil", message: string) =>
+    ctx.addIssue({ code: "custom", message, path: [path] });
+
+  const hasRule = input.repeat != null || input.repeatUntil != null;
+  if (!hasRule) return;
+  if (partial && input.dueDate === undefined) {
+    issue("repeat", REPEAT_NEEDS_DUE);
+    return;
+  }
+
+  if (input.repeatUntil != null) {
+    if (input.repeat == null) issue("repeatUntil", REPEAT_UNTIL_WITHOUT_REPEAT);
+    else if (input.dueDate != null && input.repeatUntil < input.dueDate)
+      issue("repeatUntil", REPEAT_UNTIL_BEFORE_START);
+  }
+  if (input.repeat != null && input.dueDate == null)
+    issue("repeat", REPEAT_NEEDS_DATE);
+}
+
+// A repetição só é conferida com a data e os campos dela válidos.
+const repeatIsValid = {
+  when: (payload: z.core.ParsePayload) =>
+    payload.issues.every(
+      (issue) =>
+        issue.path?.[0] !== "dueDate" &&
+        issue.path?.[0] !== "repeat" &&
+        issue.path?.[0] !== "repeatUntil",
+    ),
+};
+
 const remindersAreValid = {
   when: (payload: z.core.ParsePayload) =>
     payload.issues.every((issue) => issue.path?.[0] !== "reminders"),
@@ -104,12 +163,16 @@ export const createTaskInput = z
     dueTime: dueTime.optional(),
     listId: listId.optional(),
     reminders: remindersInput.optional(),
+    // Ausentes, a tarefa não repete.
+    repeat: repeat.optional(),
+    repeatUntil: repeatUntil.optional(),
   })
   .refine(timeRequiresDate, timeRequiresDateError)
   .superRefine(
     (input, ctx) => checkReminders(input, ctx, false),
     remindersAreValid,
-  );
+  )
+  .superRefine((input, ctx) => checkRepeat(input, ctx, false), repeatIsValid);
 
 // Atualização parcial: só os campos enviados mudam. Uma hora enviada precisa vir com a data.
 export const updateTaskInput = z
@@ -122,12 +185,16 @@ export const updateTaskInput = z
     listId: listId.optional(),
     // Ausente, mantém os lembretes (as ações rápidas não os apagam); [] remove todos.
     reminders: remindersInput.optional(),
+    // Ausentes, mantêm a regra gravada; null tira a repetição.
+    repeat: repeat.optional(),
+    repeatUntil: repeatUntil.optional(),
   })
   .refine(timeRequiresDate, timeRequiresDateError)
   .superRefine(
     (input, ctx) => checkReminders(input, ctx, true),
     remindersAreValid,
-  );
+  )
+  .superRefine((input, ctx) => checkRepeat(input, ctx, true), repeatIsValid);
 
 // listId ausente traz todas as tarefas; null, só as sem lista; um id, só as daquela lista.
 export const listTasksInput = z

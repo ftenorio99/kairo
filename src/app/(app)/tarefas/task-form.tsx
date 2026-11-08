@@ -8,13 +8,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NO_REPEAT_LABEL, REPEAT_OPTIONS } from "@/lib/events/recurrence";
+import type { Repeat } from "@/lib/events/types";
 import type { TaskList } from "@/lib/lists/types";
 import type { ReminderValue } from "@/lib/reminders/types";
 import type { Task } from "@/lib/tasks/types";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
-type Field = "title" | "description" | "dueDate" | "dueTime" | "listId";
+type Field =
+  | "title"
+  | "description"
+  | "dueDate"
+  | "dueTime"
+  | "repeat"
+  | "repeatUntil"
+  | "listId";
 
 type TaskFormProps = {
   mode: "create" | "edit";
@@ -46,6 +55,9 @@ export function TaskForm({
   const [description, setDescription] = useState(task?.description ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [dueTime, setDueTime] = useState(task?.dueTime ?? "");
+  // "" é "Não repete"; o Até vazio é sem fim (SPEC-51).
+  const [repeat, setRepeat] = useState<Repeat | "">(task?.repeat ?? "");
+  const [repeatUntil, setRepeatUntil] = useState(task?.repeatUntil ?? "");
   // Até 5 lembretes, na ordem em que disparam (SPEC-27).
   const [reminders, setReminders] = useState<ReminderValue[]>(
     task?.reminders ?? [],
@@ -65,10 +77,13 @@ export function TaskForm({
 
   function changeDueDate(value: string) {
     setDueDate(value);
-    // Hora sem data não tem sentido (#10): apagar a data apaga a hora e o lembrete.
+    // Hora sem data não tem sentido (#10): apagar a data apaga a hora, o lembrete e a
+    // repetição, que parte da data (SPEC-51).
     if (!value) {
       setDueTime("");
       setReminders([]);
+      setRepeat("");
+      setRepeatUntil("");
     }
   }
 
@@ -76,6 +91,12 @@ export function TaskForm({
   function changeDueTime(value: string) {
     if (Boolean(value) !== Boolean(dueTime)) setReminders([]);
     setDueTime(value);
+  }
+
+  // Voltar para "Não repete" limpa o Até.
+  function changeRepeat(value: Repeat | "") {
+    setRepeat(value);
+    if (!value) setRepeatUntil("");
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -89,6 +110,8 @@ export function TaskForm({
       dueDate: dueDate || null,
       dueTime: (dueDate && dueTime) || null,
       reminders: dueDate ? reminders : [],
+      repeat: (dueDate && repeat) || null,
+      repeatUntil: (dueDate && repeat && repeatUntil) || null,
     };
     // Na criação, sem lista é o mesmo que não mandar o campo. Com os detalhes fechados,
     // vale a lista do filtro ativo.
@@ -124,6 +147,8 @@ export function TaskForm({
           setDueDate("");
           setDueTime("");
           setReminders([]);
+          setRepeat("");
+          setRepeatUntil("");
           setListId(defaultListId ?? "");
           titleRef.current?.focus();
         }
@@ -208,6 +233,43 @@ export function TaskForm({
               {fieldError("dueTime")}
             </div>
           </div>
+          {dueDate && (
+            <div className="flex flex-wrap gap-3">
+              <div className="min-w-0 flex-1 space-y-1">
+                <Label htmlFor={`${id}-repeat`}>Repetir</Label>
+                <select
+                  {...fieldProps("repeat")}
+                  className={SELECT_CLASS}
+                  value={repeat}
+                  onChange={(change) =>
+                    changeRepeat(change.target.value as Repeat | "")
+                  }
+                  disabled={isPending}
+                >
+                  <option value="">{NO_REPEAT_LABEL}</option>
+                  {REPEAT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {fieldError("repeat")}
+              </div>
+              {repeat && (
+                <div className="min-w-0 flex-1 space-y-1">
+                  <Label htmlFor={`${id}-repeatUntil`}>Até</Label>
+                  <Input
+                    {...fieldProps("repeatUntil")}
+                    type="date"
+                    value={repeatUntil}
+                    onChange={(change) => setRepeatUntil(change.target.value)}
+                    readOnly={isPending}
+                  />
+                  {fieldError("repeatUntil")}
+                </div>
+              )}
+            </div>
+          )}
           {dueDate && (
             <RemindersField
               id={`${id}-reminders`}

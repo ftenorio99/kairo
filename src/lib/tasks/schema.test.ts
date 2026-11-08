@@ -2,9 +2,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  REPEAT_UNTIL_BEFORE_START,
+  REPEAT_UNTIL_WITHOUT_REPEAT,
+} from "@/lib/events/recurrence";
+
+import {
   createTaskInput,
   fieldErrors,
   listTasksInput,
+  REPEAT_NEEDS_DATE,
+  REPEAT_NEEDS_DUE,
   updateTaskInput,
 } from "./schema";
 
@@ -155,6 +162,94 @@ describe("updateTaskInput", () => {
       expect(fieldErrors(result.error).dueTime).toEqual([
         "Informe a data para usar uma hora.",
       ]);
+  });
+});
+
+// SPEC-51, CA2: regras da repetição.
+describe("repetição", () => {
+  const due = { title: "Regar as plantas", dueDate: "2026-11-09" };
+
+  it("aceita tarefa com data, Toda semana e Até válido", () => {
+    const result = createTaskInput.safeParse({
+      ...due,
+      repeat: "weekly",
+      repeatUntil: "2026-12-20",
+    });
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({
+      repeat: "weekly",
+      repeatUntil: "2026-12-20",
+    });
+  });
+
+  it("aceita o Até no próprio dia do vencimento", () => {
+    const result = createTaskInput.safeParse({
+      ...due,
+      repeat: "daily",
+      repeatUntil: "2026-11-09",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("recusa o Até antes da data", () => {
+    const errors = errorsOf(
+      createTaskInput.safeParse({
+        ...due,
+        repeat: "weekly",
+        repeatUntil: "2026-11-08",
+      }),
+    );
+    expect(errors.repeatUntil).toEqual([REPEAT_UNTIL_BEFORE_START]);
+  });
+
+  it("recusa o Até sem repetição", () => {
+    const errors = errorsOf(
+      createTaskInput.safeParse({
+        ...due,
+        repeat: null,
+        repeatUntil: "2026-12-20",
+      }),
+    );
+    expect(errors.repeatUntil).toEqual([REPEAT_UNTIL_WITHOUT_REPEAT]);
+  });
+
+  it("recusa repetição sem data", () => {
+    const errors = errorsOf(
+      createTaskInput.safeParse({ title: "Regar", repeat: "daily" }),
+    );
+    expect(errors.repeat).toEqual([REPEAT_NEEDS_DATE]);
+  });
+
+  it("recusa uma repetição desconhecida", () => {
+    const errors = errorsOf(
+      createTaskInput.safeParse({ ...due, repeat: "hourly" }),
+    );
+    expect(errors.repeat).toEqual(["Repetição inválida."]);
+  });
+
+  it("na edição parcial, recusa a repetição enviada sem a data", () => {
+    const result = updateTaskInput.safeParse({ id: "abc", repeat: "weekly" });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(fieldErrors(result.error).repeat).toEqual([REPEAT_NEEDS_DUE]);
+  });
+
+  it("na edição parcial, aceita tirar a repetição sem mandar a data", () => {
+    const result = updateTaskInput.safeParse({
+      id: "abc",
+      repeat: null,
+      repeatUntil: null,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("na edição parcial, aceita a repetição com a data", () => {
+    const result = updateTaskInput.safeParse({
+      id: "abc",
+      dueDate: "2026-11-09",
+      repeat: "monthly",
+    });
+    expect(result.success).toBe(true);
   });
 });
 

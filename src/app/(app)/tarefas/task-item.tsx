@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { completeTask, deleteTask, reopenTask } from "@/app/actions/tasks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { formatRepeat } from "@/lib/events/format";
 import type { TaskList } from "@/lib/lists/types";
 import { formatDue } from "@/lib/tasks/format";
 import type { ActionResult, Task } from "@/lib/tasks/types";
@@ -36,6 +37,8 @@ export function TaskItem({
 
   const completed = task.completedAt !== null;
   const due = formatDue(task.dueDate, task.dueTime, today);
+  // Resumo da regra, como em /eventos (SPEC-51).
+  const repeatSummary = formatRepeat(task);
   const dueDateTime = [task.dueDate, task.dueTime].filter(Boolean).join("T");
   // Uma lista fora das do usuário (excluída em outra aba) não aparece.
   const listName = lists.find((list) => list.id === task.listId)?.name;
@@ -104,6 +107,9 @@ export function TaskItem({
             <p className="text-sm text-muted-foreground">
               <time dateTime={dueDateTime}>{due}</time>
             </p>
+          )}
+          {repeatSummary && (
+            <p className="text-sm text-muted-foreground">{repeatSummary}</p>
           )}
         </div>
       </div>

@@ -64,6 +64,13 @@
       "when": 1793969320061,
       "tag": "0008_event_recurrence",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794102300899,
+      "tag": "0009_task_recurrence",
+      "breakpoints": true
     }
   ]
 }

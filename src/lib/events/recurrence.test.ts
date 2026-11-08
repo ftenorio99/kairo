@@ -4,6 +4,7 @@ import {
   expandOccurrences,
   lastOccurrence,
   nextOccurrence,
+  nextRepeatDate,
   repeatSpanError,
   REPEAT_SPAN,
   type Recurring,
@@ -161,6 +162,68 @@ describe("nextOccurrence e lastOccurrence", () => {
   });
 });
 
+// SPEC-51, CA1: próxima data de uma tarefa recorrente concluída em 07/11/2026 (sábado).
+describe("nextRepeatDate", () => {
+  const today = "2026-11-07";
+  const daily = { repeat: "daily" as const, repeatUntil: null };
+  const weekly = { repeat: "weekly" as const, repeatUntil: null };
+
+  it("concluída com atraso, pula as datas que passaram e cai em hoje", () => {
+    expect(nextRepeatDate(daily, "2026-11-02", today)).toBe("2026-11-07");
+  });
+
+  it("concluída no dia do vencimento, vai para a data seguinte da regra", () => {
+    expect(nextRepeatDate(daily, "2026-11-07", today)).toBe("2026-11-08");
+  });
+
+  it("semanal atrasada vai para o próximo mesmo dia da semana", () => {
+    // 26/10/2026 é uma segunda-feira.
+    expect(nextRepeatDate(weekly, "2026-10-26", today)).toBe("2026-11-09");
+  });
+
+  it("concluída adiantada, vai para a data da regra depois do vencimento", () => {
+    expect(nextRepeatDate(weekly, "2026-11-09", today)).toBe("2026-11-16");
+  });
+
+  it("mensal no dia 31 pula os meses sem esse dia", () => {
+    expect(
+      nextRepeatDate(
+        { repeat: "monthly", repeatUntil: null },
+        "2026-10-31",
+        today,
+      ),
+    ).toBe("2026-12-31");
+  });
+
+  it("anual em 29/02 só volta em ano bissexto", () => {
+    expect(
+      nextRepeatDate(
+        { repeat: "yearly", repeatUntil: null },
+        "2024-02-29",
+        today,
+      ),
+    ).toBe("2028-02-29");
+  });
+
+  it("sem próxima data quando ela passaria do Até", () => {
+    expect(
+      nextRepeatDate(
+        { repeat: "weekly", repeatUntil: "2026-11-15" },
+        "2026-11-09",
+        today,
+      ),
+    ).toBeNull();
+    // O Até é inclusivo: a data dele ainda vale.
+    expect(
+      nextRepeatDate(
+        { repeat: "weekly", repeatUntil: "2026-11-16" },
+        "2026-11-09",
+        today,
+      ),
+    ).toBe("2026-11-16");
+  });
+});
+
 describe("repeatSpanError", () => {
   const base = {
     repeat: "daily" as const,
@@ -237,5 +300,13 @@ describe.each([
       endDate: "2026-01-31",
     });
     expect(starts(monthly, "2026-02-01", "2026-03-31")).toEqual(["2026-03-31"]);
+    // SPEC-51, CA1: a próxima data da tarefa também não muda com o fuso.
+    expect(
+      nextRepeatDate(
+        { repeat: "weekly", repeatUntil: null },
+        "2026-10-26",
+        "2026-11-07",
+      ),
+    ).toBe("2026-11-09");
   });
 });

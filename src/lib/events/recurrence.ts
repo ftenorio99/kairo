@@ -44,6 +44,9 @@ const MIN_INTERVAL_DAYS: Record<Repeat, number> = {
 };
 
 export const REPEAT_SPAN = "O evento dura mais que o intervalo da repetição.";
+export const REPEAT_UNTIL_BEFORE_START = "A repetição termina antes do início.";
+export const REPEAT_UNTIL_WITHOUT_REPEAT =
+  "Escolha a repetição antes da data final.";
 
 function toUtc(date: string) {
   return new Date(`${date}T00:00:00Z`);
@@ -136,6 +139,25 @@ export function lastOccurrence<T extends Recurring>(
     true,
   );
   return start ? occurrenceAt(event, fromUtc(start)) : null;
+}
+
+// Próxima data de uma tarefa recorrente concluída (F10, SPEC-51, ADR 0014): a primeira data
+// da regra que parte de `due` e é depois de `due` e não antes de `today`. As datas que já
+// passaram são puladas, mas o dia da semana, do mês ou do ano da regra fica. Null quando a
+// próxima passaria do Até.
+export function nextRepeatDate(
+  rule: { repeat: Repeat; repeatUntil: string | null },
+  due: string,
+  today: string,
+): string | null {
+  const dayAfterDue = addDays(due, 1);
+  const from = dayAfterDue > today ? dayAfterDue : today;
+  const start = new RRule({
+    freq: FREQUENCY[rule.repeat],
+    dtstart: toUtc(due),
+    until: rule.repeatUntil ? toUtc(rule.repeatUntil) : null,
+  }).after(toUtc(from), true);
+  return start ? fromUtc(start) : null;
 }
 
 type Span = {

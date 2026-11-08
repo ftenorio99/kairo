@@ -1,3 +1,4 @@
+import type { Repeat } from "@/lib/events/types";
 import type { ReminderValue } from "@/lib/reminders/types";
 
 // Tarefa como as telas recebem: dueDate em "AAAA-MM-DD" e dueTime em "HH:MM", ambos locais.
@@ -8,6 +9,11 @@ export type Task = {
   dueDate: string | null;
   dueTime: string | null;
   listId: string | null;
+  // Regra de repetição (F10, ADR 0014), partindo do vencimento: null não repete;
+  // repeatUntil é a última data possível (inclusiva), e null é sem fim. Só a tarefa aberta
+  // da série tem a regra.
+  repeat: Repeat | null;
+  repeatUntil: string | null;
   completedAt: Date | null;
   // Lembretes ativos, na ordem em que disparam (SPEC-26).
   reminders: ReminderValue[];

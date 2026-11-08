@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { addDays } from "@/lib/agenda/dates";
 import { formatDue, todayInSaoPaulo } from "@/lib/tasks/format";
 
 import { createTask, openTask, openTasks, uniqueTitle } from "./helpers";
@@ -65,6 +66,42 @@ test("cria, edita, conclui, reabre e exclui uma tarefa", async ({ page }) => {
   await page.reload();
   await expect(openTasks(page)).toBeVisible();
   await expect(page.getByText(edited)).toHaveCount(0);
+});
+
+// SPEC-51, CA8: concluir uma tarefa semanal cria a próxima, 7 dias depois.
+test("concluir uma tarefa recorrente cria a próxima da série", async ({
+  page,
+}) => {
+  const title = uniqueTitle("Semanal");
+  const today = todayInSaoPaulo();
+  const form = page.getByRole("region", { name: "Nova tarefa" });
+  await form.getByLabel("Título").fill(title);
+  await form.getByRole("button", { name: "Mais detalhes" }).click();
+  await form.getByLabel("Data").fill(today);
+  await form.getByLabel("Repetir", { exact: true }).selectOption("weekly");
+  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
+
+  const current = openTask(page, title);
+  await expect(current).toContainText("Repete toda semana");
+  await expect(current).toContainText(formatDue(today, null, today)!);
+
+  await page.getByRole("checkbox", { name: `Concluir ${title}` }).click();
+
+  // A próxima nasce nas abertas, com a data da semana seguinte e a mesma regra.
+  const next = openTask(page, title);
+  const nextDue = formatDue(addDays(today, 7), null, today)!;
+  await expect(next).toContainText(nextDue);
+  await expect(next).toHaveCount(1);
+  await expect(next).toContainText("Repete toda semana");
+
+  // A concluída vai para "Concluídas", sem a regra.
+  const completed = completedSection(page);
+  await completed.locator("summary").click();
+  const completedItem = completed
+    .getByRole("listitem")
+    .filter({ hasText: title });
+  await expect(completedItem).toHaveCount(1);
+  await expect(completedItem).not.toContainText("Repete");
 });
 
 test("ordena as abertas por data e hora, com as sem data no fim", async ({

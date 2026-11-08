@@ -13,6 +13,7 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import { task } from "@/db/schema";
+import { nextRepeatDate } from "@/lib/events/recurrence";
 import { assertOwnList } from "@/lib/lists/service";
 import { reminderScheduleError } from "@/lib/reminders/schema";
 import {
@@ -27,6 +28,7 @@ import type {
   ListTasksInput,
   UpdateTaskInput,
 } from "./schema";
+import { todayInSaoPaulo } from "./format";
 import type { Task } from "./types";
 
 // Camada de serviço das tarefas: recebe o userId e não conhece sessão (docs/adr/0004-padrao-de-dados-e-mutacoes.md).
@@ -45,6 +47,8 @@ function toTask(row: TaskRow, reminders: ReminderValue[] = []): Task {
     // O Postgres devolve "HH:MM:SS"; as telas usam "HH:MM".
     dueTime: row.dueTime ? row.dueTime.slice(0, 5) : null,
     listId: row.listId,
+    repeat: row.repeat,
+    repeatUntil: row.repeatUntil,
     completedAt: row.completedAt,
     reminders,
     createdAt: row.createdAt,
@@ -130,6 +134,9 @@ export async function createTask(
         dueDate: input.dueDate ?? null,
         dueTime: input.dueTime ?? null,
         listId: input.listId ?? null,
+        // A regra parte do vencimento (SPEC-51): o Até só existe com uma repetição.
+        repeat: input.repeat ?? null,
+        repeatUntil: input.repeat ? (input.repeatUntil ?? null) : null,
       })
       .returning();
     const reminders = await setItemReminders(
@@ -245,8 +252,16 @@ export async function updateTask(
   if (input.dueDate !== undefined) values.dueDate = input.dueDate;
   if (input.dueTime !== undefined) values.dueTime = input.dueTime;
   if (input.listId !== undefined) values.listId = input.listId;
-  // Sem data não há hora: tirar o vencimento tira os dois.
-  if (input.dueDate === null) values.dueTime = null;
+  if (input.repeat !== undefined) values.repeat = input.repeat;
+  if (input.repeatUntil !== undefined) values.repeatUntil = input.repeatUntil;
+  // Sem repetição não há Até.
+  if (input.repeat === null) values.repeatUntil = null;
+  // Sem data não há hora nem repetição: tirar o vencimento tira os três (SPEC-51).
+  if (input.dueDate === null) {
+    values.dueTime = null;
+    values.repeat = null;
+    values.repeatUntil = null;
+  }
 
   return getDb().transaction(async (tx) => {
     const row = await updateRow(tx, userId, id, values);
@@ -256,10 +271,69 @@ export async function updateTask(
   });
 }
 
-// Concluir de novo mantém a data da primeira conclusão.
-export function completeTask(userId: string, id: string) {
-  return updateActive(userId, id, {
-    completedAt: sql`coalesce(${task.completedAt}, now())`,
+// Concluir de novo mantém a data da primeira conclusão. Numa tarefa recorrente (F10,
+// SPEC-51, ADR 0014), a regra sai da concluída e vai para a próxima tarefa da série, criada
+// com a próxima data e os mesmos campos e lembretes. `today` é "AAAA-MM-DD" em
+// America/Sao_Paulo.
+export function completeTask(
+  userId: string,
+  id: string,
+  today: string = todayInSaoPaulo(),
+): Promise<Task | null> {
+  return getDb().transaction(async (tx) => {
+    // O update trava a linha até o fim da transação: uma conclusão simultânea espera,
+    // encontra completed_at preenchido e não cria outra tarefa (CA4).
+    const [row] = await tx
+      .update(task)
+      .set({ completedAt: sql`now()`, updatedAt: sql`now()` })
+      .where(and(activeTask(userId, id), isNull(task.completedAt)))
+      .returning();
+
+    // Já concluída (ou inexistente): só renova updated_at, como antes, sem criar tarefa.
+    if (!row) {
+      const current = await updateRow(tx, userId, id, {});
+      if (!current) return null;
+      const [unchanged] = await withReminders(tx, [current]);
+      return unchanged;
+    }
+
+    const reminders =
+      (await loadReminders(tx, "task", [row.id])).get(row.id) ?? [];
+    if (!row.repeat || !row.dueDate) return toTask(row, reminders);
+
+    const completed = await updateRow(tx, userId, row.id, {
+      repeat: null,
+      repeatUntil: null,
+    });
+
+    const nextDue = nextRepeatDate(
+      { repeat: row.repeat, repeatUntil: row.repeatUntil },
+      row.dueDate,
+      today,
+    );
+    if (nextDue) {
+      const [next] = await tx
+        .insert(task)
+        .values({
+          userId,
+          title: row.title,
+          description: row.description,
+          listId: row.listId,
+          dueDate: nextDue,
+          dueTime: row.dueTime,
+          repeat: row.repeat,
+          repeatUntil: row.repeatUntil,
+        })
+        .returning();
+      await setItemReminders(
+        tx,
+        userId,
+        { kind: "task", id: next.id },
+        reminders,
+      );
+    }
+
+    return toTask(completed ?? row, reminders);
   });
 }
 
