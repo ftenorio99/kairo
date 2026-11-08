@@ -520,6 +520,11 @@ export function updateEventOccurrence(
     }
 
     const seriesInput = fields as CreateEventInput;
+    // A ocorrência clicada passa a ter os campos do formulário: uma exceção dela não
+    // sobrevive, senão o salvar não mudaria o que o usuário vê.
+    const own = await activeException(tx, row.id, occurrenceDate);
+    if (own) await discardExceptions(tx, [own.id]);
+
     if (occurrenceDate === row.startDate)
       return updateSeries(tx, userId, row.id, seriesInput);
 

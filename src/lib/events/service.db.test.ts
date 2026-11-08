@@ -762,6 +762,42 @@ describe("serviço de eventos", () => {
       ).toEqual(["2026-11-16", "2026-11-30"]);
     });
 
+    it("CA5: em este e os próximos, a exceção da própria ocorrência dá lugar ao formulário", async () => {
+      const series = await weekly();
+      for (const date of ["2026-11-02", "2026-11-16"]) {
+        await updateEventOccurrence(OWNER, {
+          ...timed("Só esta", date, "15:00", date, "16:00"),
+          id: series.id,
+          occurrenceDate: date,
+          scope: "this",
+        });
+      }
+
+      const following = (
+        title: string,
+        date: string,
+        repeatUntil: string | null = null,
+      ) =>
+        updateEventOccurrence(OWNER, {
+          ...timed(title, date, "10:00", date, "11:00"),
+          repeat: "weekly",
+          repeatUntil,
+          id: series.id,
+          occurrenceDate: date,
+          scope: "following",
+        });
+      await following("Daqui em diante", "2026-11-16");
+      // A série original já termina em 15/11, e o formulário vem com esse Até.
+      await following("Desde o início", "2026-11-02", "2026-11-15");
+
+      expect(await occurrences("2026-11-01", "2026-11-22")).toEqual([
+        ["2026-11-02", "2026-11-02", "Desde o início"],
+        ["2026-11-09", "2026-11-09", "Desde o início"],
+        ["2026-11-16", "2026-11-16", "Daqui em diante"],
+      ]);
+      expect(await activeExceptions()).toEqual([]);
+    });
+
     it("CA9: a ocorrência de outro usuário, excluída ou fora da regra não é encontrada", async () => {
       const series = await weekly();
       const other = await createEvent(OTHER, { ...meeting, repeat: "weekly" });
