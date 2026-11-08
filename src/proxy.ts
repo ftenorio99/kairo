@@ -18,7 +18,8 @@ export function decide(pathname: string, hasSession: boolean): Decision {
 }
 
 // Confere a sessão no banco em toda requisição coberta pelo matcher. Server
-// Actions e route handlers ainda chamam requireSession() (ADR 0003).
+// Actions e route handlers ainda chamam requireSession() (ADR 0003). A API de
+// leitura (/api/v1/*) fica fora: cada rota dela exige o token de API (ADR 0016).
 //
 // Um erro aqui (como o banco fora do ar no getSession) é gravado como
 // `request.error` e relançado, para o Next responder como sempre. Com o proxy em
@@ -51,10 +52,11 @@ async function handle(request: NextRequest) {
 }
 
 export const config = {
-  // Fora: rotas do Better Auth, healthcheck do deploy, arquivos estáticos e os arquivos
-  // públicos do PWA, que o Chrome busca sem sessão (manifesto, service worker e
-  // ícones; ADR 0009).
+  // Fora: rotas do Better Auth, healthcheck do deploy, a API de leitura, que se
+  // autentica por token em cada rota (apiRoute, ADR 0016), arquivos estáticos e os
+  // arquivos públicos do PWA, que o Chrome busca sem sessão (manifesto, service worker
+  // e ícones; ADR 0009).
   matcher: [
-    "/((?!api/auth(?:/|$)|api/health(?:/|$)|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|sw\\.js$|icons/).*)",
+    "/((?!api/auth(?:/|$)|api/health(?:/|$)|api/v1(?:/|$)|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|sw\\.js$|icons/).*)",
   ],
 };

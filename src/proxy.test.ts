@@ -170,6 +170,21 @@ describe("matcher", () => {
     expect(matches("/favicon.ico")).toBe(false);
   });
 
+  // SPEC-70, CA2: a API de leitura se autentica por token em cada rota (ADR 0016).
+  it("deixa de fora a API de leitura em /api/v1", () => {
+    expect(matches("/api/v1")).toBe(false);
+    expect(matches("/api/v1/tarefas")).toBe(false);
+    expect(matches("/api/v1/listas")).toBe(false);
+    expect(matches("/api/v1/tarefas?desde=2026-11-08T10:00:00Z")).toBe(false);
+  });
+
+  it("continua cobrindo as outras rotas de /api", () => {
+    expect(matches("/api/v1x")).toBe(true);
+    expect(matches("/api/v2/tarefas")).toBe(true);
+    expect(matches("/api/tarefas")).toBe(true);
+    expect(matches("/api/listas")).toBe(true);
+  });
+
   // SPEC-24, CA6: o Chrome busca os arquivos do PWA sem sessão (ADR 0009).
   it("deixa de fora o manifesto, o service worker e os ícones", () => {
     expect(matches("/manifest.webmanifest")).toBe(false);
