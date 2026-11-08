@@ -138,15 +138,15 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 
 ### M6 · API de leitura (F20)
 
-- **18.** Tokens de API: gerar, listar e revogar nas configurações (F20) · depende de 3
-- **19.** Endpoints de leitura de tarefas, eventos (ocorrências expandidas) e listas, com filtro "alterados desde" (F20) · depende de 7, 14, 16, 18
+- **18.** Tokens de API: gerar, listar e revogar nas configurações (F20) · depende de 3 · #69
+- **19.** Endpoints de leitura de tarefas, eventos (ocorrências expandidas) e listas, com filtro "alterados desde" (F20) · depende de 7, 14, 16, 18 · #70
 
 ### M7 · Captura e extras (F13, F14, F15, F16)
 
-- **20.** Captura rápida e caixa de entrada (F13) · depende de 6
-- **21.** Busca (F15) · depende de 6, 8
-- **22.** Modo escuro (F16) · depende de 1
-- **23.** Linguagem natural na captura rápida (F14) · depende de 8, 20
+- **20.** Captura rápida e caixa de entrada (F13) · depende de 6 · #71
+- **21.** Busca (F15) · depende de 6, 8 · #72
+- **22.** Modo escuro (F16) · depende de 1 · #73
+- **23.** Linguagem natural na captura rápida (F14) · depende de 8, 20 · #74
 
 ### M8 · Produção
 
