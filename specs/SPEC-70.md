@@ -1,7 +1,7 @@
 # SPEC-70: API de leitura: autenticação por token e endpoints de listas e tarefas
 
 **Issue:** #70 · **PRD:** F20 e o requisito não funcional "API (F20)" (item 19 do fatiamento, M6) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-08
+**Status:** aprovada · **Atualizada em:** 2026-11-08
 
 ## Contexto
 
@@ -166,3 +166,4 @@ Uma tarefa que perdeu a lista porque a lista foi excluída já tem `listId: null
 ## Histórico
 
 - 2026-11-08: criação.
+- 2026-11-08: aprovada.

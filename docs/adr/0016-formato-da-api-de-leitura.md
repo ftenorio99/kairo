@@ -1,6 +1,6 @@
 # ADR 0016: Formato da API de leitura (F20)
 
-**Status:** proposto · **Data:** 2026-11-08 · **Origem:** issue #70
+**Status:** aceito · **Data:** 2026-11-08 · **Origem:** issue #70
 
 ## Contexto
 
