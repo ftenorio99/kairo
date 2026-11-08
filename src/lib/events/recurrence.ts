@@ -138,6 +138,25 @@ export function lastOccurrence<T extends Recurring>(
   return start ? occurrenceAt(event, fromUtc(start)) : null;
 }
 
+// Próxima data de uma tarefa recorrente concluída (F10, SPEC-51, ADR 0014): a primeira data
+// da regra que parte de `due` e é depois de `due` e não antes de `today`. As datas que já
+// passaram são puladas, mas o dia da semana, do mês ou do ano da regra fica. Null quando a
+// próxima passaria do Até.
+export function nextRepeatDate(
+  rule: { repeat: Repeat; repeatUntil: string | null },
+  due: string,
+  today: string,
+): string | null {
+  const dayAfterDue = addDays(due, 1);
+  const from = dayAfterDue > today ? dayAfterDue : today;
+  const start = new RRule({
+    freq: FREQUENCY[rule.repeat],
+    dtstart: toUtc(due),
+    until: rule.repeatUntil ? toUtc(rule.repeatUntil) : null,
+  }).after(toUtc(from), true);
+  return start ? fromUtc(start) : null;
+}
+
 type Span = {
   repeat: Repeat | null;
   allDay: boolean;
