@@ -123,6 +123,39 @@ test("um evento de 3 dias aparece em cada um dos 3 dias da semana", async ({
   );
 });
 
+// SPEC-52, CA8: o mês mostra o evento e a tarefa no dia, e o dia leva à visão do dia.
+test("o mês mostra os itens no dia certo e navega", async ({ page }) => {
+  const event = uniqueTitle("Consulta");
+  const task = uniqueTitle("Renovar");
+
+  await page.goto("/eventos");
+  await createEvent(page, {
+    title: event,
+    startDate: "2099-08-05",
+    startTime: "10:00",
+  });
+  await page.goto("/tarefas");
+  await createTask(page, { title: task, dueDate: "2099-08-05" });
+
+  await page.goto("/mes?dia=2099-08-20");
+  await expect(
+    page.getByRole("heading", { level: 2, name: "agosto de 2099" }),
+  ).toBeVisible();
+  const day = page.getByRole("link", { name: /^qua\., 5 de ago\. de 2099/ });
+  await expect(day).toContainText(event);
+  await expect(day).toContainText(task);
+
+  await day.click();
+  await expect(page).toHaveURL("/?dia=2099-08-05");
+  await expect(dayItems(page).filter({ hasText: event })).toBeVisible();
+
+  await page.goto("/mes?dia=2099-08-20");
+  await page.getByRole("link", { name: "Próximo mês", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "setembro de 2099" }),
+  ).toBeVisible();
+});
+
 test.describe("em 360 px de largura", () => {
   test.use({ viewport: { width: 360, height: 800 } });
 
@@ -138,6 +171,13 @@ test.describe("em 360 px de largura", () => {
     await page.goto("/semana?dia=2099-06-02");
     await expect(page.getByText(title)).toBeVisible();
     await expectNoHorizontalScroll(page);
+
+    // SPEC-52, CA9: no mês, a célula estreita mostra só a quantidade.
+    await page.goto("/mes?dia=2099-06-02");
+    await expect(
+      page.getByRole("link", { name: /^ter\., 2 de jun\. de 2099, \d+ ite/ }),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
   });
 });
 
@@ -146,6 +186,11 @@ test.describe("sem sessão", () => {
 
   test("/semana leva para o login", async ({ page }) => {
     await page.goto("/semana");
+    await expect(page).toHaveURL("/login");
+  });
+
+  test("/mes leva para o login", async ({ page }) => {
+    await page.goto("/mes");
     await expect(page).toHaveURL("/login");
   });
 });

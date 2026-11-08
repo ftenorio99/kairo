@@ -39,3 +39,32 @@ export function parseDay(value: unknown, today: string): string {
     return today;
   return value;
 }
+
+// Dia 1 do mês da data.
+export function monthStart(date: string): string {
+  return `${date.slice(0, 7)}-01`;
+}
+
+// Dia 1 do mês `months` meses depois (ou antes) do mês da data. Partir sempre do dia 1
+// evita que 31/01 + 1 mês caia em março.
+export function addMonths(date: string, months: number): string {
+  const value = toDate(monthStart(date));
+  value.setUTCMonth(value.getUTCMonth() + months);
+  return toString(value);
+}
+
+// Grade do mês (SPEC-52): o dia 1, a segunda-feira da primeira semana e o domingo da
+// última, com as semanas completas que contêm algum dia do mês (de 4 a 6).
+export function monthGrid(date: string): {
+  month: string;
+  start: string;
+  end: string;
+} {
+  const month = monthStart(date);
+  const lastDay = addDays(addMonths(month, 1), -1);
+  return {
+    month,
+    start: weekStart(month),
+    end: addDays(weekStart(lastDay), 6),
+  };
+}

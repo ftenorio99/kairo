@@ -1,0 +1,143 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { someEvent, someMonthAgenda, someTask } from "./fixtures";
+import { MonthView } from "./month-view";
+
+// SPEC-52, CA5: o componente com a agenda pronta. O jsdom não aplica media queries, então
+// as duas formas da célula são conferidas pelo DOM (data-size e as classes).
+
+const TODAY = "2026-11-10";
+
+function link(name: string) {
+  return screen.getByRole("link", { name });
+}
+
+function cell(name: string | RegExp) {
+  return screen.getByRole("link", { name });
+}
+
+describe("MonthView", () => {
+  it("mostra o título, as 7 colunas e as semanas completas do mês", () => {
+    render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY)} />);
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "novembro de 2026" }),
+    ).toBeInTheDocument();
+    for (const weekday of [
+      "seg.",
+      "ter.",
+      "qua.",
+      "qui.",
+      "sex.",
+      "sáb.",
+      "dom.",
+    ])
+      expect(screen.getByText(weekday)).toBeInTheDocument();
+
+    // 26/10 a 06/12: 6 semanas, 42 dias.
+    const days = within(
+      screen.getByRole("list", { name: "Dias do mês" }),
+    ).getAllByRole("link");
+    expect(days).toHaveLength(42);
+    expect(days[0]).toHaveAttribute("href", "/?dia=2026-10-26");
+    expect(days[41]).toHaveAttribute("href", "/?dia=2026-12-06");
+  });
+
+  it("esmaece os dias dos meses vizinhos e destaca hoje", () => {
+    render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY)} />);
+
+    expect(cell("seg., 26 de out.")).toHaveAttribute("data-outside", "true");
+    expect(cell("seg., 26 de out.")).toHaveClass("opacity-60");
+    expect(cell("dom., 1 de nov.")).not.toHaveAttribute("data-outside");
+
+    const today = cell("Hoje, ter., 10 de nov.");
+    expect(today).toHaveAttribute("aria-current", "date");
+    expect(today).toHaveClass("bg-primary/10");
+    expect(cell("qua., 11 de nov.")).not.toHaveAttribute("aria-current");
+  });
+
+  it("mostra até 3 itens e +N na tela larga, e a quantidade na estreita", () => {
+    const tasks = Array.from({ length: 4 }, (_, index) =>
+      someTask({
+        id: `t${index}`,
+        title: `Tarefa ${index}`,
+        dueDate: "2026-11-13",
+      }),
+    );
+    const events = [
+      someEvent({
+        title: "Dentista",
+        startDate: "2026-11-13",
+        endDate: "2026-11-13",
+      }),
+    ];
+    render(
+      <MonthView
+        agenda={someMonthAgenda("2026-11-17", TODAY, events, tasks)}
+      />,
+    );
+
+    const friday = cell("sex., 13 de nov., 5 itens");
+    expect(friday).toHaveAttribute("href", "/?dia=2026-11-13");
+
+    const wide = friday.querySelector('[data-size="wide"]')!;
+    expect(wide).toHaveClass("hidden", "md:block");
+    // Ordem da SPEC-17: as tarefas sem hora antes do evento das 09:00.
+    expect(
+      Array.from(wide.querySelectorAll("li"), (item) => item.textContent),
+    ).toEqual(["Tarefa 0", "Tarefa 1", "Tarefa 2", "+2"]);
+
+    const narrow = friday.querySelector('[data-size="narrow"]')!;
+    expect(narrow).toHaveClass("md:hidden");
+    expect(narrow).toHaveTextContent("5");
+  });
+
+  it("um dia com 1 item, com hora e concluído, e um dia vazio", () => {
+    const done = someTask({
+      title: "Pagar a luz",
+      dueDate: "2026-11-20",
+      dueTime: "09:00",
+      completedAt: new Date("2026-11-20T12:00:00Z"),
+    });
+    render(
+      <MonthView agenda={someMonthAgenda("2026-11-17", TODAY, [], [done])} />,
+    );
+
+    const day = cell("sex., 20 de nov., 1 item");
+    const [item] = day.querySelectorAll('[data-size="wide"] li');
+    expect(item).toHaveTextContent("09:00 Pagar a luz");
+    expect(item).toHaveClass("line-through");
+
+    const empty = cell("sáb., 21 de nov.");
+    expect(empty.querySelector('[data-size="narrow"]')).toBeNull();
+    expect(empty.querySelectorAll("li")).toHaveLength(0);
+  });
+
+  it("navega entre meses e leva à semana de hoje", () => {
+    render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY)} />);
+
+    expect(link("Mês anterior")).toHaveAttribute("href", "/mes?dia=2026-10-01");
+    expect(link("Este mês")).toHaveAttribute("href", "/mes");
+    expect(link("Próximo mês")).toHaveAttribute("href", "/mes?dia=2026-12-01");
+    expect(link("Ver semana")).toHaveAttribute(
+      "href",
+      "/semana?dia=2026-11-10",
+    );
+  });
+
+  it("num mês sem hoje, 'Ver semana' leva à semana do dia 1", () => {
+    render(<MonthView agenda={someMonthAgenda("2027-02-10", TODAY)} />);
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "fevereiro de 2027" }),
+    ).toBeInTheDocument();
+    expect(link("Ver semana")).toHaveAttribute(
+      "href",
+      "/semana?dia=2027-02-01",
+    );
+    expect(
+      screen.queryByRole("link", { current: "date" }),
+    ).not.toBeInTheDocument();
+  });
+});

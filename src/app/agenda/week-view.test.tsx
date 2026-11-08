@@ -78,12 +78,15 @@ describe("WeekView", () => {
       "/semana?dia=2026-11-16",
     );
     expect(link("Ver dia")).toHaveAttribute("href", "/?dia=2026-11-10");
+    // SPEC-52, CA6: o mês do dia em foco.
+    expect(link("Ver mês")).toHaveAttribute("href", "/mes?dia=2026-11-10");
   });
 
   it("numa semana sem hoje, 'Ver dia' leva à segunda e nenhum dia é marcado", () => {
     render(<WeekView agenda={week("2026-11-16")} />);
 
     expect(link("Ver dia")).toHaveAttribute("href", "/?dia=2026-11-16");
+    expect(link("Ver mês")).toHaveAttribute("href", "/mes?dia=2026-11-16");
     expect(screen.queryByText("Hoje")).not.toBeInTheDocument();
   });
 });

@@ -11,6 +11,8 @@ const DESKTOP = { width: 1280, height: 800 };
 const SCREENS = [
   { path: "/", heading: "kairo" },
   { path: "/semana", heading: "kairo" },
+  // O mês dos itens de exemplo (SPEC-52, CA9).
+  { path: "/mes?dia=2099-07-14", heading: "kairo" },
   { path: "/tarefas", heading: "Tarefas" },
   { path: "/eventos", heading: "Eventos" },
 ];

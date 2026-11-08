@@ -7,7 +7,7 @@ import { completeTask, createTask } from "@/lib/tasks/service";
 import { resetAuthTables } from "@/test/db";
 
 import { addDays } from "./dates";
-import { getDayAgenda, getWeekAgenda } from "./service";
+import { getDayAgenda, getMonthAgenda, getWeekAgenda } from "./service";
 import type { AgendaItem } from "./types";
 
 const OWNER = "user-owner";
@@ -228,6 +228,118 @@ describe("serviço da agenda", () => {
       const elapsed = performance.now() - started;
 
       expect(week.days.every((day) => day.items.length === 50)).toBe(true);
+      expect(elapsed).toBeLessThan(1000);
+    });
+  });
+
+  // SPEC-52, CA3 e CA4.
+  describe("getMonthAgenda", () => {
+    function itemsOf(
+      agenda: { days: { date: string; items: AgendaItem[] }[] },
+      date: string,
+    ) {
+      return titles(agenda.days.find((day) => day.date === date)!.items);
+    }
+
+    it("devolve a grade com os itens de cada dia na ordem da SPEC-17", async () => {
+      // Atravessa a virada de outubro para novembro.
+      await createEvent(OWNER, {
+        title: "Viagem",
+        allDay: true,
+        startDate: "2026-10-31",
+        startTime: null,
+        endDate: "2026-11-02",
+        endTime: null,
+      });
+      await createEvent(OWNER, {
+        title: "Feira",
+        allDay: true,
+        startDate: "2026-10-07",
+        startTime: null,
+        endDate: "2026-10-07",
+        endTime: null,
+        repeat: "weekly",
+      });
+      await createTask(OWNER, {
+        title: "Aberta",
+        dueDate: "2026-11-13",
+        dueTime: "18:00",
+      });
+      const done = await createTask(OWNER, {
+        title: "Feita",
+        dueDate: "2026-11-13",
+      });
+      await completeTask(OWNER, done.id);
+      await createTask(OWNER, { title: "Atrasada", dueDate: "2026-11-03" });
+      await createTask(OWNER, { title: "Sem data" });
+      await createTask(OTHER, { title: "De outro", dueDate: "2026-11-13" });
+
+      const agenda = await getMonthAgenda(OWNER, {
+        date: "2026-11-17",
+        today: TODAY,
+      });
+
+      expect(agenda).toMatchObject({
+        today: TODAY,
+        month: "2026-11-01",
+        start: "2026-10-26",
+      });
+      expect(agenda.days).toHaveLength(42);
+      expect(agenda.days.at(-1)!.date).toBe("2026-12-06");
+      for (const date of ["2026-10-31", "2026-11-01", "2026-11-02"])
+        expect(itemsOf(agenda, date)).toContain("Viagem");
+      expect(itemsOf(agenda, "2026-11-13")).toEqual(["Feita", "Aberta"]);
+      // A atrasada fica no dia do vencimento, sem a seção de atrasadas.
+      expect(itemsOf(agenda, "2026-11-03")).toEqual(["Atrasada"]);
+      // A série semanal de quarta aparece em cada semana da grade.
+      const wednesdays = agenda.days.filter((day) =>
+        titles(day.items).includes("Feira"),
+      );
+      expect(wednesdays.map((day) => day.date)).toEqual([
+        "2026-10-28",
+        "2026-11-04",
+        "2026-11-11",
+        "2026-11-18",
+        "2026-11-25",
+        "2026-12-02",
+      ]);
+      expect(agenda.days.flatMap((day) => titles(day.items))).not.toContain(
+        "Sem data",
+      );
+    });
+
+    it("responde um mês com um ano de dados em menos de 1 s", async () => {
+      const tasks = Array.from({ length: 365 }, (_, index) => ({
+        userId: OWNER,
+        title: `Tarefa ${index}`,
+        dueDate: addDays("2026-01-01", index),
+      }));
+      const events = Array.from({ length: 365 }, (_, index) => ({
+        userId: OWNER,
+        title: `Evento ${index}`,
+        startDate: addDays("2026-01-01", index),
+        endDate: addDays("2026-01-01", index),
+      }));
+      const series = Array.from({ length: 20 }, (_, index) => ({
+        userId: OWNER,
+        title: `Série ${index}`,
+        startDate: "2026-01-01",
+        endDate: "2026-01-01",
+        repeat: "daily" as const,
+      }));
+      await getDb().insert(task).values(tasks);
+      await getDb()
+        .insert(event)
+        .values([...events, ...series]);
+
+      const started = performance.now();
+      const agenda = await getMonthAgenda(OWNER, {
+        date: TODAY,
+        today: TODAY,
+      });
+      const elapsed = performance.now() - started;
+
+      expect(agenda.days.every((day) => day.items.length === 22)).toBe(true);
       expect(elapsed).toBeLessThan(1000);
     });
   });
