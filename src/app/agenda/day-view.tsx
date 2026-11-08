@@ -12,7 +12,15 @@ import { dayHref, weekHref } from "./routes";
 const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 
 // Visão do dia (SPEC-17): título, navegação, progresso, atrasadas (só em hoje) e a lista.
-export function DayView({ agenda }: { agenda: DayAgenda }) {
+// Os eventos da lista do dia podem ser editados e excluídos (SPEC-50); `allDayTime` é o
+// horário dos Ajustes para o lembrete "no dia anterior".
+export function DayView({
+  agenda,
+  allDayTime = null,
+}: {
+  agenda: DayAgenda;
+  allDayTime?: string | null;
+}) {
   const { today, day, overdue } = agenda;
 
   // As atrasadas mostram a data do vencimento, como em /tarefas.
@@ -54,7 +62,11 @@ export function DayView({ agenda }: { agenda: DayAgenda }) {
       )}
 
       <section aria-label="Itens do dia">
-        <AgendaList items={day.items} empty="Nada para este dia." />
+        <AgendaList
+          items={day.items}
+          empty="Nada para este dia."
+          editable={{ today, allDayTime }}
+        />
       </section>
     </div>
   );

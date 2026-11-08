@@ -7,7 +7,15 @@ import * as service from "@/lib/events/service";
 import type { CalendarEvent } from "@/lib/events/types";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
-import { createEvent, deleteEvent, listEvents, updateEvent } from "./events";
+import {
+  createEvent,
+  deleteEvent,
+  deleteEventOccurrence,
+  getEvent,
+  listEvents,
+  updateEvent,
+  updateEventOccurrence,
+} from "./events";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
@@ -17,6 +25,9 @@ vi.mock("@/lib/events/service", () => ({
   updateEvent: vi.fn(),
   deleteEvent: vi.fn(),
   listEvents: vi.fn(),
+  getEvent: vi.fn(),
+  updateEventOccurrence: vi.fn(),
+  deleteEventOccurrence: vi.fn(),
 }));
 
 const USER_ID = "u1";
@@ -200,6 +211,110 @@ describe("actions de eventos", () => {
 
       expect(result.ok).toBe(false);
       expect(service.listEvents).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// SPEC-50, CA9: as actions das ocorrências exigem a sessão, validam e devolvem
+// "Ocorrência não encontrada." quando o serviço não acha a ocorrência.
+describe("actions de ocorrências", () => {
+  const notFound = {
+    ok: false,
+    errors: { id: ["Ocorrência não encontrada."] },
+  };
+  const occurrence = { id: "e1", occurrenceDate: TODAY };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(requireSession).mockResolvedValue(someSession);
+    vi.mocked(service.getEvent).mockResolvedValue(someEvent);
+    vi.mocked(service.updateEventOccurrence).mockResolvedValue(someEvent);
+    vi.mocked(service.deleteEventOccurrence).mockResolvedValue(true);
+  });
+
+  it("sem sessão, não chama o serviço", async () => {
+    vi.mocked(requireSession).mockRejectedValue(new Error("redirect"));
+
+    await expect(
+      updateEventOccurrence({ ...fields, ...occurrence, scope: "this" }),
+    ).rejects.toThrow("redirect");
+    await expect(
+      deleteEventOccurrence({ ...occurrence, scope: "this" }),
+    ).rejects.toThrow("redirect");
+    await expect(getEvent("e1")).rejects.toThrow("redirect");
+    expect(service.updateEventOccurrence).not.toHaveBeenCalled();
+    expect(service.deleteEventOccurrence).not.toHaveBeenCalled();
+    expect(service.getEvent).not.toHaveBeenCalled();
+  });
+
+  it("só este manda os campos sem repetição nem lembretes e chama refresh", async () => {
+    const result = await updateEventOccurrence({
+      ...fields,
+      ...occurrence,
+      scope: "this",
+    });
+
+    expect(result).toEqual({ ok: true, data: someEvent });
+    expect(service.updateEventOccurrence).toHaveBeenCalledWith(
+      USER_ID,
+      expect.objectContaining({ ...occurrence, scope: "this" }),
+    );
+    const [, sent] = vi.mocked(service.updateEventOccurrence).mock.calls[0];
+    expect(sent).not.toHaveProperty("repeat");
+    expect(sent).not.toHaveProperty("reminders");
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("este e os próximos valida a repetição", async () => {
+    const result = await updateEventOccurrence({
+      ...fields,
+      ...occurrence,
+      scope: "following",
+      repeat: null,
+      repeatUntil: "2026-12-31",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(service.updateEventOccurrence).not.toHaveBeenCalled();
+  });
+
+  it("devolve Ocorrência não encontrada quando o serviço não acha", async () => {
+    vi.mocked(service.updateEventOccurrence).mockResolvedValue(null);
+    vi.mocked(service.deleteEventOccurrence).mockResolvedValue(false);
+
+    expect(
+      await updateEventOccurrence({ ...fields, ...occurrence, scope: "this" }),
+    ).toEqual(notFound);
+    expect(
+      await deleteEventOccurrence({ ...occurrence, scope: "following" }),
+    ).toEqual(notFound);
+    expect(
+      await deleteEventOccurrence({
+        id: "e1",
+        occurrenceDate: "x",
+        scope: "this",
+      }),
+    ).toEqual(notFound);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("exclui a ocorrência e chama refresh", async () => {
+    expect(
+      await deleteEventOccurrence({ ...occurrence, scope: "this" }),
+    ).toEqual({ ok: true, data: null });
+    expect(service.deleteEventOccurrence).toHaveBeenCalledWith(USER_ID, {
+      ...occurrence,
+      scope: "this",
+    });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("getEvent devolve a série ou Evento não encontrado", async () => {
+    expect(await getEvent("e1")).toEqual({ ok: true, data: someEvent });
+    vi.mocked(service.getEvent).mockResolvedValue(null);
+    expect(await getEvent("e1")).toEqual({
+      ok: false,
+      errors: { id: ["Evento não encontrado."] },
     });
   });
 });

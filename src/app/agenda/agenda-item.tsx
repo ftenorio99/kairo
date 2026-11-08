@@ -6,11 +6,20 @@ import { completeTask, reopenTask } from "@/app/actions/tasks";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { AgendaItem as Item } from "@/lib/agenda/types";
 
+import { EventAgendaItem, type Editable } from "./event-agenda-item";
+
 const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
 // Um item da agenda. O rótulo de horário chega pronto do servidor; só a caixa da
-// tarefa roda no cliente (concluir e reabrir, as actions da #10).
-export function AgendaItem({ item }: { item: Item }) {
+// tarefa roda no cliente (concluir e reabrir, as actions da #10). Com `editable`, só na lista
+// "Itens do dia", o evento ganha Editar e Excluir (SPEC-50).
+export function AgendaItem({
+  item,
+  editable,
+}: {
+  item: Item;
+  editable?: Editable;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -25,6 +34,16 @@ export function AgendaItem({ item }: { item: Item }) {
         setError(SAVE_ERROR);
       }
     });
+  }
+
+  if (item.kind === "event" && editable) {
+    return (
+      <EventAgendaItem
+        event={item.event}
+        timeLabel={item.timeLabel}
+        editable={editable}
+      />
+    );
   }
 
   if (item.kind === "event") {

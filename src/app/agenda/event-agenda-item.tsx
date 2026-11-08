@@ -1,0 +1,250 @@
+"use client";
+
+import { useState, useTransition } from "react";
+
+import { EventForm, SAVE_ERROR } from "@/app/(app)/eventos/event-form";
+import {
+  deleteEvent,
+  deleteEventOccurrence,
+  getEvent,
+} from "@/app/actions/events";
+import { Button } from "@/components/ui/button";
+import type { CalendarEvent, OccurrenceScope } from "@/lib/events/types";
+import { reminderScheduleError } from "@/lib/reminders/schema";
+
+// O que a visão do dia precisa para editar um evento (SPEC-50).
+export type Editable = { today: string; allDayTime: string | null };
+
+type Mode =
+  | { name: "view" }
+  | { name: "ask"; action: "edit" | "delete" }
+  | { name: "confirm-delete" }
+  | { name: "edit"; scope: OccurrenceScope | null; event: CalendarEvent };
+
+const SCOPES: ReadonlyArray<{ scope: OccurrenceScope; label: string }> = [
+  { scope: "this", label: "Só este" },
+  { scope: "following", label: "Este e os próximos" },
+  { scope: "all", label: "Todos" },
+];
+
+// Os lembretes da série que valem para o horário da ocorrência: uma ocorrência editada pode
+// ter virado dia inteiro, ou o contrário.
+function withCompatibleReminders(event: CalendarEvent): CalendarEvent {
+  const timed = !event.allDay;
+  return {
+    ...event,
+    reminders: event.reminders.filter(
+      (value) =>
+        reminderScheduleError([value], { hasDate: true, timed }) === null,
+    ),
+  };
+}
+
+// Evento na lista "Itens do dia" com Editar e Excluir (SPEC-50, CA10). Num evento que não
+// repete, o comportamento é o de /eventos; numa série, a pergunta escolhe o alcance.
+export function EventAgendaItem({
+  event,
+  timeLabel,
+  editable,
+}: {
+  event: CalendarEvent;
+  timeLabel: string;
+  editable: Editable;
+}) {
+  const [mode, setMode] = useState<Mode>({ name: "view" });
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const recurring = event.repeat !== null;
+
+  function run(
+    action: () => Promise<{ ok: boolean; errors?: Record<string, string[]> }>,
+    onSuccess?: () => void,
+  ) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await action();
+        if (!result.ok) {
+          setError(result.errors?.id?.[0] ?? SAVE_ERROR);
+          setMode({ name: "view" });
+          return;
+        }
+        onSuccess?.();
+      } catch {
+        setError(SAVE_ERROR);
+        setMode({ name: "view" });
+      }
+    });
+  }
+
+  function edit(scope: OccurrenceScope | null) {
+    setError(null);
+    if (scope === "all") {
+      // "Todos" abre com os dados da série (as datas da primeira ocorrência), do servidor.
+      startTransition(async () => {
+        try {
+          const result = await getEvent(event.id);
+          if (!result.ok) {
+            setError(result.errors.id?.[0] ?? SAVE_ERROR);
+            setMode({ name: "view" });
+            return;
+          }
+          setMode({ name: "edit", scope, event: result.data });
+        } catch {
+          setError(SAVE_ERROR);
+          setMode({ name: "view" });
+        }
+      });
+      return;
+    }
+    setMode({
+      name: "edit",
+      scope,
+      event: scope === "following" ? withCompatibleReminders(event) : event,
+    });
+  }
+
+  function remove(scope: OccurrenceScope | null) {
+    if (scope === "this" || scope === "following") {
+      run(() =>
+        deleteEventOccurrence({
+          id: event.id,
+          occurrenceDate: event.occurrenceDate,
+          scope,
+        }),
+      );
+      return;
+    }
+    run(() => deleteEvent(event.id));
+  }
+
+  function choose(scope: OccurrenceScope) {
+    if (mode.name !== "ask") return;
+    if (mode.action === "edit") edit(scope);
+    else remove(scope);
+  }
+
+  if (mode.name === "edit") {
+    const close = () => setMode({ name: "view" });
+    return (
+      <li className="rounded-lg border p-3">
+        <EventForm
+          mode="edit"
+          event={mode.event}
+          today={editable.today}
+          allDayTime={editable.allDayTime}
+          occurrence={
+            mode.scope === "this" || mode.scope === "following"
+              ? { date: event.occurrenceDate, scope: mode.scope }
+              : undefined
+          }
+          onDone={close}
+          onCancel={close}
+        />
+      </li>
+    );
+  }
+
+  const cancel = (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => setMode({ name: "view" })}
+      disabled={isPending}
+    >
+      Cancelar
+    </Button>
+  );
+
+  return (
+    <li className="space-y-2 rounded-lg border p-3">
+      <div className="space-y-1">
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {timeLabel}
+        </p>
+        <p className="wrap-anywhere">{event.title}</p>
+        {event.location && (
+          <p className="text-sm wrap-anywhere text-muted-foreground">
+            <span className="sr-only">Local: </span>
+            {event.location}
+          </p>
+        )}
+      </div>
+
+      {mode.name === "ask" ? (
+        <div
+          role="group"
+          aria-labelledby={`ask-${event.id}-${event.occurrenceDate}`}
+          className="space-y-2"
+        >
+          <p
+            id={`ask-${event.id}-${event.occurrenceDate}`}
+            className="text-sm font-medium"
+          >
+            {mode.action === "edit" ? "Editar qual?" : "Excluir qual?"}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            {SCOPES.map(({ scope, label }) => (
+              <Button
+                key={scope}
+                variant={mode.action === "delete" ? "destructive" : "outline"}
+                size="sm"
+                onClick={() => choose(scope)}
+                disabled={isPending}
+              >
+                {label}
+              </Button>
+            ))}
+            {cancel}
+          </div>
+        </div>
+      ) : mode.name === "confirm-delete" ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => remove(null)}
+            disabled={isPending}
+            autoFocus
+          >
+            Confirmar exclusão
+          </Button>
+          {cancel}
+        </div>
+      ) : (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              recurring ? setMode({ name: "ask", action: "edit" }) : edit(null)
+            }
+            disabled={isPending}
+          >
+            Editar
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              setMode(
+                recurring
+                  ? { name: "ask", action: "delete" }
+                  : { name: "confirm-delete" },
+              )
+            }
+            disabled={isPending}
+          >
+            Excluir
+          </Button>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}

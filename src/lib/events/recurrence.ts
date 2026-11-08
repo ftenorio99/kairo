@@ -1,10 +1,12 @@
-import { RRule, type Frequency } from "rrule";
+import { RRule, RRuleSet, type Frequency } from "rrule";
 
 import { addDays } from "@/lib/agenda/dates";
 
-import type { Repeat } from "./types";
+import type { EventException, Repeat } from "./types";
 
 // Recorrência dos eventos (F7, SPEC-49, ADR 0012). Único módulo que conhece a rrule.
+// As exceções da série (SPEC-50, ADR 0013) entram como EXDATE de um RRuleSet; as editadas
+// voltam a partir das próprias linhas, com o occurrenceDate original.
 // A biblioteca trabalha só com datas, em horário "flutuante": o DTSTART e o UNTIL são
 // Date.UTC da data local, sem hora, e as datas devolvidas são lidas em UTC. Assim nem a
 // hora nem o fuso do processo entram na conta; as horas vêm do evento original.
@@ -69,6 +71,59 @@ function rule(event: Recurring & { repeat: Repeat }) {
   });
 }
 
+// A regra com as datas excluídas (EXDATE), que a biblioteca pula no between, no after e
+// no before.
+function ruleSet(event: Recurring & { repeat: Repeat }, excluded: string[]) {
+  const set = new RRuleSet();
+  set.rrule(rule(event));
+  for (const date of excluded) set.exdate(toUtc(date));
+  return set;
+}
+
+// A data é uma ocorrência da regra (até o Até), sem olhar as exceções.
+function inRule(event: Recurring & { repeat: Repeat }, date: string) {
+  return rule(event).between(toUtc(date), toUtc(date), true).length > 0;
+}
+
+function cancelledDates(exceptions: EventException[]) {
+  return exceptions
+    .filter((exception) => exception.cancelled)
+    .map((exception) => exception.occurrenceDate);
+}
+
+// A ocorrência editada: os campos da exceção sobre a série, com a data original.
+function edited<T extends Recurring>(
+  event: T,
+  exception: EventException,
+): Occurrence<T> {
+  return {
+    ...event,
+    title: exception.title,
+    description: exception.description,
+    location: exception.location,
+    allDay: exception.allDay,
+    startDate: exception.startDate!,
+    startTime: exception.startTime,
+    endDate: exception.endDate!,
+    endTime: exception.endTime,
+    occurrenceDate: exception.occurrenceDate,
+  };
+}
+
+// A data é uma ocorrência válida da série: da regra, até o Até, e não cancelada. Uma
+// ocorrência editada continua valendo. Num evento sem repetição, só a data de início.
+export function isOccurrence(
+  event: Recurring,
+  date: string,
+  exceptions: EventException[] = [],
+): boolean {
+  if (!event.repeat) return date === event.startDate;
+  if (!inRule({ ...event, repeat: event.repeat }, date)) return false;
+  return !exceptions.some(
+    (exception) => exception.cancelled && exception.occurrenceDate === date,
+  );
+}
+
 // A ocorrência que começa em `start`, com a mesma duração do original (ADR 0006).
 export function occurrenceAt<T extends Recurring>(
   event: T,
@@ -85,35 +140,50 @@ export function occurrenceAt<T extends Recurring>(
 
 // Ocorrências que ocupam algum dia entre `from` e `to`, inclusive, pela sobreposição do
 // ADR 0006. Um evento sem repetição volta como ocorrência única, se ocupar o intervalo.
+// Numa série, as datas com exceção saem da regra; as editadas voltam com os próprios
+// campos e datas (mesmo movidas de outra data para dentro do intervalo), e uma exceção
+// cuja data não é mais da regra é ignorada.
 export function expandOccurrences<T extends Recurring>(
   event: T,
   from: string,
   to: string,
+  exceptions: EventException[] = [],
 ): Occurrence<T>[] {
   if (!event.repeat) {
     return event.startDate <= to && event.endDate >= from
       ? [{ ...event, occurrenceDate: event.startDate }]
       : [];
   }
+  const series = { ...event, repeat: event.repeat };
 
   // Uma ocorrência que começou até `duração` dias antes de `from` ainda o ocupa.
   const duration = daysBetween(event.startDate, event.endDate);
-  const starts = rule({ ...event, repeat: event.repeat }).between(
-    toUtc(addDays(from, -duration)),
-    toUtc(to),
-    true,
-  );
-  return starts
-    .map((start) => occurrenceAt(event, fromUtc(start)))
+  const starts = ruleSet(
+    series,
+    exceptions.map((exception) => exception.occurrenceDate),
+  ).between(toUtc(addDays(from, -duration)), toUtc(to), true);
+  const fromRule = starts.map((start) => occurrenceAt(event, fromUtc(start)));
+
+  const fromExceptions = exceptions
+    .filter(
+      (exception) =>
+        !exception.cancelled && inRule(series, exception.occurrenceDate),
+    )
+    .map((exception) => edited(event, exception));
+
+  return [...fromRule, ...fromExceptions]
     .filter(
       (occurrence) => occurrence.startDate <= to && occurrence.endDate >= from,
-    );
+    )
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
 }
 
 // Primeira ocorrência que termina em `today` ou depois (a em andamento conta), ou null.
+// As datas canceladas são puladas (SPEC-50, CA11); a data de uma editada conta pela regra.
 export function nextOccurrence<T extends Recurring>(
   event: T,
   today: string,
+  exceptions: EventException[] = [],
 ): Occurrence<T> | null {
   if (!event.repeat) {
     return event.endDate >= today
@@ -121,23 +191,24 @@ export function nextOccurrence<T extends Recurring>(
       : null;
   }
   const duration = daysBetween(event.startDate, event.endDate);
-  const start = rule({ ...event, repeat: event.repeat }).after(
-    toUtc(addDays(today, -duration)),
-    true,
-  );
+  const start = ruleSet(
+    { ...event, repeat: event.repeat },
+    cancelledDates(exceptions),
+  ).after(toUtc(addDays(today, -duration)), true);
   return start ? occurrenceAt(event, fromUtc(start)) : null;
 }
 
-// Última ocorrência da série, ou null na série sem fim.
+// Última ocorrência da série, sem as canceladas, ou null na série sem fim.
 export function lastOccurrence<T extends Recurring>(
   event: T,
+  exceptions: EventException[] = [],
 ): Occurrence<T> | null {
   if (!event.repeat) return { ...event, occurrenceDate: event.startDate };
   if (!event.repeatUntil) return null;
-  const start = rule({ ...event, repeat: event.repeat }).before(
-    toUtc(event.repeatUntil),
-    true,
-  );
+  const start = ruleSet(
+    { ...event, repeat: event.repeat },
+    cancelledDates(exceptions),
+  ).before(toUtc(event.repeatUntil), true);
   return start ? occurrenceAt(event, fromUtc(start)) : null;
 }
 

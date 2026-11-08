@@ -11,6 +11,7 @@ vi.mock("@/app/actions/tasks", () => ({
   completeTask: vi.fn(),
   reopenTask: vi.fn(),
 }));
+vi.mock("@/app/actions/events", () => ({}));
 
 const TODAY = "2026-11-10";
 
@@ -88,5 +89,20 @@ describe("WeekView", () => {
     expect(link("Ver dia")).toHaveAttribute("href", "/?dia=2026-11-16");
     expect(link("Ver mês")).toHaveAttribute("href", "/mes?dia=2026-11-16");
     expect(screen.queryByText("Hoje")).not.toBeInTheDocument();
+  });
+});
+
+// SPEC-50, CA10: os itens da semana continuam sem Editar e Excluir.
+describe("WeekView sem edição", () => {
+  it("não mostra botões nos eventos", () => {
+    render(<WeekView agenda={week("2026-11-09")} />);
+
+    expect(screen.getAllByText("Viagem").length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("button", { name: "Editar" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Excluir" }),
+    ).not.toBeInTheDocument();
   });
 });

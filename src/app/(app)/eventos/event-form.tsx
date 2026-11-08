@@ -2,7 +2,11 @@
 
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 
-import { createEvent, updateEvent } from "@/app/actions/events";
+import {
+  createEvent,
+  updateEvent,
+  updateEventOccurrence,
+} from "@/app/actions/events";
 import { RemindersField, SELECT_CLASS } from "@/components/reminders-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -34,6 +38,9 @@ type EventFormProps = {
   today: string;
   // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
   allDayTime?: string | null;
+  // Edição de uma ocorrência da série (SPEC-50): a data original e o alcance. Sem ela, a
+  // edição vale para a série inteira.
+  occurrence?: { date: string; scope: "this" | "following" };
   onDone?: () => void;
   onCancel?: () => void;
 };
@@ -43,6 +50,7 @@ export function EventForm({
   event,
   today,
   allDayTime = null,
+  occurrence,
   onDone,
   onCancel,
 }: EventFormProps) {
@@ -67,6 +75,9 @@ export function EventForm({
   );
   // Na criação, local e descrição ficam escondidos até "Mais detalhes".
   const [showDetails, setShowDetails] = useState(mode === "edit");
+
+  // "Só este" não mexe na repetição nem nos lembretes, que são da série.
+  const onlyThis = occurrence?.scope === "this";
 
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -145,10 +156,7 @@ export function EventForm({
 
     startTransition(async () => {
       try {
-        const result =
-          mode === "edit" && event
-            ? await updateEvent({ id: event.id, ...fields })
-            : await createEvent(fields);
+        const result = await save(fields);
 
         if (!result.ok) {
           setErrors(result.errors);
@@ -167,6 +175,20 @@ export function EventForm({
         setFailure(SAVE_ERROR);
       }
     });
+  }
+
+  function save(fields: Parameters<typeof createEvent>[0]) {
+    if (mode === "edit" && event && occurrence) {
+      const key = { id: event.id, occurrenceDate: occurrence.date };
+      if (occurrence.scope === "following")
+        return updateEventOccurrence({ ...key, ...fields, scope: "following" });
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { repeat, repeatUntil, reminders, ...own } = fields;
+      return updateEventOccurrence({ ...key, ...own, scope: "this" });
+    }
+    if (mode === "edit" && event)
+      return updateEvent({ id: event.id, ...fields });
+    return createEvent(fields);
   }
 
   function fieldProps(field: Field) {
@@ -276,51 +298,55 @@ export function EventForm({
         </div>
       </fieldset>
 
-      <div className="flex flex-wrap gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <Label htmlFor={`${id}-repeat`}>Repetir</Label>
-          <select
-            {...fieldProps("repeat")}
-            className={SELECT_CLASS}
-            value={repeat}
-            onChange={(change) =>
-              changeRepeat(change.target.value as Repeat | "")
-            }
-            disabled={isPending}
-          >
-            <option value="">{NO_REPEAT_LABEL}</option>
-            {REPEAT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {fieldError("repeat")}
-        </div>
-        {repeat && (
+      {!onlyThis && (
+        <div className="flex flex-wrap gap-3">
           <div className="min-w-0 flex-1 space-y-1">
-            <Label htmlFor={`${id}-repeatUntil`}>Até</Label>
-            <Input
-              {...fieldProps("repeatUntil")}
-              type="date"
-              value={repeatUntil}
-              onChange={(change) => setRepeatUntil(change.target.value)}
-              readOnly={isPending}
-            />
-            {fieldError("repeatUntil")}
+            <Label htmlFor={`${id}-repeat`}>Repetir</Label>
+            <select
+              {...fieldProps("repeat")}
+              className={SELECT_CLASS}
+              value={repeat}
+              onChange={(change) =>
+                changeRepeat(change.target.value as Repeat | "")
+              }
+              disabled={isPending}
+            >
+              <option value="">{NO_REPEAT_LABEL}</option>
+              {REPEAT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {fieldError("repeat")}
           </div>
-        )}
-      </div>
+          {repeat && (
+            <div className="min-w-0 flex-1 space-y-1">
+              <Label htmlFor={`${id}-repeatUntil`}>Até</Label>
+              <Input
+                {...fieldProps("repeatUntil")}
+                type="date"
+                value={repeatUntil}
+                onChange={(change) => setRepeatUntil(change.target.value)}
+                readOnly={isPending}
+              />
+              {fieldError("repeatUntil")}
+            </div>
+          )}
+        </div>
+      )}
 
-      <RemindersField
-        id={`${id}-reminders`}
-        timed={!allDay}
-        allDayTime={allDayTime}
-        value={reminders}
-        onChange={setReminders}
-        disabled={isPending}
-        error={errors.reminders?.[0]}
-      />
+      {!onlyThis && (
+        <RemindersField
+          id={`${id}-reminders`}
+          timed={!allDay}
+          allDayTime={allDayTime}
+          value={reminders}
+          onChange={setReminders}
+          disabled={isPending}
+          error={errors.reminders?.[0]}
+        />
+      )}
 
       {showDetails && (
         <>

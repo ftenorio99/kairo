@@ -13,6 +13,7 @@ import {
 import { getDb } from "@/db";
 import {
   event,
+  eventException,
   reminder,
   reminderDelivery,
   task,
@@ -20,6 +21,7 @@ import {
 } from "@/db/schema";
 import { addDays } from "@/lib/agenda/dates";
 import { expandOccurrences } from "@/lib/events/recurrence";
+import { loadExceptions } from "@/lib/events/service";
 import { logError } from "@/lib/log/log-error";
 import { defaultSend, sendPushToUser } from "@/lib/push/service";
 import type { SendFn, SendResult } from "@/lib/push/types";
@@ -27,6 +29,8 @@ import { todayInSaoPaulo } from "@/lib/tasks/format";
 
 import { computeDueAt } from "./due";
 import { buildReminderPayload, type ReminderItem } from "./payload";
+import { DAY_BEFORE } from "./options";
+import { reminderScheduleError } from "./schema";
 
 // Agendador dos lembretes (SPEC-26, ADR 0011). Cada verificação procura os lembretes cujo
 // horário já chegou e ainda não têm linha no log de envio, e envia os que estão com menos
@@ -71,9 +75,22 @@ export function deliveryStatus(result: SendResult): DeliveryStatus {
 }
 
 // Um candidato por ocorrência que começa na janela: os eventos comuns pela start_date, e as
-// séries pelas ocorrências, cada uma com a própria data (SPEC-49, CA8).
+// séries pelas ocorrências, cada uma com a própria data (SPEC-49, CA8). As exceções da série
+// valem (SPEC-50, CA8): a cancelada não gera candidato, e a editada usa a própria data, hora,
+// título e local, mesmo movida de fora da janela para dentro dela.
 async function eventCandidates(from: string, to: string): Promise<Candidate[]> {
-  const rows = await getDb()
+  const db = getDb();
+  const editedInWindow = db
+    .select({ eventId: eventException.eventId })
+    .from(eventException)
+    .where(
+      and(
+        isNull(eventException.deletedAt),
+        eq(eventException.cancelled, false),
+        between(eventException.startDate, from, to),
+      ),
+    );
+  const rows = await db
     .select({ reminder, event, allDayTime: userPreference.allDayReminderTime })
     .from(reminder)
     .innerJoin(event, eq(reminder.eventId, event.id))
@@ -87,34 +104,57 @@ async function eventCandidates(from: string, to: string): Promise<Candidate[]> {
           and(isNull(event.repeat), between(event.startDate, from, to)),
           and(
             isNotNull(event.repeat),
-            lte(event.startDate, to),
-            or(isNull(event.repeatUntil), gte(event.repeatUntil, from)),
+            or(
+              and(
+                lte(event.startDate, to),
+                or(isNull(event.repeatUntil), gte(event.repeatUntil, from)),
+              ),
+              inArray(event.id, editedInWindow),
+            ),
           ),
         ),
       ),
     );
 
-  return rows.flatMap((row) => {
-    const starts = row.event.repeat
-      ? expandOccurrences(row.event, from, to)
-          .map((occurrence) => occurrence.occurrenceDate)
-          .filter((start) => start >= from && start <= to)
-      : [row.event.startDate];
+  const exceptions = await loadExceptions(db, [
+    ...new Set(
+      rows.filter((row) => row.event.repeat).map((row) => row.event.id),
+    ),
+  ]);
 
-    return starts.map((start) => ({
-      reminderId: row.reminder.id,
-      userId: row.reminder.userId,
-      offsetMinutes: row.reminder.offsetMinutes,
-      allDayTime: row.allDayTime,
-      savedAt: latest(row.reminder.updatedAt, row.event.updatedAt),
-      item: {
-        kind: "event" as const,
-        title: row.event.title,
-        date: start,
-        time: row.event.startTime,
-        location: row.event.location,
-      },
-    }));
+  return rows.flatMap((row) => {
+    const occurrences = row.event.repeat
+      ? expandOccurrences(
+          row.event,
+          from,
+          to,
+          exceptions.get(row.event.id) ?? [],
+        ).filter((item) => item.startDate >= from && item.startDate <= to)
+      : [row.event];
+
+    return occurrences
+      .filter(
+        // Uma ocorrência editada pode ter mudado de com hora para dia inteiro, ou o contrário.
+        (item) =>
+          reminderScheduleError([row.reminder.offsetMinutes ?? DAY_BEFORE], {
+            hasDate: true,
+            timed: item.startTime !== null,
+          }) === null,
+      )
+      .map((item) => ({
+        reminderId: row.reminder.id,
+        userId: row.reminder.userId,
+        offsetMinutes: row.reminder.offsetMinutes,
+        allDayTime: row.allDayTime,
+        savedAt: latest(row.reminder.updatedAt, row.event.updatedAt),
+        item: {
+          kind: "event" as const,
+          title: item.title,
+          date: item.startDate,
+          time: item.startTime,
+          location: item.location,
+        },
+      }));
   });
 }
 

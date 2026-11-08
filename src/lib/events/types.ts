@@ -6,6 +6,27 @@ export type { ActionResult } from "@/lib/tasks/types";
 export const REPEAT_VALUES = ["daily", "weekly", "monthly", "yearly"] as const;
 export type Repeat = (typeof REPEAT_VALUES)[number];
 
+// Alcance de uma edição ou exclusão numa ocorrência de série (F7, SPEC-50): "this" é só a
+// ocorrência, "following" é ela e as seguintes, "all" é a série inteira.
+export const OCCURRENCE_SCOPES = ["this", "following", "all"] as const;
+export type OccurrenceScope = (typeof OCCURRENCE_SCOPES)[number];
+
+// Exceção de uma série (ADR 0013): a ocorrência da data original `occurrenceDate`, cancelada
+// ou com os próprios campos. Na cancelada, os campos são null. Horas em "HH:MM".
+export type EventException = {
+  occurrenceDate: string;
+  cancelled: boolean;
+  title: string | null;
+  description: string | null;
+  location: string | null;
+  allDay: boolean;
+  startDate: string | null;
+  startTime: string | null;
+  endDate: string | null;
+  endTime: string | null;
+  updatedAt: Date;
+};
+
 // Evento como as telas recebem: datas em "AAAA-MM-DD" e horas em "HH:MM", locais.
 // Sem hora, é de dia inteiro, e endDate é o último dia (docs/adr/0006-modelo-de-horario-dos-eventos.md).
 // O nome evita confusão com o Event do DOM.

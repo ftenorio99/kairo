@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { getDayAgenda } from "@/app/actions/agenda";
+import { getReminderSettings } from "@/app/actions/reminders";
 
 import { AppHeader } from "@/app/agenda/app-header";
 import { DayView } from "@/app/agenda/day-view";
@@ -25,9 +26,11 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
 
 async function Day({ searchParams }: { searchParams: SearchParams }) {
   const value = (await searchParams)[DAY_PARAM];
-  const result = await getDayAgenda({
-    date: typeof value === "string" ? value : undefined,
-  });
+  // Os Ajustes do lembrete "no dia anterior" vão para o formulário de evento (SPEC-50).
+  const [result, settings] = await Promise.all([
+    getDayAgenda({ date: typeof value === "string" ? value : undefined }),
+    getReminderSettings(),
+  ]);
 
   if (!result.ok) {
     return (
@@ -36,5 +39,10 @@ async function Day({ searchParams }: { searchParams: SearchParams }) {
       </p>
     );
   }
-  return <DayView agenda={result.data} />;
+  return (
+    <DayView
+      agenda={result.data}
+      allDayTime={settings.ok ? settings.data.allDayTime : null}
+    />
+  );
 }
