@@ -1,7 +1,7 @@
 # SPEC-71: Captura rápida e caixa de entrada
 
 **Issue:** #71 · **PRD:** F13 (item 20 do fatiamento, M7) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-09
+**Status:** aprovada · **Atualizada em:** 2026-11-09
 
 ## Contexto
 
@@ -119,3 +119,4 @@ Em qualquer tela logada, o usuário digita um título, aperta Enter e a tarefa �
 ## Histórico
 
 - 2026-11-09: criação.
+- 2026-11-09: aprovada.
