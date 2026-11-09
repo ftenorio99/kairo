@@ -1,3 +1,4 @@
+import type { CalendarEvent } from "@/lib/events/types";
 import type { TaskList } from "@/lib/lists/types";
 import type { Task } from "@/lib/tasks/types";
 
@@ -7,3 +8,14 @@ import type { Task } from "@/lib/tasks/types";
 export type ApiTask = Omit<Task, "reminders"> & { deletedAt: Date | null };
 
 export type ApiTaskList = TaskList & { deletedAt: Date | null };
+
+// Tarefa numa resposta com intervalo (SPEC-80): as reais com virtual false e as ocorrências
+// futuras das recorrentes, calculadas, com virtual true.
+export type ApiTaskOccurrence = ApiTask & { virtual: boolean };
+
+// Ocorrência de evento (SPEC-80): identificada por (id da série, occurrenceDate), com os
+// campos da ocorrência já com a edição "só este". deletedAt é o do evento excluído ou o
+// updatedAt da exceção que cancelou a ocorrência.
+export type ApiEvent = Omit<CalendarEvent, "reminders"> & {
+  deletedAt: Date | null;
+};

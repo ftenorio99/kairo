@@ -15,3 +15,37 @@ export function parseSince(searchParams: URLSearchParams): SinceResult {
   if (Number.isNaN(since.getTime())) return { ok: false };
   return { ok: true, since };
 }
+
+// Intervalo de datas da API de leitura (SPEC-80, ADR 0016): "inicio" e "fim" em AAAA-MM-DD,
+// datas locais (America/Sao_Paulo), inclusivas, com fim a partir de inicio e no máximo
+// 366 dias depois. O z.iso.date recusa datas que não existem, como 2026-02-30.
+const dateSchema = z.iso.date();
+
+export const MAX_RANGE_DAYS = 366;
+
+export type DateRange = { from: string; to: string };
+
+export type RangeResult = { ok: true; range: DateRange | null } | { ok: false };
+
+function daysFrom(from: string, to: string) {
+  return (
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+    86_400_000
+  );
+}
+
+export function parseRange(
+  searchParams: URLSearchParams,
+  { required }: { required: boolean },
+): RangeResult {
+  const from = searchParams.get("inicio");
+  const to = searchParams.get("fim");
+  if (from === null && to === null) {
+    return required ? { ok: false } : { ok: true, range: null };
+  }
+  if (!dateSchema.safeParse(from).success) return { ok: false };
+  if (!dateSchema.safeParse(to).success) return { ok: false };
+  const days = daysFrom(from!, to!);
+  if (days < 0 || days > MAX_RANGE_DAYS) return { ok: false };
+  return { ok: true, range: { from: from!, to: to! } };
+}
