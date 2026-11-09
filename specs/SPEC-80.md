@@ -1,7 +1,7 @@
 # SPEC-80: API de leitura: endpoint de eventos e ocorrências expandidas
 
 **Issue:** #80 · **PRD:** F20 (item 27 do fatiamento, M6) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-09
+**Status:** aprovada · **Atualizada em:** 2026-11-09
 
 ## Contexto
 
@@ -164,3 +164,4 @@ Item de evento: `{ id, title, description, location, allDay, startDate, startTim
 ## Histórico
 
 - 2026-11-09: criação.
+- 2026-11-09: aprovada.
