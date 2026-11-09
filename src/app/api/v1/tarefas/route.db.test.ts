@@ -5,6 +5,8 @@ import { user } from "@/db/schema";
 import { createApiToken } from "@/lib/api-tokens/service";
 import { createList } from "@/lib/lists/service";
 import { completeTask, createTask } from "@/lib/tasks/service";
+import { addDays } from "@/lib/agenda/dates";
+import { todayInSaoPaulo } from "@/lib/tasks/format";
 import { resetAuthTables } from "@/test/db";
 
 import { GET } from "./route";
@@ -142,5 +144,54 @@ describe("GET /api/v1/tarefas", () => {
       error: "unauthorized",
       message: "Token de API ausente ou inválido.",
     });
+  });
+
+  // SPEC-80, CA2.
+  it.each([
+    ["?inicio=2026-11-09"],
+    ["?fim=2026-11-09"],
+    ["?inicio=2026-11-10&fim=2026-11-09"],
+  ])("responde 400 com o intervalo %s", async (query) => {
+    const response = await get(query, token);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "invalid_request",
+      message:
+        "Os parâmetros inicio e fim precisam ser datas AAAA-MM-DD, com fim a partir de inicio e até 366 dias depois.",
+    });
+  });
+
+  // SPEC-80, CA9.
+  it("com inicio e fim, acrescenta as ocorrências virtuais", async () => {
+    const today = todayInSaoPaulo();
+    const weekly = await createTask(OWNER, {
+      title: "Semanal",
+      dueDate: today,
+      repeat: "weekly",
+    });
+
+    const response = await get(
+      `?inicio=${today}&fim=${addDays(today, 27)}`,
+      token,
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(Object.keys(body).sort()).toEqual(["data", "syncedAt"]);
+    expect(
+      body.data.map(
+        (task: { id: string; dueDate: string; virtual: boolean }) => [
+          task.id,
+          task.dueDate,
+          task.virtual,
+        ],
+      ),
+    ).toEqual([
+      [weekly.id, today, false],
+      [weekly.id, addDays(today, 7), true],
+      [weekly.id, addDays(today, 14), true],
+      [weekly.id, addDays(today, 21), true],
+    ]);
   });
 });

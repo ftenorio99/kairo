@@ -138,16 +138,71 @@ export function occurrenceAt<T extends Recurring>(
   };
 }
 
+// Ocorrência que pode estar cancelada ("só este"): cancelledAt é o updatedAt da exceção
+// que a cancelou, ou null na ocorrência ativa. Só a API de leitura pede (SPEC-80).
+export type CancellableOccurrence<T extends Recurring> = Occurrence<T> & {
+  cancelledAt: Date | null;
+};
+
 // Ocorrências que ocupam algum dia entre `from` e `to`, inclusive, pela sobreposição do
 // ADR 0006. Um evento sem repetição volta como ocorrência única, se ocupar o intervalo.
 // Numa série, as datas com exceção saem da regra; as editadas voltam com os próprios
 // campos e datas (mesmo movidas de outra data para dentro do intervalo), e uma exceção
-// cuja data não é mais da regra é ignorada.
+// cuja data não é mais da regra é ignorada. Com `includeCancelled`, as datas canceladas
+// que são da regra voltam também, com o cancelledAt preenchido (SPEC-80); as telas e o
+// agendador não pedem isso.
+export function expandOccurrences<T extends Recurring>(
+  event: T,
+  from: string,
+  to: string,
+  exceptions?: EventException[],
+): Occurrence<T>[];
+export function expandOccurrences<T extends Recurring>(
+  event: T,
+  from: string,
+  to: string,
+  exceptions: EventException[],
+  options: { includeCancelled: true },
+): CancellableOccurrence<T>[];
 export function expandOccurrences<T extends Recurring>(
   event: T,
   from: string,
   to: string,
   exceptions: EventException[] = [],
+  options: { includeCancelled?: boolean } = {},
+): Occurrence<T>[] | CancellableOccurrence<T>[] {
+  const active = activeOccurrences(event, from, to, exceptions);
+  if (!options.includeCancelled) return active;
+  if (!event.repeat) return active.map(withCancelledAt(null));
+  const series = { ...event, repeat: event.repeat };
+  const cancelled = exceptions
+    .filter(
+      (exception) =>
+        exception.cancelled && inRule(series, exception.occurrenceDate),
+    )
+    .map((exception) => ({
+      ...occurrenceAt(event, exception.occurrenceDate),
+      cancelledAt: exception.updatedAt,
+    }))
+    .filter(
+      (occurrence) => occurrence.startDate <= to && occurrence.endDate >= from,
+    );
+  return [...active.map(withCancelledAt(null)), ...cancelled].sort((a, b) =>
+    a.startDate.localeCompare(b.startDate),
+  );
+}
+
+function withCancelledAt(cancelledAt: Date | null) {
+  return <T extends Recurring>(
+    occurrence: Occurrence<T>,
+  ): CancellableOccurrence<T> => ({ ...occurrence, cancelledAt });
+}
+
+function activeOccurrences<T extends Recurring>(
+  event: T,
+  from: string,
+  to: string,
+  exceptions: EventException[],
 ): Occurrence<T>[] {
   if (!event.repeat) {
     return event.startDate <= to && event.endDate >= from
@@ -229,6 +284,29 @@ export function nextRepeatDate(
     until: rule.repeatUntil ? toUtc(rule.repeatUntil) : null,
   }).after(toUtc(from), true);
   return start ? fromUtc(start) : null;
+}
+
+// Datas futuras de uma tarefa recorrente aberta dentro de [from, to], inclusive (SPEC-80):
+// as da regra que parte de `due`, depois de `due`, não antes de `today` e até o Até. É a
+// mesma conta do nextRepeatDate, repetida: a primeira data, quando cai no intervalo, é a
+// que a próxima tarefa vai ter ao concluir a atual.
+export function repeatDatesBetween(
+  rule: { repeat: Repeat; repeatUntil: string | null },
+  due: string,
+  today: string,
+  from: string,
+  to: string,
+): string[] {
+  const dayAfterDue = addDays(due, 1);
+  const start = [dayAfterDue, today, from].reduce((a, b) => (a > b ? a : b));
+  if (start > to) return [];
+  return new RRule({
+    freq: FREQUENCY[rule.repeat],
+    dtstart: toUtc(due),
+    until: rule.repeatUntil ? toUtc(rule.repeatUntil) : null,
+  })
+    .between(toUtc(start), toUtc(to), true)
+    .map(fromUtc);
 }
 
 type Span = {

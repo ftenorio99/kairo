@@ -6,7 +6,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 export type ApiErrorCode = "unauthorized" | "invalid_request" | "rate_limited";
 
-export function apiOk<T>(body: { data: T[]; syncedAt: Date }): Response {
+// Campos extras do envelope (como o changedEventIds dos eventos, SPEC-80) ficam entre o
+// data e o syncedAt.
+export function apiOk<T>(
+  body: { data: T[]; syncedAt: Date } & Record<string, unknown>,
+): Response {
   return Response.json(body, { status: 200, headers: NO_STORE });
 }
 
@@ -46,4 +50,11 @@ export function rateLimited(
 
 export function invalidSince(): Response {
   return apiError(400, "invalid_request", INVALID_SINCE_MESSAGE);
+}
+
+export const INVALID_RANGE_MESSAGE =
+  "Os parâmetros inicio e fim precisam ser datas AAAA-MM-DD, com fim a partir de inicio e até 366 dias depois.";
+
+export function invalidRange(): Response {
+  return apiError(400, "invalid_request", INVALID_RANGE_MESSAGE);
 }

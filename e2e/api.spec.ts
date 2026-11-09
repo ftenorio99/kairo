@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { addDays } from "@/lib/agenda/dates";
+import { todayInSaoPaulo } from "@/lib/tasks/format";
+
 import { createList, createTask, openTask, uniqueTitle } from "./helpers";
 
 // SPEC-70: a API de leitura com um token gerado em /ajustes, chamada sem o cookie de
@@ -120,6 +123,135 @@ test("lê listas e tarefas pela API com o token de /ajustes", async ({
   await expect(tokenRow(page, tokenName)).toHaveCount(0);
   const revoked = await api.get("/api/v1/listas", { headers: auth });
   expect(revoked.status()).toBe(401);
+
+  await api.dispose();
+});
+
+// SPEC-80: eventos com ocorrências expandidas e tarefas recorrentes com as datas futuras.
+test("lê as ocorrências dos eventos e das tarefas recorrentes pela API", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const today = todayInSaoPaulo();
+  const range = { inicio: today, fim: addDays(today, 27) };
+  const tokenName = uniqueTitle("App de agenda");
+  const eventTitle = uniqueTitle("Aula da API");
+  const taskTitle = uniqueTitle("Rotina da API");
+
+  const token = await generateToken(page, tokenName);
+
+  await page.goto("/eventos");
+  const eventForm = page.getByRole("region", { name: "Novo evento" });
+  await eventForm.getByLabel("Título").fill(eventTitle);
+  await eventForm.getByRole("checkbox", { name: "Dia inteiro" }).click();
+  await eventForm.getByLabel("Data de início").fill(today);
+  await eventForm
+    .getByLabel("Repetir", { exact: true })
+    .selectOption({ label: "Toda semana" });
+  await eventForm
+    .getByRole("button", { name: "Adicionar", exact: true })
+    .click();
+  await expect(eventForm.getByLabel("Título")).toHaveValue("");
+
+  await page.goto("/tarefas");
+  const taskForm = page.getByRole("region", { name: "Nova tarefa" });
+  await taskForm.getByLabel("Título").fill(taskTitle);
+  await taskForm.getByRole("button", { name: "Mais detalhes" }).click();
+  await taskForm.getByLabel("Data").fill(today);
+  await taskForm.getByLabel("Repetir", { exact: true }).selectOption("weekly");
+  await taskForm
+    .getByRole("button", { name: "Adicionar", exact: true })
+    .click();
+  await expect(openTask(page, taskTitle)).toBeVisible();
+
+  // Sem storageState: nenhuma chamada abaixo leva o cookie de sessão.
+  const api = await playwright.request.newContext({ baseURL });
+  const auth = { authorization: `Bearer ${token}` };
+
+  // CA1: sem token, 401; e a API só lê.
+  const anonymous = await api.get("/api/v1/eventos", { params: range });
+  expect(anonymous.status()).toBe(401);
+  expect(anonymous.headers()["www-authenticate"]).toBe("Bearer");
+  const post = await api.post("/api/v1/eventos", { headers: auth });
+  expect(post.status()).toBe(405);
+
+  // CA3: uma ocorrência por semana do intervalo.
+  const events = await api.get("/api/v1/eventos", {
+    headers: auth,
+    params: range,
+  });
+  expect(events.status()).toBe(200);
+  const eventsBody = await events.json();
+  expect(eventsBody.changedEventIds).toBeNull();
+  const occurrences = eventsBody.data.filter(
+    (item: Item) => item.title === eventTitle,
+  );
+  expect(occurrences.map((item: Item) => item.occurrenceDate)).toEqual(
+    [0, 7, 14, 21].map((days) => addDays(today, days)),
+  );
+  expect(occurrences[0]).toMatchObject({
+    allDay: true,
+    repeat: "weekly",
+    deletedAt: null,
+  });
+  expect(occurrences[0]).not.toHaveProperty("reminders");
+
+  // CA4: "só este" na semana seguinte; o syncedAt como desde traz a cancelada.
+  const dayItems = page.getByRole("region", { name: "Itens do dia" });
+  const dayItem = dayItems
+    .getByRole("listitem")
+    .filter({ hasText: eventTitle });
+  await page.goto(`/?dia=${addDays(today, 7)}`);
+  await dayItem.getByRole("button", { name: "Excluir" }).click();
+  await dayItem.getByRole("button", { name: "Só este" }).click();
+  await expect(dayItems.getByText(eventTitle)).toHaveCount(0);
+
+  const changed = await api.get("/api/v1/eventos", {
+    headers: auth,
+    params: { ...range, desde: eventsBody.syncedAt },
+  });
+  expect(changed.status()).toBe(200);
+  const changedBody = await changed.json();
+  const seriesId = occurrences[0].id;
+  expect(changedBody.changedEventIds).toEqual([seriesId]);
+  expect(
+    changedBody.data.map((item: Item) => [
+      item.occurrenceDate,
+      item.deletedAt === null,
+    ]),
+  ).toEqual([
+    [today, true],
+    [addDays(today, 7), false],
+    [addDays(today, 14), true],
+    [addDays(today, 21), true],
+  ]);
+
+  // CA9: a tarefa semanal com as três semanas seguintes como virtuais.
+  const tasks = await api.get("/api/v1/tarefas", {
+    headers: auth,
+    params: range,
+  });
+  expect(tasks.status()).toBe(200);
+  const mine = (await tasks.json()).data.filter(
+    (item: Item) => item.title === taskTitle,
+  );
+  expect(mine.map((item: Item) => [item.dueDate, item.virtual])).toEqual([
+    [today, false],
+    [addDays(today, 7), true],
+    [addDays(today, 14), true],
+    [addDays(today, 21), true],
+  ]);
+
+  // Revoga o token no fim.
+  await page.goto("/ajustes");
+  await tokenRow(page, tokenName)
+    .getByRole("button", { name: "Revogar" })
+    .click();
+  await tokenRow(page, tokenName)
+    .getByRole("button", { name: "Confirmar revogação" })
+    .click();
+  await expect(tokenRow(page, tokenName)).toHaveCount(0);
 
   await api.dispose();
 });
