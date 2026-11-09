@@ -422,13 +422,9 @@ export async function listEventsForApi(
     .orderBy(asc(event.id));
   const exceptions = await loadExceptions(db, seriesIds(rows));
   const data = rows.flatMap((row) =>
-    expandOccurrences(
-      toEvent(row),
-      from,
-      to,
-      exceptions.get(row.id) ?? [],
-      { includeCancelled: true },
-    ).map((occurrence) =>
+    expandOccurrences(toEvent(row), from, to, exceptions.get(row.id) ?? [], {
+      includeCancelled: true,
+    }).map((occurrence) =>
       toApiEvent(occurrence, row.deletedAt ?? occurrence.cancelledAt),
     ),
   );

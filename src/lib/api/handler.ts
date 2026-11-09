@@ -22,9 +22,7 @@ export type ApiQuery = {
 
 // O que a consulta devolve: só os itens ou, com campos extras no envelope (como o
 // changedEventIds dos eventos), os itens e os extras.
-export type ApiResult<T> =
-  | T[]
-  | { data: T[]; extra: Record<string, unknown> };
+export type ApiResult<T> = T[] | { data: T[]; extra: Record<string, unknown> };
 
 // Como a rota trata o intervalo "inicio"/"fim" (SPEC-80): "none" ignora os parâmetros,
 // "optional" aceita os dois ou nenhum, "required" exige os dois.
@@ -57,7 +55,11 @@ export function apiRoute<T>(
     }
 
     const syncedAt = await databaseNow();
-    const result = await fn({ userId: auth.userId, since: params.since, range });
+    const result = await fn({
+      userId: auth.userId,
+      since: params.since,
+      range,
+    });
     if (Array.isArray(result)) return apiOk({ data: result, syncedAt });
     return apiOk({ data: result.data, ...result.extra, syncedAt });
   };

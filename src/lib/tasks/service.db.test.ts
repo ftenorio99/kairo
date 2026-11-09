@@ -781,7 +781,7 @@ describe("listTasksForApi com intervalo", () => {
       ]);
   });
 
-  function virtuals(items: { virtual: boolean }[]) {
+  function virtuals<T extends { virtual: boolean }>(items: T[]): T[] {
     return items.filter((item) => item.virtual);
   }
 
@@ -879,7 +879,7 @@ describe("listTasksForApi com intervalo", () => {
     // A concluída perde a regra; a nova tarefa aberta, com o mês seguinte, cai fora do intervalo.
     expect(found.filter(([title]) => title === "Concluída")).toEqual([]);
     expect(
-      found.filter(([title]) => ["Excluída", "Sem regra"].includes(title)),
+      found.filter(([title]) => ["Excluída", "Sem regra"].includes(title!)),
     ).toEqual([]);
     expect(virtuals(items).map((item) => item.dueDate)).toEqual(
       [...virtuals(items).map((item) => item.dueDate)].sort(),

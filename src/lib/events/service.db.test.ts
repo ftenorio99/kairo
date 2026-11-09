@@ -1060,6 +1060,7 @@ describe("serviço de eventos", () => {
       const created = await updateEventOccurrence(OWNER, {
         ...timed("Reunião nova", "2026-11-16", "14:00", "2026-11-16", "15:00"),
         repeat: "weekly",
+        repeatUntil: null,
         id: series.id,
         occurrenceDate: "2026-11-16",
         scope: "following",
