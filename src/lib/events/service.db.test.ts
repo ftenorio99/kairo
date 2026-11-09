@@ -12,6 +12,7 @@ import {
   deleteEventOccurrence,
   getEvent,
   listEvents,
+  listEventsForApi,
   listEventsInRange,
   updateEvent,
   updateEventOccurrence,
@@ -842,6 +843,317 @@ describe("serviço de eventos", () => {
         today: TODAY,
       });
       expect(listed.occurrenceDate).toBe("2026-11-23");
+    });
+  });
+
+  // SPEC-80: ocorrências para a API de leitura.
+  describe("listEventsForApi", () => {
+    const RANGE = { from: "2026-11-09", to: "2026-11-22" };
+    const meeting = timed(
+      "Reunião",
+      "2026-11-02",
+      "10:00",
+      "2026-11-02",
+      "11:00",
+    );
+
+    // Recua todos os eventos e exceções em uma hora e devolve um "desde" no meio do caminho:
+    // o que for escrito depois disso conta como alterado.
+    async function sinceNow() {
+      const db = getDb();
+      await db
+        .update(event)
+        .set({ updatedAt: sql`${event.updatedAt} - interval '1 hour'` });
+      await db.update(eventException).set({
+        updatedAt: sql`${eventException.updatedAt} - interval '1 hour'`,
+      });
+      return new Date(Date.now() - 30 * 60_000);
+    }
+
+    function rows(data: { occurrenceDate: string; title: string }[]) {
+      return data.map((item) => [item.occurrenceDate, item.title]);
+    }
+
+    it("CA3: sem desde, devolve as ocorrências ativas no intervalo, com os 15 campos", async () => {
+      const series = await createEvent(OWNER, {
+        ...meeting,
+        repeat: "weekly",
+        reminders: [15],
+      });
+      await createEvent(
+        OWNER,
+        timed("Consulta", "2026-11-12", "08:00", "2026-11-12", "09:00"),
+      );
+      await createEvent(OWNER, allDay("Viagem", "2026-11-07", "2026-11-10"));
+      await createEvent(OWNER, allDay("Fora", "2026-11-23", "2026-11-23"));
+      const daily = await createEvent(OWNER, {
+        ...allDay("Remédio", "2026-11-20", "2026-11-20"),
+        repeat: "daily",
+      });
+      await deleteEventOccurrence(OWNER, {
+        id: series.id,
+        occurrenceDate: "2026-11-16",
+        scope: "this",
+      });
+      // A ocorrência de 30/11 é movida para dentro do intervalo.
+      await updateEventOccurrence(OWNER, {
+        ...timed(
+          "Reunião adiantada",
+          "2026-11-21",
+          "15:00",
+          "2026-11-21",
+          "16:00",
+        ),
+        id: series.id,
+        occurrenceDate: "2026-11-30",
+        scope: "this",
+      });
+      await createEvent(
+        OTHER,
+        timed("Do outro", "2026-11-12", "08:00", "2026-11-12", "09:00"),
+      );
+
+      const { data, changedEventIds } = await listEventsForApi(
+        OWNER,
+        null,
+        RANGE,
+      );
+
+      expect(changedEventIds).toBeNull();
+      expect(rows(data)).toEqual([
+        ["2026-11-07", "Viagem"],
+        ["2026-11-09", "Reunião"],
+        ["2026-11-12", "Consulta"],
+        ["2026-11-20", "Remédio"],
+        ["2026-11-21", "Remédio"],
+        ["2026-11-22", "Remédio"],
+        ["2026-11-30", "Reunião adiantada"],
+      ]);
+      expect(data.every((item) => item.deletedAt === null)).toBe(true);
+
+      const moved = data.find((item) => item.title === "Reunião adiantada")!;
+      expect(Object.keys(moved).sort()).toEqual([
+        "allDay",
+        "createdAt",
+        "deletedAt",
+        "description",
+        "endDate",
+        "endTime",
+        "id",
+        "location",
+        "occurrenceDate",
+        "repeat",
+        "repeatUntil",
+        "startDate",
+        "startTime",
+        "title",
+        "updatedAt",
+      ]);
+      expect(moved).toMatchObject({
+        id: series.id,
+        allDay: false,
+        startDate: "2026-11-21",
+        startTime: "15:00",
+        endDate: "2026-11-21",
+        endTime: "16:00",
+        repeat: "weekly",
+        repeatUntil: null,
+        occurrenceDate: "2026-11-30",
+      });
+      expect(data.filter((item) => item.id === daily.id)).toHaveLength(3);
+    });
+
+    it("CA4: com desde, traz os alterados, as canceladas e os excluídos com deletedAt", async () => {
+      const series = await createEvent(OWNER, { ...meeting, repeat: "weekly" });
+      const untouched = await createEvent(
+        OWNER,
+        timed("Parada", "2026-11-12", "08:00", "2026-11-12", "09:00"),
+      );
+      const edited = await createEvent(
+        OWNER,
+        timed("Consulta", "2026-11-13", "08:00", "2026-11-13", "09:00"),
+      );
+      const removed = await createEvent(
+        OWNER,
+        allDay("Feriado", "2026-11-20", "2026-11-20"),
+      );
+      const farAway = await createEvent(
+        OWNER,
+        allDay("Longe", "2027-03-01", "2027-03-01"),
+      );
+      const other = await createEvent(
+        OTHER,
+        allDay("Do outro", "2026-11-12", "2026-11-12"),
+      );
+      const since = await sinceNow();
+
+      await deleteEventOccurrence(OWNER, {
+        id: series.id,
+        occurrenceDate: "2026-11-16",
+        scope: "this",
+      });
+      await updateEvent(
+        OWNER,
+        edited.id,
+        timed(
+          "Consulta remarcada",
+          "2026-11-14",
+          "08:00",
+          "2026-11-14",
+          "09:00",
+        ),
+      );
+      const deleted = await deleteEvent(OWNER, removed.id);
+      await deleteEvent(OWNER, farAway.id);
+      await deleteEvent(OTHER, other.id);
+
+      const { data, changedEventIds } = await listEventsForApi(
+        OWNER,
+        since,
+        RANGE,
+      );
+
+      expect([...changedEventIds!].sort()).toEqual(
+        [series.id, edited.id, removed.id, farAway.id].sort(),
+      );
+      expect(changedEventIds).not.toContain(untouched.id);
+      expect(rows(data)).toEqual([
+        ["2026-11-09", "Reunião"],
+        ["2026-11-14", "Consulta remarcada"],
+        ["2026-11-16", "Reunião"],
+        ["2026-11-20", "Feriado"],
+      ]);
+      const [exception] = await getDb()
+        .select()
+        .from(eventException)
+        .where(eq(eventException.eventId, series.id));
+      const byDate = new Map(data.map((item) => [item.occurrenceDate, item]));
+      expect(byDate.get("2026-11-09")!.deletedAt).toBeNull();
+      expect(byDate.get("2026-11-14")!.deletedAt).toBeNull();
+      expect(byDate.get("2026-11-16")!.deletedAt).toEqual(exception.updatedAt);
+      const [removedRow] = await getDb()
+        .select()
+        .from(event)
+        .where(eq(event.id, removed.id));
+      expect(byDate.get("2026-11-20")!.deletedAt).toEqual(removedRow.deletedAt);
+      expect(deleted).not.toBeNull();
+    });
+
+    it("CA4: um evento excluído traz todas as ocorrências do intervalo com deletedAt", async () => {
+      const series = await createEvent(OWNER, { ...meeting, repeat: "weekly" });
+      const since = await sinceNow();
+      await deleteEvent(OWNER, series.id);
+
+      const { data } = await listEventsForApi(OWNER, since, RANGE);
+
+      expect(rows(data)).toEqual([
+        ["2026-11-09", "Reunião"],
+        ["2026-11-16", "Reunião"],
+      ]);
+      expect(data.every((item) => item.deletedAt !== null)).toBe(true);
+    });
+
+    it("CA5: a divisão este e os próximos traz as duas séries", async () => {
+      const series = await createEvent(OWNER, { ...meeting, repeat: "weekly" });
+      const since = await sinceNow();
+
+      const created = await updateEventOccurrence(OWNER, {
+        ...timed("Reunião nova", "2026-11-16", "14:00", "2026-11-16", "15:00"),
+        repeat: "weekly",
+        id: series.id,
+        occurrenceDate: "2026-11-16",
+        scope: "following",
+      });
+
+      const { data, changedEventIds } = await listEventsForApi(
+        OWNER,
+        since,
+        RANGE,
+      );
+
+      expect([...changedEventIds!].sort()).toEqual(
+        [series.id, created!.id].sort(),
+      );
+      expect(
+        data.map((item) => [item.id, item.occurrenceDate, item.title]),
+      ).toEqual([
+        [series.id, "2026-11-09", "Reunião"],
+        [created!.id, "2026-11-16", "Reunião nova"],
+      ]);
+      expect(data.every((item) => item.deletedAt === null)).toBe(true);
+    });
+
+    it("CA5: uma série encurtada para antes do intervalo volta só em changedEventIds", async () => {
+      const series = await createEvent(OWNER, { ...meeting, repeat: "weekly" });
+      const since = await sinceNow();
+
+      await deleteEventOccurrence(OWNER, {
+        id: series.id,
+        occurrenceDate: "2026-11-09",
+        scope: "following",
+      });
+
+      const { data, changedEventIds } = await listEventsForApi(
+        OWNER,
+        since,
+        RANGE,
+      );
+
+      expect(changedEventIds).toEqual([series.id]);
+      expect(data).toEqual([]);
+    });
+
+    it("CA6: nada de outro usuário aparece, com ou sem desde", async () => {
+      const since = await sinceNow();
+      const other = await createEvent(OTHER, { ...meeting, repeat: "weekly" });
+      await deleteEventOccurrence(OTHER, {
+        id: other.id,
+        occurrenceDate: "2026-11-16",
+        scope: "this",
+      });
+
+      expect(await listEventsForApi(OWNER, null, RANGE)).toEqual({
+        data: [],
+        changedEventIds: null,
+      });
+      expect(await listEventsForApi(OWNER, since, RANGE)).toEqual({
+        data: [],
+        changedEventIds: [],
+      });
+    });
+
+    it("CA7: ordena por data da ocorrência, sem hora antes de com hora, e id", async () => {
+      const late = await createEvent(
+        OWNER,
+        timed("Tarde", "2026-11-10", "15:00", "2026-11-10", "16:00"),
+      );
+      const early = await createEvent(
+        OWNER,
+        timed("Manhã", "2026-11-10", "08:00", "2026-11-10", "09:00"),
+      );
+      const first = await createEvent(
+        OWNER,
+        allDay("Dia A", "2026-11-10", "2026-11-10"),
+      );
+      const second = await createEvent(
+        OWNER,
+        allDay("Dia B", "2026-11-10", "2026-11-10"),
+      );
+      await createEvent(
+        OWNER,
+        timed("Antes", "2026-11-09", "23:00", "2026-11-09", "23:30"),
+      );
+
+      const { data } = await listEventsForApi(OWNER, null, RANGE);
+
+      const allDayIds = [first.id, second.id].sort();
+      expect(data.map((item) => item.id)).toEqual([
+        data[0].id,
+        ...allDayIds,
+        early.id,
+        late.id,
+      ]);
+      expect(data[0].title).toBe("Antes");
     });
   });
 });

@@ -1,6 +1,8 @@
 import {
   and,
+  asc,
   eq,
+  gt,
   gte,
   inArray,
   isNotNull,
@@ -15,6 +17,7 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import { event, eventException } from "@/db/schema";
+import type { ApiEvent } from "@/lib/api/types";
 import { addDays } from "@/lib/agenda/dates";
 import { reminderScheduleError } from "@/lib/reminders/schema";
 import {
@@ -301,16 +304,15 @@ export async function listEvents(
   return events;
 }
 
-// Eventos que ocupam algum dia entre `from` e `to`, inclusive: começam até `to` e
-// terminam a partir de `from` (sobreposição do ADR 0006). Usado pela agenda (SPEC-17).
-// As séries voltam como uma entrada por ocorrência no intervalo (SPEC-49), com as exceções
-// aplicadas, inclusive as ocorrências editadas que foram movidas para o intervalo (SPEC-50).
-export async function listEventsInRange(
+// Linhas dos eventos ativos do usuário que podem ocupar algum dia entre `from` e `to`:
+// eventos comuns que ocupam o intervalo, séries com ocorrência possível nele e séries com
+// uma ocorrência editada movida para ele (SPEC-50).
+async function eventRowsInRange(
+  db: Executor,
   userId: string,
   from: string,
   to: string,
-): Promise<CalendarEvent[]> {
-  const db = getDb();
+): Promise<EventRow[]> {
   const ruled = await db
     .select()
     .from(event)
@@ -332,16 +334,108 @@ export async function listEventsInRange(
     to,
     ruled.map((row) => row.id),
   );
-  const rows = [...ruled, ...moved];
+  return [...ruled, ...moved];
+}
 
-  const exceptions = await loadExceptions(
-    db,
-    rows.filter((row) => row.repeat).map((row) => row.id),
-  );
+function seriesIds(rows: EventRow[]) {
+  return rows.filter((row) => row.repeat).map((row) => row.id);
+}
+
+// Eventos que ocupam algum dia entre `from` e `to`, inclusive: começam até `to` e
+// terminam a partir de `from` (sobreposição do ADR 0006). Usado pela agenda (SPEC-17).
+// As séries voltam como uma entrada por ocorrência no intervalo (SPEC-49), com as exceções
+// aplicadas, inclusive as ocorrências editadas que foram movidas para o intervalo (SPEC-50).
+export async function listEventsInRange(
+  userId: string,
+  from: string,
+  to: string,
+): Promise<CalendarEvent[]> {
+  const db = getDb();
+  const rows = await eventRowsInRange(db, userId, from, to);
+  const exceptions = await loadExceptions(db, seriesIds(rows));
   const events = (await withReminders(db, rows)).flatMap((item) =>
     expandOccurrences(item, from, to, exceptions.get(item.id) ?? []),
   );
   return events.sort(byOccurrence);
+}
+
+// Ordem da API: data da ocorrência, sem hora antes de com hora, e o id (SPEC-80).
+function byApiOccurrence(a: ApiEvent, b: ApiEvent) {
+  return (
+    a.occurrenceDate.localeCompare(b.occurrenceDate) ||
+    (a.startTime ?? "").localeCompare(b.startTime ?? "") ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+function toApiEvent(
+  occurrence: Omit<CalendarEvent, "reminders">,
+  deletedAt: Date | null,
+): ApiEvent {
+  return {
+    id: occurrence.id,
+    title: occurrence.title,
+    description: occurrence.description,
+    location: occurrence.location,
+    allDay: occurrence.allDay,
+    startDate: occurrence.startDate,
+    startTime: occurrence.startTime,
+    endDate: occurrence.endDate,
+    endTime: occurrence.endTime,
+    repeat: occurrence.repeat,
+    repeatUntil: occurrence.repeatUntil,
+    occurrenceDate: occurrence.occurrenceDate,
+    createdAt: occurrence.createdAt,
+    updatedAt: occurrence.updatedAt,
+    deletedAt,
+  };
+}
+
+// Ocorrências para a API de leitura (F20, SPEC-80, ADR 0016), sem os lembretes.
+// Sem `since`: as ocorrências ativas no intervalo, como a agenda, e changedEventIds null.
+// Com `since`: changedEventIds são todos os eventos do usuário com updated_at > since,
+// inclusive excluídos e sem ocorrência no intervalo, e data traz só as ocorrências deles
+// no intervalo: as canceladas com o updatedAt da exceção em deletedAt, e as de um evento
+// excluído com o deletedAt dele. Toda escrita numa exceção renova o updated_at da série
+// (saveException), então o do evento basta.
+export async function listEventsForApi(
+  userId: string,
+  since: Date | null,
+  { from, to }: { from: string; to: string },
+): Promise<{ data: ApiEvent[]; changedEventIds: string[] | null }> {
+  const db = getDb();
+  if (!since) {
+    const rows = await eventRowsInRange(db, userId, from, to);
+    const exceptions = await loadExceptions(db, seriesIds(rows));
+    const data = rows
+      .flatMap((row) =>
+        expandOccurrences(toEvent(row), from, to, exceptions.get(row.id) ?? []),
+      )
+      .map((occurrence) => toApiEvent(occurrence, null));
+    return { data: data.sort(byApiOccurrence), changedEventIds: null };
+  }
+
+  const rows = await db
+    .select()
+    .from(event)
+    .where(and(eq(event.userId, userId), gt(event.updatedAt, since)))
+    .orderBy(asc(event.id));
+  const exceptions = await loadExceptions(db, seriesIds(rows));
+  const data = rows.flatMap((row) =>
+    expandOccurrences(
+      toEvent(row),
+      from,
+      to,
+      exceptions.get(row.id) ?? [],
+      { includeCancelled: true },
+    ).map((occurrence) =>
+      toApiEvent(occurrence, row.deletedAt ?? occurrence.cancelledAt),
+    ),
+  );
+  return {
+    data: data.sort(byApiOccurrence),
+    changedEventIds: rows.map((row) => row.id),
+  };
 }
 
 export async function getEvent(
