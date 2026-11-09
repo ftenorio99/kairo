@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db";
 import { task, user } from "@/db/schema";
 import { ListNotFoundError, createList, deleteList } from "@/lib/lists/service";
+import { addDays } from "@/lib/agenda/dates";
 import { resetAuthTables } from "@/test/db";
 
 import {
@@ -18,6 +19,7 @@ import {
   reopenTask,
   updateTask,
 } from "./service";
+import { todayInSaoPaulo } from "./format";
 
 const OWNER = "user-owner";
 const OTHER = "user-other";
@@ -761,5 +763,170 @@ describe("listTasksForApi", () => {
     const ids = (await listTasksForApi(OWNER, null)).map((item) => item.id);
 
     expect(ids).toEqual([...[a.id, b.id].sort(), c.id]);
+  });
+});
+
+// SPEC-80: ocorrências futuras das tarefas recorrentes, com o intervalo.
+describe("listTasksForApi com intervalo", () => {
+  const today = todayInSaoPaulo();
+  const range = { from: today, to: addDays(today, 27) };
+
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  function virtuals(items: { virtual: boolean }[]) {
+    return items.filter((item) => item.virtual);
+  }
+
+  // CA9.
+  it("traz as linhas reais com virtual false e as semanas seguintes da semanal", async () => {
+    const weekly = await createTask(OWNER, {
+      title: "Regar as plantas",
+      dueDate: today,
+      dueTime: "08:00",
+      repeat: "weekly",
+    });
+    const plain = await createTask(OWNER, { title: "Comum" });
+    await createTask(OTHER, {
+      title: "Do outro",
+      dueDate: today,
+      repeat: "daily",
+    });
+
+    const items = (await listTasksForApi(OWNER, null, range)) as Array<
+      Record<string, unknown> & { virtual: boolean }
+    >;
+
+    expect(items.slice(0, 2).map((item) => [item.id, item.virtual])).toEqual(
+      expect.arrayContaining([
+        [weekly.id, false],
+        [plain.id, false],
+      ]),
+    );
+    expect(items).toHaveLength(5);
+    expect(virtuals(items)).toEqual(
+      [7, 14, 21].map((days) => ({
+        id: weekly.id,
+        title: "Regar as plantas",
+        description: null,
+        dueDate: addDays(today, days),
+        dueTime: "08:00",
+        listId: null,
+        repeat: "weekly",
+        repeatUntil: null,
+        completedAt: null,
+        createdAt: weekly.createdAt,
+        updatedAt: weekly.updatedAt,
+        deletedAt: null,
+        virtual: true,
+      })),
+    );
+  });
+
+  // CA10.
+  it("respeita o Até, pula as datas antes de hoje e ignora concluída, excluída e sem regra", async () => {
+    await createTask(OWNER, {
+      title: "Até amanhã",
+      dueDate: today,
+      repeat: "daily",
+      repeatUntil: addDays(today, 2),
+    });
+    await createTask(OWNER, {
+      title: "Atrasada",
+      dueDate: addDays(today, -15),
+      repeat: "weekly",
+    });
+    const done = await createTask(OWNER, {
+      title: "Concluída",
+      dueDate: today,
+      repeat: "monthly",
+    });
+    await completeTask(OWNER, done.id);
+    const removed = await createTask(OWNER, {
+      title: "Excluída",
+      dueDate: today,
+      repeat: "daily",
+    });
+    await deleteTask(OWNER, removed.id);
+    await createTask(OWNER, { title: "Sem regra", dueDate: today });
+
+    const items = (await listTasksForApi(OWNER, null, range)) as Array<{
+      title: string;
+      dueDate: string | null;
+      virtual: boolean;
+      completedAt: Date | null;
+    }>;
+    const found = virtuals(items).map((item) => [item.title, item.dueDate]);
+
+    expect(found.filter(([title]) => title === "Até amanhã")).toEqual([
+      ["Até amanhã", addDays(today, 1)],
+      ["Até amanhã", addDays(today, 2)],
+    ]);
+    // Venceu há 15 dias: o próximo mesmo dia da semana, não antes de hoje, é daqui a 6 dias.
+    expect(found.filter(([title]) => title === "Atrasada")).toEqual([
+      ["Atrasada", addDays(today, 6)],
+      ["Atrasada", addDays(today, 13)],
+      ["Atrasada", addDays(today, 20)],
+      ["Atrasada", addDays(today, 27)],
+    ]);
+    // A concluída perde a regra; a nova tarefa aberta, com o mês seguinte, cai fora do intervalo.
+    expect(found.filter(([title]) => title === "Concluída")).toEqual([]);
+    expect(
+      found.filter(([title]) => ["Excluída", "Sem regra"].includes(title)),
+    ).toEqual([]);
+    expect(virtuals(items).map((item) => item.dueDate)).toEqual(
+      [...virtuals(items).map((item) => item.dueDate)].sort(),
+    );
+  });
+
+  // CA10: com desde, só das tarefas que vieram entre as linhas reais.
+  it("com desde, só traz as virtuais das recorrentes alteradas", async () => {
+    const old = await createTask(OWNER, {
+      title: "Antiga",
+      dueDate: today,
+      repeat: "daily",
+    });
+    await getDb()
+      .update(task)
+      .set({ updatedAt: sql`now() - interval '1 hour'` })
+      .where(eq(task.id, old.id));
+    const since = new Date(Date.now() - 30 * 60_000);
+    const fresh = await createTask(OWNER, {
+      title: "Nova",
+      dueDate: today,
+      repeat: "weekly",
+    });
+
+    const items = (await listTasksForApi(OWNER, since, range)) as Array<{
+      id: string;
+      virtual: boolean;
+    }>;
+
+    expect(
+      items.filter((item) => !item.virtual).map((item) => item.id),
+    ).toEqual([fresh.id]);
+    expect(new Set(virtuals(items).map((item) => item.id))).toEqual(
+      new Set([fresh.id]),
+    );
+    expect(virtuals(items)).toHaveLength(3);
+  });
+
+  // CA8.
+  it("sem intervalo, não acrescenta o campo virtual", async () => {
+    await createTask(OWNER, {
+      title: "Semanal",
+      dueDate: today,
+      repeat: "weekly",
+    });
+    const items = await listTasksForApi(OWNER, null, null);
+    expect(items).toHaveLength(1);
+    expect(items[0]).not.toHaveProperty("virtual");
   });
 });

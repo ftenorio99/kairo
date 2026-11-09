@@ -14,8 +14,9 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import { task } from "@/db/schema";
-import type { ApiTask } from "@/lib/api/types";
-import { nextRepeatDate } from "@/lib/events/recurrence";
+import type { DateRange } from "@/lib/api/params";
+import type { ApiTask, ApiTaskOccurrence } from "@/lib/api/types";
+import { nextRepeatDate, repeatDatesBetween } from "@/lib/events/recurrence";
 import { assertOwnList } from "@/lib/lists/service";
 import { reminderScheduleError } from "@/lib/reminders/schema";
 import {
@@ -349,11 +350,23 @@ export function deleteTask(userId: string, id: string) {
 
 // Tarefas para a API de leitura (SPEC-70, ADR 0016), abertas e concluídas, sem lembretes.
 // Sem since, só as não excluídas. Com since, as alteradas depois dele, inclusive as
-// excluídas, que vêm com deletedAt.
+// excluídas, que vêm com deletedAt. Com range (SPEC-80), as mesmas linhas com virtual false,
+// seguidas das ocorrências futuras das recorrentes abertas, com virtual true. Sem range, o
+// formato é o da SPEC-70, sem o campo virtual.
 export async function listTasksForApi(
   userId: string,
   since: Date | null,
-): Promise<ApiTask[]> {
+): Promise<ApiTask[]>;
+export async function listTasksForApi(
+  userId: string,
+  since: Date | null,
+  range: DateRange | null,
+): Promise<ApiTask[] | ApiTaskOccurrence[]>;
+export async function listTasksForApi(
+  userId: string,
+  since: Date | null,
+  range: DateRange | null = null,
+): Promise<ApiTask[] | ApiTaskOccurrence[]> {
   const rows = await getDb()
     .select()
     .from(task)
@@ -364,7 +377,7 @@ export async function listTasksForApi(
       ),
     )
     .orderBy(asc(task.updatedAt), asc(task.id));
-  return rows.map((row) => {
+  const items = rows.map((row): ApiTask => {
     const item = toTask(row);
     return {
       id: item.id,
@@ -381,4 +394,32 @@ export async function listTasksForApi(
       deletedAt: row.deletedAt,
     };
   });
+  if (!range) return items;
+  return [
+    ...items.map((item) => ({ ...item, virtual: false })),
+    ...virtualOccurrences(items, range, todayInSaoPaulo()),
+  ];
+}
+
+// Ocorrências futuras das tarefas recorrentes abertas e não excluídas dentro do intervalo
+// (SPEC-80): uma por data de repeatDatesBetween, com o id e os campos da tarefa aberta,
+// o dueDate da ocorrência e virtual true. Ordem: dueDate e id.
+function virtualOccurrences(
+  items: ApiTask[],
+  { from, to }: DateRange,
+  today: string,
+): ApiTaskOccurrence[] {
+  return items
+    .flatMap((item) => {
+      if (!item.repeat || !item.dueDate) return [];
+      if (item.completedAt || item.deletedAt) return [];
+      const rule = { repeat: item.repeat, repeatUntil: item.repeatUntil };
+      return repeatDatesBetween(rule, item.dueDate, today, from, to).map(
+        (dueDate) => ({ ...item, dueDate, virtual: true }),
+      );
+    })
+    .sort(
+      (a, b) =>
+        a.dueDate!.localeCompare(b.dueDate!) || a.id.localeCompare(b.id),
+    );
 }
