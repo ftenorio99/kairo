@@ -5,7 +5,13 @@ import { getDb } from "@/db";
 import { apiToken, user } from "@/db/schema";
 import { resetAuthTables } from "@/test/db";
 
-import { createApiToken, listApiTokens, revokeApiToken } from "./service";
+import {
+  createApiToken,
+  findActiveApiToken,
+  listApiTokens,
+  revokeApiToken,
+  touchApiTokenLastUsed,
+} from "./service";
 import { hashApiToken } from "./token";
 
 const OWNER = "user-owner";
@@ -124,5 +130,90 @@ describe("serviço de tokens de API", () => {
 
     expect((await rawToken(mine.id)).deletedAt).toEqual(revokedAt);
     expect((await rawToken(theirs.id)).deletedAt).toBeNull();
+  });
+
+  // SPEC-70: a API acha o token pelo hash, entre os não revogados.
+  describe("findActiveApiToken", () => {
+    it("acha o token ativo pelo valor inteiro", async () => {
+      const { token, apiToken: created } = await createApiToken(OWNER, {
+        name: "App",
+      });
+
+      expect(await findActiveApiToken(token)).toEqual({
+        id: created.id,
+        userId: OWNER,
+        lastUsedAt: null,
+      });
+    });
+
+    it("devolve null para token revogado, inexistente ou com formato errado", async () => {
+      const { token, apiToken: created } = await createApiToken(OWNER, {
+        name: "App",
+      });
+      await revokeApiToken(OWNER, created.id);
+
+      expect(await findActiveApiToken(token)).toBeNull();
+      expect(await findActiveApiToken(`kairo_${"a".repeat(43)}`)).toBeNull();
+      expect(await findActiveApiToken("kairo_curto")).toBeNull();
+      expect(await findActiveApiToken("")).toBeNull();
+    });
+  });
+
+  // SPEC-70, CA9: último uso no máximo uma vez por minuto, sem mexer no updated_at.
+  describe("touchApiTokenLastUsed", () => {
+    async function setLastUsedSecondsAgo(id: string, seconds: number) {
+      await getDb()
+        .update(apiToken)
+        .set({ lastUsedAt: sql`now() - make_interval(secs => ${seconds})` })
+        .where(eq(apiToken.id, id));
+      return (await rawToken(id)).lastUsedAt;
+    }
+
+    it("grava o último uso quando ele é nulo, sem mudar updated_at", async () => {
+      const { apiToken: created } = await createApiToken(OWNER, {
+        name: "App",
+      });
+      const before = await rawToken(created.id);
+
+      await touchApiTokenLastUsed(created.id);
+
+      const after = await rawToken(created.id);
+      expect(after.lastUsedAt).toBeInstanceOf(Date);
+      expect(after.updatedAt).toEqual(before.updatedAt);
+    });
+
+    it("não grava de novo dentro de 60 segundos", async () => {
+      const { apiToken: created } = await createApiToken(OWNER, {
+        name: "App",
+      });
+      const recent = await setLastUsedSecondsAgo(created.id, 30);
+
+      await touchApiTokenLastUsed(created.id);
+
+      expect((await rawToken(created.id)).lastUsedAt).toEqual(recent);
+    });
+
+    it("grava de novo quando o último uso tem mais de 60 segundos", async () => {
+      const { apiToken: created } = await createApiToken(OWNER, {
+        name: "App",
+      });
+      const old = await setLastUsedSecondsAgo(created.id, 61);
+
+      await touchApiTokenLastUsed(created.id);
+
+      const lastUsedAt = (await rawToken(created.id)).lastUsedAt;
+      expect(lastUsedAt!.getTime()).toBeGreaterThan(old!.getTime());
+    });
+
+    it("não grava em token revogado", async () => {
+      const { apiToken: created } = await createApiToken(OWNER, {
+        name: "App",
+      });
+      await revokeApiToken(OWNER, created.id);
+
+      await touchApiTokenLastUsed(created.id);
+
+      expect((await rawToken(created.id)).lastUsedAt).toBeNull();
+    });
   });
 });

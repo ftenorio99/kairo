@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { generateApiToken, hashApiToken, tokenPrefix } from "./token";
+import {
+  generateApiToken,
+  hashApiToken,
+  isApiTokenFormat,
+  tokenPrefix,
+} from "./token";
 
 // SPEC-69, CA1 e CA2: formato, prefixo e hash do token.
 describe("token de API", () => {
@@ -29,5 +34,24 @@ describe("token de API", () => {
     expect(hash).toBe(createHash("sha256").update(token).digest("hex"));
     expect(hashApiToken(token)).toBe(hash);
     expect(hashApiToken(generateApiToken())).not.toBe(hash);
+  });
+});
+
+// SPEC-70: o formato é conferido antes de ir ao banco.
+describe("isApiTokenFormat", () => {
+  it("aceita um token gerado", () => {
+    expect(isApiTokenFormat(generateApiToken())).toBe(true);
+  });
+
+  it.each([
+    [""],
+    ["kairo_"],
+    ["kairo_curto"],
+    [`kairo_${"a".repeat(44)}`],
+    [`outro_${"a".repeat(43)}`],
+    [`kairo_${"a".repeat(42)}=`],
+    [` kairo_${"a".repeat(43)}`],
+  ])("recusa %j", (token) => {
+    expect(isApiTokenFormat(token)).toBe(false);
   });
 });

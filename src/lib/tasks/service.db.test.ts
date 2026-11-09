@@ -13,6 +13,7 @@ import {
   getTask,
   listOverdueTasks,
   listTasks,
+  listTasksForApi,
   listTasksInRange,
   reopenTask,
   updateTask,
@@ -617,5 +618,148 @@ describe("consultas da agenda", () => {
         "Ontem",
       ]);
     });
+  });
+});
+
+// SPEC-70: tarefas para a API de leitura.
+describe("listTasksForApi", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  async function setUpdatedSecondsAgo(id: string, seconds: number) {
+    await getDb()
+      .update(task)
+      .set({ updatedAt: sql`now() - make_interval(secs => ${seconds})` })
+      .where(eq(task.id, id));
+  }
+
+  async function dbSecondsAgo(seconds: number) {
+    const [row] = await getDb().execute<{ at: Date | string }>(
+      sql`select now() - make_interval(secs => ${seconds}) as at`,
+    );
+    return new Date(row.at);
+  }
+
+  // CA4: as abertas e as concluídas, com os 12 campos e sem lembretes.
+  it("sem since, devolve as tarefas não excluídas do usuário, com os campos da API", async () => {
+    const open = await createTask(OWNER, {
+      title: "Aberta",
+      description: "detalhe",
+      dueDate: "2026-11-10",
+      dueTime: "09:30",
+      repeat: "weekly",
+      repeatUntil: "2026-12-31",
+      reminders: [10],
+    });
+    const done = await createTask(OWNER, { title: "Concluída" });
+    await completeTask(OWNER, done.id);
+    const removed = await createTask(OWNER, { title: "Excluída" });
+    await deleteTask(OWNER, removed.id);
+    await createTask(OTHER, { title: "Do outro" });
+    await setUpdatedSecondsAgo(open.id, 20);
+    await setUpdatedSecondsAgo(done.id, 10);
+
+    const tasks = await listTasksForApi(OWNER, null);
+
+    expect(titles(tasks)).toEqual(["Aberta", "Concluída"]);
+    expect(Object.keys(tasks[0]).sort()).toEqual([
+      "completedAt",
+      "createdAt",
+      "deletedAt",
+      "description",
+      "dueDate",
+      "dueTime",
+      "id",
+      "listId",
+      "repeat",
+      "repeatUntil",
+      "title",
+      "updatedAt",
+    ]);
+    expect(tasks[0]).toMatchObject({
+      id: open.id,
+      description: "detalhe",
+      dueDate: "2026-11-10",
+      dueTime: "09:30",
+      listId: null,
+      repeat: "weekly",
+      repeatUntil: "2026-12-31",
+      completedAt: null,
+      deletedAt: null,
+    });
+    expect(tasks[1].completedAt).toBeInstanceOf(Date);
+    expect(tasks[1].deletedAt).toBeNull();
+  });
+
+  // CA5: com since, só as alteradas depois, inclusive as excluídas.
+  it("com since, devolve só as alteradas depois do instante, inclusive as excluídas", async () => {
+    const old = await createTask(OWNER, { title: "Antiga" });
+    const changed = await createTask(OWNER, { title: "Alterada" });
+    const removed = await createTask(OWNER, { title: "Excluída" });
+    await setUpdatedSecondsAgo(old.id, 60);
+    await setUpdatedSecondsAgo(changed.id, 60);
+    await setUpdatedSecondsAgo(removed.id, 60);
+    const since = await dbSecondsAgo(30);
+
+    await updateTask(OWNER, changed.id, { title: "Alterada de novo" });
+    await deleteTask(OWNER, removed.id);
+
+    const tasks = await listTasksForApi(OWNER, since);
+
+    expect(titles(tasks).sort()).toEqual(["Alterada de novo", "Excluída"]);
+    expect(
+      tasks.find((item) => item.id === removed.id)?.deletedAt,
+    ).toBeInstanceOf(Date);
+    expect(tasks.find((item) => item.id === changed.id)?.deletedAt).toBeNull();
+  });
+
+  it("com since, traz a tarefa solta pela exclusão da lista, com listId nulo", async () => {
+    const list = await createList(OWNER, { name: "Casa" });
+    const item = await createTask(OWNER, { title: "Lavar", listId: list.id });
+    await setUpdatedSecondsAgo(item.id, 60);
+    const since = await dbSecondsAgo(30);
+
+    await deleteList(OWNER, list.id);
+
+    const tasks = await listTasksForApi(OWNER, since);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({
+      id: item.id,
+      listId: null,
+      deletedAt: null,
+    });
+  });
+
+  // CA7: nada de outro usuário, nem os excluídos.
+  it("nunca devolve tarefas de outro usuário, com ou sem since", async () => {
+    const since = await dbSecondsAgo(30);
+    await createTask(OTHER, { title: "Do outro" });
+    const removed = await createTask(OTHER, { title: "Do outro excluída" });
+    await deleteTask(OTHER, removed.id);
+
+    expect(await listTasksForApi(OWNER, null)).toEqual([]);
+    expect(await listTasksForApi(OWNER, since)).toEqual([]);
+  });
+
+  it("ordena por updatedAt crescente e depois pelo id", async () => {
+    const a = await createTask(OWNER, { title: "A" });
+    const b = await createTask(OWNER, { title: "B" });
+    const c = await createTask(OWNER, { title: "C" });
+    await setUpdatedSecondsAgo(c.id, 30);
+    await getDb()
+      .update(task)
+      .set({ updatedAt: sql`timestamptz '2026-11-08 12:00:00+00'` })
+      .where(sql`${task.id} in (${a.id}, ${b.id})`);
+
+    const ids = (await listTasksForApi(OWNER, null)).map((item) => item.id);
+
+    expect(ids).toEqual([...[a.id, b.id].sort(), c.id]);
   });
 });

@@ -1,10 +1,15 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { apiToken } from "@/db/schema";
 
 import type { CreateApiTokenInput } from "./schema";
-import { generateApiToken, hashApiToken, tokenPrefix } from "./token";
+import {
+  generateApiToken,
+  hashApiToken,
+  isApiTokenFormat,
+  tokenPrefix,
+} from "./token";
 import type { ApiToken, CreatedApiToken } from "./types";
 
 // Camada de serviço dos tokens de API: recebe o userId e não conhece sessão (ADR 0004).
@@ -65,4 +70,52 @@ export async function revokeApiToken(
     )
     .returning({ id: apiToken.id });
   return rows.length > 0;
+}
+
+// Token ativo (não revogado) para a API de leitura (SPEC-70). Recusa sem ir ao banco o que
+// não tem o formato de um token, e não diz o motivo: inexistente, revogado e malformado são
+// todos null.
+export async function findActiveApiToken(
+  token: string,
+): Promise<{ id: string; userId: string; lastUsedAt: Date | null } | null> {
+  if (!isApiTokenFormat(token)) return null;
+  const [row] = await getDb()
+    .select({
+      id: apiToken.id,
+      userId: apiToken.userId,
+      lastUsedAt: apiToken.lastUsedAt,
+    })
+    .from(apiToken)
+    .where(
+      and(
+        eq(apiToken.tokenHash, hashApiToken(token)),
+        isNull(apiToken.deletedAt),
+      ),
+    );
+  return row ?? null;
+}
+
+// Intervalo mínimo entre duas gravações de last_used_at do mesmo token.
+export const LAST_USED_INTERVAL_SECONDS = 60;
+
+// Registra o uso do token, no máximo uma vez por minuto. A condição fica no próprio UPDATE
+// para valer também com duas requisições ao mesmo tempo. Não renova updated_at: usar o
+// token não é editá-lo.
+export async function touchApiTokenLastUsed(id: string): Promise<void> {
+  await getDb()
+    .update(apiToken)
+    .set({ lastUsedAt: sql`now()` })
+    .where(
+      and(
+        eq(apiToken.id, id),
+        isNull(apiToken.deletedAt),
+        or(
+          isNull(apiToken.lastUsedAt),
+          lt(
+            apiToken.lastUsedAt,
+            sql`now() - make_interval(secs => ${LAST_USED_INTERVAL_SECONDS})`,
+          ),
+        ),
+      ),
+    );
 }
