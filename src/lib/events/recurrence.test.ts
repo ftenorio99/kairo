@@ -8,6 +8,7 @@ import {
   lastOccurrence,
   nextOccurrence,
   nextRepeatDate,
+  repeatDatesBetween,
   repeatSpanError,
   REPEAT_SPAN,
   type Recurring,
@@ -281,6 +282,69 @@ describe("expandOccurrences com exceções", () => {
   });
 });
 
+// SPEC-80: a API de leitura pede as canceladas, com o updatedAt da exceção.
+describe("expandOccurrences com includeCancelled", () => {
+  const meeting = {
+    ...series(),
+    title: "Reunião",
+    startTime: "10:00" as string | null,
+  };
+
+  it("devolve a cancelada com cancelledAt e as ativas com cancelledAt nulo", () => {
+    const items = expandOccurrences(
+      meeting,
+      "2026-11-01",
+      "2026-11-22",
+      [cancelled("2026-11-09"), editedAt("2026-11-16")],
+      { includeCancelled: true },
+    );
+    expect(
+      items.map((item) => [item.occurrenceDate, item.title, item.cancelledAt]),
+    ).toEqual([
+      ["2026-11-02", "Reunião", null],
+      ["2026-11-09", "Reunião", new Date("2026-11-01T10:00:00Z")],
+      ["2026-11-16", "Reunião remarcada", null],
+    ]);
+  });
+
+  it("ignora a cancelada fora do intervalo ou que não é mais da regra", () => {
+    const items = expandOccurrences(
+      { ...meeting, repeatUntil: "2026-11-10" },
+      "2026-11-01",
+      "2026-11-30",
+      [cancelled("2026-11-16"), cancelled("2026-11-11")],
+      { includeCancelled: true },
+    );
+    expect(items.map((item) => item.occurrenceDate)).toEqual([
+      "2026-11-02",
+      "2026-11-09",
+    ]);
+  });
+
+  it("num evento comum, devolve a ocorrência com cancelledAt nulo", () => {
+    expect(
+      expandOccurrences(
+        { ...meeting, repeat: null },
+        "2026-11-02",
+        "2026-11-02",
+        [],
+        { includeCancelled: true },
+      ),
+    ).toMatchObject([{ occurrenceDate: "2026-11-02", cancelledAt: null }]);
+  });
+
+  it("sem a opção, o resultado não muda", () => {
+    const items = expandOccurrences(meeting, "2026-11-01", "2026-11-22", [
+      cancelled("2026-11-09"),
+    ]);
+    expect(items.map((item) => item.occurrenceDate)).toEqual([
+      "2026-11-02",
+      "2026-11-16",
+    ]);
+    expect(items[0]).not.toHaveProperty("cancelledAt");
+  });
+});
+
 describe("isOccurrence", () => {
   const weekly = series({ repeatUntil: "2026-11-30" });
 
@@ -365,6 +429,68 @@ describe("nextRepeatDate", () => {
         today,
       ),
     ).toBe("2026-11-16");
+  });
+});
+
+// SPEC-80, CA10: datas futuras das tarefas recorrentes, pela conta do nextRepeatDate.
+describe("repeatDatesBetween", () => {
+  const today = "2026-11-07";
+  const weekly = { repeat: "weekly" as const, repeatUntil: null };
+
+  it("semanal com vencimento hoje traz as semanas seguintes, sem o vencimento", () => {
+    expect(
+      repeatDatesBetween(weekly, today, today, today, "2026-11-28"),
+    ).toEqual(["2026-11-14", "2026-11-21", "2026-11-28"]);
+  });
+
+  it("atrasada pula as datas antes de hoje e mantém o dia da regra", () => {
+    // 26/10/2026 é uma segunda-feira.
+    const dates = repeatDatesBetween(
+      weekly,
+      "2026-10-26",
+      today,
+      "2026-10-01",
+      "2026-11-30",
+    );
+    expect(dates).toEqual([
+      "2026-11-09",
+      "2026-11-16",
+      "2026-11-23",
+      "2026-11-30",
+    ]);
+    expect(dates[0]).toBe(nextRepeatDate(weekly, "2026-10-26", today));
+  });
+
+  it("respeita o Até, inclusivo", () => {
+    expect(
+      repeatDatesBetween(
+        { repeat: "daily", repeatUntil: "2026-11-09" },
+        today,
+        today,
+        today,
+        "2026-11-30",
+      ),
+    ).toEqual(["2026-11-08", "2026-11-09"]);
+  });
+
+  it("mensal no dia 31 pula os meses sem esse dia", () => {
+    const monthly = { repeat: "monthly" as const, repeatUntil: null };
+    const dates = repeatDatesBetween(
+      monthly,
+      "2026-10-31",
+      today,
+      today,
+      "2027-03-31",
+    );
+    expect(dates).toEqual(["2026-12-31", "2027-01-31", "2027-03-31"]);
+    expect(dates[0]).toBe(nextRepeatDate(monthly, "2026-10-31", today));
+  });
+
+  it("vazio quando o intervalo acaba antes da próxima data", () => {
+    expect(repeatDatesBetween(weekly, today, today, today, today)).toEqual([]);
+    expect(
+      repeatDatesBetween(weekly, today, today, "2026-10-01", "2026-10-31"),
+    ).toEqual([]);
   });
 });
 
