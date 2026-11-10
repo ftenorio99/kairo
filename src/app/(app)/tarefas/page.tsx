@@ -29,7 +29,7 @@ export default function TasksPage({
   return (
     <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Tarefas</h1>
+        <h1 className="text-3xl font-extrabold tracking-[-0.025em]">Tarefas</h1>
       </header>
       {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
       <Suspense

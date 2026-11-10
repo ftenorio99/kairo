@@ -1,5 +1,13 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+
+import { createTask } from "@/app/actions/tasks";
 
 import type { Task } from "@/lib/tasks/types";
 
@@ -108,5 +116,75 @@ describe("TaskList e listas", () => {
     expect(screen.getByText("Gerenciar listas")).toBeInTheDocument();
     const section = screen.getByRole("region", { name: "Tarefas abertas" });
     expect(within(section).getByText("Casa")).toBeInTheDocument();
+  });
+
+  // SPEC-92, CA6.
+  it('cria na linha sem painel, e "Mais detalhes" abre o painel com o título e a lista', async () => {
+    const create = vi.mocked(createTask);
+    create.mockResolvedValue({ ok: true, data: task("n", "Comprar pão") });
+    const lists = [
+      {
+        id: "l1",
+        name: "Casa",
+        createdAt: new Date("2026-10-30T10:00:00Z"),
+        updatedAt: new Date("2026-10-30T10:00:00Z"),
+      },
+    ];
+    render(
+      <TaskList
+        open={[]}
+        completed={[]}
+        today={TODAY}
+        lists={lists}
+        activeListId="l1"
+      />,
+    );
+
+    const row = screen.getByRole("region", { name: "Nova tarefa" });
+    fireEvent.change(within(row).getByLabelText("Título"), {
+      target: { value: "Comprar pão" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Mais detalhes" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Nova tarefa" });
+    expect(within(dialog).getByLabelText("Título")).toHaveValue("Comprar pão");
+    expect(within(dialog).getByLabelText("Lista")).toHaveValue("l1");
+    expect(within(dialog).getByLabelText("Data")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Comprar pão", listId: "l1" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Nova tarefa" }),
+      ).not.toBeInTheDocument(),
+    );
+    // O título levado ao painel sai da linha depois de criar.
+    expect(
+      within(
+        screen.getByRole("region", { name: "Nova tarefa" }),
+      ).getByLabelText("Título"),
+    ).toHaveValue("");
+  });
+
+  it('"Adicionar" na linha cria sem abrir o painel', async () => {
+    const create = vi.mocked(createTask);
+    create.mockResolvedValue({ ok: true, data: task("n", "Ligar") });
+    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+
+    const row = screen.getByRole("region", { name: "Nova tarefa" });
+    fireEvent.change(within(row).getByLabelText("Título"), {
+      target: { value: "Ligar" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Adicionar" }));
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({ title: "Ligar" }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

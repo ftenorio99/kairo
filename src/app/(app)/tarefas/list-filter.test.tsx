@@ -56,4 +56,16 @@ describe("ListFilter", () => {
 
     expect(current()).toEqual([label]);
   });
+
+  // SPEC-92, CA13: chips retangulares, neutros e com o estado selecionado na ativa.
+  it("usa o chip neutro nas opções e o selecionado na ativa", () => {
+    render(<ListFilter lists={LISTS} activeListId="l1" />);
+
+    const [all] = links();
+    expect(all).toHaveClass("bg-muted", "border-border");
+    expect(all.className).toContain(
+      "aria-[current=page]:bg-nav-active aria-[current=page]:text-nav-active-foreground",
+    );
+    expect(all.className).not.toMatch(/rounded/);
+  });
 });

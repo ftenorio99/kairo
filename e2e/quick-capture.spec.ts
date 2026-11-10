@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openTask, openTasks, uniqueTitle } from "./helpers";
+import { openTask, taskDialog, uniqueTitle } from "./helpers";
 
 // SPEC-71: captura rápida em todas as telas logadas e caixa de entrada em /tarefas.
 
@@ -74,9 +74,7 @@ test("captura na visão do dia, mostra na caixa de entrada e sai dela com uma da
 
   // Com uma data, a tarefa sai da caixa de entrada e continua em "Todas".
   await openTask(page, title).getByRole("button", { name: "Editar" }).click();
-  const editForm = openTasks(page)
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+  const editForm = taskDialog(page, "Editar tarefa");
   await editForm.getByLabel("Data").fill("2099-05-20");
   await editForm.getByRole("button", { name: "Salvar" }).click();
   await expect(openTask(page, title)).toHaveCount(0);
