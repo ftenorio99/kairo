@@ -165,6 +165,8 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 
 - Fundo `--card`, contorno de 1 px em `--border`.
 - Disposição em linha: checkbox, título, chips (data, lista, prioridade); o horário vem antes do título, em `font-mono`.
+- **Agenda (dia, semana e atrasadas):** o horário fica numa coluna fixa de 12 caracteres, em `font-mono` com `tabular-nums`, seguida da coluna da caixa (vazia nos eventos) e do conteúdo, para todos os títulos começarem na mesma posição. Um rótulo maior que a coluna quebra dentro dela.
+- **Dia de hoje:** na semana, fio de 1 px em `--rule` à esquerda da seção; no mês, contorno de 1 px em `--rule` por dentro da célula e o número em peso 700, sem fundo tingido. A grade do mês tem fios só à direita e embaixo de cada célula, sem fio duplo.
 - No hover, revela as ações rápidas de excluir e reagendar.
 
 ### Atalhos de teclado
@@ -175,3 +177,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 
 - 2026-10-30: primeira versão, o design system Kinetic Clarity exportado do projeto "Minimalist Task Calendar PWA" no Stitch, com azul primário `#2563EB`, cantos de 8 a 24 px, sombras suaves e IBM Plex Sans ([fabrica#45](https://github.com/ftenorio99/fabrica/issues/45)).
 - 2026-11-10: troca pela identidade de folha de dados técnica (issue #91, [SPEC-91](../specs/SPEC-91.md), [ADR 0018](adr/0018-identidade-visual-de-folha-de-dados.md)).
+- 2026-11-10: coluna de horário da agenda, destaque de hoje e grade do mês (issue #93, [SPEC-93](../specs/SPEC-93.md)).
