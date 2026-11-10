@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -49,7 +50,15 @@ export function WeekView({ agenda }: { agenda: WeekAgenda }) {
       {days.map((day) => {
         const label = formatDue(day.date, null, today)!;
         return (
-          <section key={day.date} aria-label={label} className="space-y-2">
+          <section
+            key={day.date}
+            aria-label={label}
+            // Hoje ganha o fio em --rule à esquerda (SPEC-93, CA4).
+            className={cn(
+              "space-y-2 border-t pt-4",
+              day.date === today && "border-l border-l-rule pl-3",
+            )}
+          >
             <h3 className="font-medium">
               <Link
                 href={dayHref(day.date)}

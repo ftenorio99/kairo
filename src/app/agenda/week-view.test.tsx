@@ -105,4 +105,15 @@ describe("WeekView sem edição", () => {
       screen.queryByRole("button", { name: "Excluir" }),
     ).not.toBeInTheDocument();
   });
+
+  // SPEC-93, CA4: a seção de hoje tem o texto "Hoje" e o fio em --rule; as outras, não.
+  it("marca o dia de hoje com o fio em --rule", () => {
+    render(<WeekView agenda={week("2026-11-09")} />);
+
+    const today = screen.getByRole("region", { name: "ter., 10 de nov." });
+    expect(within(today).getByText("Hoje")).toBeInTheDocument();
+    expect(today).toHaveClass("border-l", "border-l-rule");
+    const other = screen.getByRole("region", { name: "qua., 11 de nov." });
+    expect(other).not.toHaveClass("border-l-rule");
+  });
 });

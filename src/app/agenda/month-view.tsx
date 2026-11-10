@@ -47,9 +47,12 @@ function DayCell({
       aria-current={isToday ? "date" : undefined}
       data-outside={outside ? "true" : undefined}
       className={cn(
-        "flex min-h-16 min-w-0 flex-col gap-0.5 overflow-hidden border p-1 text-left hover:bg-accent md:min-h-24",
+        // Fios só à direita e embaixo de cada célula; a grade tem o de cima e o da esquerda,
+        // e nada dobra entre vizinhas (SPEC-93, CA5). Hoje ganha contorno em --rule por
+        // dentro, sem mudar o tamanho da célula (CA4).
+        "flex h-full min-h-16 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b p-1 text-left hover:bg-accent md:min-h-24",
         outside && "text-muted-foreground opacity-60",
-        isToday && "border-primary bg-primary/10",
+        isToday && "outline-1 -outline-offset-1 outline-rule outline-solid",
       )}
     >
       <span
@@ -134,10 +137,10 @@ export function MonthView({ agenda }: { agenda: MonthAgenda }) {
             <span key={weekday}>{weekday}</span>
           ))}
         </div>
-        <ol aria-label="Dias do mês" className="space-y-1">
+        <ol aria-label="Dias do mês" className="border-t border-l">
           {weeks.map((week) => (
             <li key={week[0].date}>
-              <ol className="grid grid-cols-7 gap-1">
+              <ol className="grid grid-cols-7">
                 {week.map((day) => (
                   <li key={day.date} className="min-w-0">
                     <DayCell day={day} month={month} today={today} />
