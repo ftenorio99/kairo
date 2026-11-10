@@ -43,7 +43,7 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
 
   if (mode === "edit") {
     return (
-      <li className="rounded-lg border p-3">
+      <li className=" border p-3">
         <EventForm
           mode="edit"
           event={event}
@@ -57,10 +57,10 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
   }
 
   return (
-    <li className="space-y-2 rounded-lg border p-3">
+    <li className="space-y-2 border p-3">
       <div className="min-w-0 space-y-1">
         <p className="wrap-anywhere">{event.title}</p>
-        <p className="text-sm text-muted-foreground tabular-nums">
+        <p className="text-sm text-muted-foreground font-mono tabular-nums">
           {formatEventRange(shown, today)}
         </p>
         {repeatSummary && (

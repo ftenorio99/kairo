@@ -1,12 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Geist } from "next/font/google";
+import { Archivo, JetBrains_Mono } from "next/font/google";
 
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 import { THEME_SCRIPT } from "@/lib/theme/theme-script";
 import { cn } from "@/lib/utils";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
+// Fontes variáveis, auto-hospedadas pelo next/font (SPEC-91): um arquivo cobre todos os pesos.
+const archivo = Archivo({ subsets: ["latin"], variable: "--font-sans" });
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+});
 
 export const metadata: Metadata = {
   title: "kairo",
@@ -17,8 +22,8 @@ export const metadata: Metadata = {
 // O theme-color segue o esquema do aparelho (SPEC-73), não a escolha fixada em Ajustes.
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#2563EB" },
-    { media: "(prefers-color-scheme: dark)", color: "#0F172A" },
+    { media: "(prefers-color-scheme: light)", color: "#c8102e" },
+    { media: "(prefers-color-scheme: dark)", color: "#121212" },
   ],
   viewportFit: "cover",
 };
@@ -30,7 +35,12 @@ export default function RootLayout({
     // O script do tema muda a classe e o color-scheme do <html> antes da hidratação.
     <html
       lang="pt-BR"
-      className={cn("h-full antialiased", "font-sans", geist.variable)}
+      className={cn(
+        "h-full antialiased",
+        "font-sans",
+        archivo.variable,
+        jetbrainsMono.variable,
+      )}
       suppressHydrationWarning
     >
       <head>

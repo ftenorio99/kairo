@@ -15,7 +15,7 @@ type ListFilterProps = {
 };
 
 const LINK_CLASS =
-  "inline-block max-w-full rounded-lg border px-2.5 py-1 text-sm wrap-anywhere outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground";
+  "inline-block max-w-full border px-2.5 py-1 text-sm wrap-anywhere outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground";
 
 export function listHref(listId?: string | null) {
   if (listId === undefined) return "/tarefas";

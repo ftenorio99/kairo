@@ -42,7 +42,7 @@ export function LoginForm() {
   }
 
   const inputClass =
-    "w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "w-full border border-input bg-background px-3 py-2 text-base outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">

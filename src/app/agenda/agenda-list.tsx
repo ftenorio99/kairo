@@ -28,7 +28,7 @@ export function AgendaList({
 export function Progress({ progress }: { progress: AgendaDay["progress"] }) {
   if (progress.total === 0) return null;
   return (
-    <p className="text-sm text-muted-foreground tabular-nums">
+    <p className="text-sm text-muted-foreground font-mono tabular-nums">
       {progress.completed} de {progress.total}{" "}
       {progress.total === 1 ? "tarefa concluída" : "tarefas concluídas"}
     </p>
