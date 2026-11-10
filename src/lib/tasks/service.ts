@@ -154,16 +154,19 @@ export async function createTask(
 
 export async function listTasks(
   userId: string,
-  { status, listId }: ListTasksInput,
+  { status, listId, inbox }: ListTasksInput,
 ): Promise<Task[]> {
   const owned = and(
     eq(task.userId, userId),
     isNull(task.deletedAt),
-    listId === undefined
-      ? undefined
-      : listId === null
-        ? isNull(task.listId)
-        : eq(task.listId, listId),
+    // Caixa de entrada (SPEC-71): calculada pelos dados, sem lista e sem data.
+    inbox
+      ? and(isNull(task.listId), isNull(task.dueDate))
+      : listId === undefined
+        ? undefined
+        : listId === null
+          ? isNull(task.listId)
+          : eq(task.listId, listId),
   );
 
   const rows =
