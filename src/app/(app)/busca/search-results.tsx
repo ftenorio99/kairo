@@ -75,7 +75,7 @@ function Section({
   if (tasks.length + events.length === 0) return null;
   return (
     <section aria-label={title} className="space-y-3">
-      <h2 className="text-lg font-medium">{title}</h2>
+      <h2 className="text-lg font-bold">{title}</h2>
       <ul className="space-y-2">
         {tasks.map((task) => (
           <TaskItem

@@ -160,6 +160,7 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 - **Foco:** contorno em `--ring` e o `outline` de foco.
 - **Erro:** contorno em `--destructive` e a mensagem em texto `--destructive` abaixo do campo.
 - **Captura rápida (F13):** sem contorno visível até receber o cursor, para anotar em sequência sem quebra visual.
+- **Confirmação da captura (F14):** o bloco que mostra a frase interpretada tem fundo `--card` e fio de 1 px em `--rule`, por ser um elemento de destaque. O tipo vem em peso 500, e a data e a hora em `font-mono`.
 
 ### Cartões de tarefa e itens da agenda
 
@@ -199,4 +200,5 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-10: troca pela identidade de folha de dados técnica (issue #91, [SPEC-91](../specs/SPEC-91.md), [ADR 0018](adr/0018-identidade-visual-de-folha-de-dados.md)).
 - 2026-11-10: painel de detalhes, chip de vencimento e ações do item no hover (issue #92, [SPEC-92](../specs/SPEC-92.md)).
 - 2026-11-10: coluna de horário da agenda, destaque de hoje e grade do mês (issue #93, [SPEC-93](../specs/SPEC-93.md)).
+- 2026-11-10: captura rápida sem contorno em repouso, bloco de confirmação e títulos da busca (issue #94).
 - 2026-11-10: navegação com fio em `--rule`, login com os campos base e títulos e fios dos Ajustes (issue #95, [SPEC-95](../specs/SPEC-95.md)).

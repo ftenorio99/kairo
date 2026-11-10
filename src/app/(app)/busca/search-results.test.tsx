@@ -134,6 +134,23 @@ describe("SearchResults", () => {
     ).toBeInTheDocument();
   });
 
+  // Spec curta da #94, CA4: títulos de seção em peso 700, pela tipografia do docs/design.md.
+  it("os títulos das seções usam peso 700", () => {
+    render(
+      <SearchResults
+        results={results({
+          tasks: { open: [someTask("t1", "Reunião aberta")], completed: [] },
+          events: { upcoming: [], past: [] },
+        })}
+        today={TODAY}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", { level: 2, name: "Tarefas" });
+    expect(heading).toHaveClass("font-bold");
+    expect(heading).not.toHaveClass("font-medium");
+  });
+
   it("não mostra as seções vazias", () => {
     render(
       <SearchResults

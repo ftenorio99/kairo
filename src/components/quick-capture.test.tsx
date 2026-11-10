@@ -266,3 +266,47 @@ describe("QuickCapture", () => {
     },
   );
 });
+
+// SPEC curta da #94: a captura segue a identidade de folha de dados do docs/design.md.
+describe("QuickCapture no visual de folha de dados", () => {
+  // CA1: sem contorno em repouso; o foco e o erro mantêm o contorno do Input.
+  it("o campo não tem contorno até receber o cursor", () => {
+    render(<QuickCapture />);
+
+    expect(field()).toHaveClass(
+      "border-transparent",
+      "focus-visible:border-ring",
+      "aria-invalid:border-destructive",
+    );
+    expect(field()).not.toHaveClass("border-input");
+  });
+
+  // CA2: o bloco de confirmação tem o fio em --rule, e a data e a hora vêm em mono.
+  it("o bloco de confirmação tem o fio em --rule e a data em font-mono", async () => {
+    const group = await openPanel(EVENT_REPLY);
+
+    expect(group).toHaveClass("border", "border-rule", "bg-card");
+    expect(group).not.toHaveClass("rounded", "shadow");
+    expect(within(group).getByText("Evento")).toHaveClass("font-medium");
+    expect(
+      within(group).getByText("qua., 11 de nov., 15:00–16:00"),
+    ).toHaveClass("font-mono");
+  });
+
+  // CA3: o erro fica abaixo do campo, ligado a ele, e o status continua anunciado.
+  it("liga o erro ao campo e mantém o status", async () => {
+    render(<QuickCapture />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+
+    type("");
+    submit();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveClass("text-destructive");
+    expect(field()).toHaveAttribute("aria-invalid", "true");
+    expect(field()).toHaveAttribute("aria-describedby", alert.id);
+    expect(
+      field().compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});

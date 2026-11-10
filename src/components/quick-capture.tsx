@@ -184,7 +184,9 @@ export function QuickCapture() {
           }}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="h-9"
+          // Sem contorno até receber o cursor, para anotar em sequência (docs/design.md, F13).
+          // O foco e o erro continuam com o contorno do Input.
+          className="h-9 border-transparent"
         />
         <Button type="submit" disabled={isPending} className="h-9">
           {interpreting ? "Interpretando…" : "Adicionar"}
@@ -195,14 +197,16 @@ export function QuickCapture() {
           role="group"
           aria-label="Confirmar captura"
           onKeyDown={handlePanelKey}
-          className="flex flex-wrap items-center gap-2 border bg-card p-2 text-sm"
+          className="flex flex-wrap items-center gap-2 border border-rule bg-card p-2 text-sm"
         >
           <p className="min-w-0 flex-1">
             <span className="font-medium">{summary.kind}</span>
             {" · "}
             <span>{summary.title}</span>
             {" · "}
-            <span className="text-muted-foreground">{summary.when}</span>
+            <span className="font-mono text-muted-foreground">
+              {summary.when}
+            </span>
           </p>
           <div className="flex gap-2">
             <Button

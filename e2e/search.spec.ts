@@ -58,3 +58,44 @@ test("busca sem acento, mostra tarefa e evento e conclui a tarefa na própria bu
     page.getByText(`Nada encontrado para “zzz${suffix}”.`),
   ).toBeVisible();
 });
+
+// Spec curta da #94, CA5: os resultados usam os itens redesenhados, com o painel de detalhes
+// e o chip de vencimento.
+test("na busca, a tarefa urgente mostra o chip e editar abre o painel", async ({
+  page,
+}) => {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date());
+  const taskTitle = uniqueTitle("Painel busca");
+  const suffix = taskTitle.split(" ").at(-1)!;
+  const eventTitle = `Evento busca ${suffix}`;
+
+  await page.goto("/tarefas");
+  await createTask(page, { title: taskTitle, dueDate: today });
+  await page.goto("/eventos");
+  await createEvent(page, { title: eventTitle, startDate: "2099-06-11" });
+
+  await page.goto(`/busca?q=${suffix}`);
+  const task = page
+    .getByRole("region", { name: "Tarefas", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: taskTitle });
+  await expect(task.getByText("Hoje", { exact: true })).toBeVisible();
+
+  await task.getByRole("button", { name: "Editar" }).click();
+  const taskPanel = page.getByRole("dialog", { name: "Editar tarefa" });
+  await expect(taskPanel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(taskPanel).toHaveCount(0);
+
+  await page
+    .getByRole("region", { name: "Eventos", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: eventTitle })
+    .getByRole("button", { name: "Editar" })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Editar evento" }),
+  ).toBeVisible();
+});
