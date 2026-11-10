@@ -115,6 +115,60 @@ for (const colorScheme of ["light", "dark"] as const) {
       expect(await offenders(page), "/ com o painel").toEqual([]);
     });
 
+    // SPEC-95, CA5, CA6 e CA12: títulos e fios dos Ajustes, e o token gerado sem cantos
+    // nem sombras.
+    test("os Ajustes seguem a folha de dados", async ({ page }) => {
+      await page.goto("/ajustes");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Ajustes" }),
+      ).toHaveCSS("font-weight", "800");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Ajustes" }),
+      ).toHaveCSS("letter-spacing", /^-/);
+      for (const name of [
+        "Aparência",
+        "Notificações",
+        "Lembretes",
+        "Tokens de API",
+      ]) {
+        await expect(page.getByRole("heading", { level: 2, name })).toHaveCSS(
+          "font-weight",
+          "700",
+        );
+      }
+
+      // As seções 2 a 4 têm o fio em --border em cima, a 32 px da anterior.
+      const border =
+        colorScheme === "light" ? "rgb(201, 201, 194)" : "rgb(61, 61, 58)";
+      const sections = page.locator("main > section");
+      await expect(sections).toHaveCount(4);
+      await expect(sections.nth(0)).toHaveCSS("border-top-width", "0px");
+      for (const index of [1, 2, 3]) {
+        const section = sections.nth(index);
+        await expect(section).toHaveCSS("border-top-width", "1px");
+        await expect(section).toHaveCSS("border-top-color", border);
+        await expect(section).toHaveCSS("padding-top", "32px");
+        // 32 px entre o fim da seção anterior e o fio desta.
+        const previous = await sections.nth(index - 1).boundingBox();
+        const current = await section.boundingBox();
+        expect(Math.round(current!.y - (previous!.y + previous!.height))).toBe(
+          32,
+        );
+      }
+
+      const tokens = page.getByRole("region", { name: "Tokens de API" });
+      await tokens.getByLabel("Nome do token").fill(uniqueTitle("Folha"));
+      await tokens.getByRole("button", { name: "Gerar token" }).click();
+      const box = tokens.getByRole("region", { name: "Token gerado" });
+      await expect(box).toBeVisible();
+      await expect(box).toHaveCSS(
+        "border-top-color",
+        colorScheme === "light" ? "rgb(18, 18, 18)" : "rgb(242, 242, 238)",
+      );
+      expect(await offenders(page), "/ajustes com o token gerado").toEqual([]);
+      await box.getByRole("button", { name: "Fechar" }).click();
+    });
+
     test.describe("sem sessão", () => {
       test.use({ storageState: { cookies: [], origins: [] } });
 
