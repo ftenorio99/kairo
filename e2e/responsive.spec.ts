@@ -222,3 +222,44 @@ test.describe("navegação no computador", () => {
     await context.setOffline(false);
   });
 });
+
+// SPEC-92, CA2: o painel de edição fica à direita no computador e preso à base no celular.
+for (const [name, viewport] of [
+  ["computador", DESKTOP],
+  ["celular", MOBILE],
+] as const) {
+  test.describe(`painel de tarefa no ${name}`, () => {
+    test.use({ viewport });
+
+    test("fica na posição certa, sem rolagem horizontal", async ({ page }) => {
+      const title = uniqueTitle("Painel");
+      await page.goto("/tarefas");
+      await createTask(page, { title });
+
+      await openTasks(page)
+        .getByRole("listitem")
+        .filter({ hasText: title })
+        .getByRole("button", { name: "Editar" })
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Editar tarefa" });
+      await expect(dialog).toBeVisible();
+      // Espera a animação de entrada terminar antes de medir.
+      await expect(dialog).not.toHaveAttribute("data-starting-style");
+      await page.waitForTimeout(300);
+
+      const box = (await dialog.boundingBox())!;
+      if (viewport === DESKTOP) {
+        expect(box.width).toBeGreaterThanOrEqual(380);
+        expect(box.width).toBeLessThanOrEqual(440);
+        expect(box.x + box.width).toBeCloseTo(viewport.width, 0);
+        expect(box.y).toBeCloseTo(0, 0);
+        expect(box.height).toBeCloseTo(viewport.height, 0);
+      } else {
+        expect(box.x).toBeCloseTo(0, 0);
+        expect(box.width).toBeCloseTo(viewport.width, 0);
+        expect(box.y + box.height).toBeCloseTo(viewport.height, 0);
+      }
+      await expectNoHorizontalScroll(page);
+    });
+  });
+}

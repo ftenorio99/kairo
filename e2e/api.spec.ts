@@ -3,7 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { addDays } from "@/lib/agenda/dates";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
-import { createList, createTask, openTask, uniqueTitle } from "./helpers";
+import {
+  createList,
+  createTask,
+  openNewTaskDialog,
+  openTask,
+  uniqueTitle,
+} from "./helpers";
 
 // SPEC-70: a API de leitura com um token gerado em /ajustes, chamada sem o cookie de
 // sessão, como o outro app chamaria. O banco é dividido entre os testes (ADR 0005), então
@@ -155,9 +161,7 @@ test("lê as ocorrências dos eventos e das tarefas recorrentes pela API", async
   await expect(eventForm.getByLabel("Título")).toHaveValue("");
 
   await page.goto("/tarefas");
-  const taskForm = page.getByRole("region", { name: "Nova tarefa" });
-  await taskForm.getByLabel("Título").fill(taskTitle);
-  await taskForm.getByRole("button", { name: "Mais detalhes" }).click();
+  const taskForm = await openNewTaskDialog(page, taskTitle);
   await taskForm.getByLabel("Data").fill(today);
   await taskForm.getByLabel("Repetir", { exact: true }).selectOption("weekly");
   await taskForm

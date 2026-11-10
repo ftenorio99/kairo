@@ -54,6 +54,29 @@ for (const colorScheme of ["light", "dark"] as const) {
       }
     });
 
+    // SPEC-92, CA14: o painel de tarefa também, e o véu sem desfoque.
+    test("o painel de tarefa não tem cantos nem sombras", async ({ page }) => {
+      const title = uniqueTitle("Painel sem sombra");
+      await page.goto("/tarefas");
+      await createTask(page, { title });
+      await page
+        .getByRole("region", { name: "Tarefas abertas" })
+        .getByRole("listitem")
+        .filter({ hasText: title })
+        .getByRole("button", { name: "Editar" })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "Editar tarefa" }),
+      ).toBeVisible();
+      await page.waitForTimeout(300);
+
+      expect(await offenders(page), "/tarefas com o painel").toEqual([]);
+      await expect(page.locator('[data-slot="sheet-backdrop"]')).toHaveCSS(
+        "background-color",
+        "rgba(18, 18, 18, 0.4)",
+      );
+    });
+
     test.describe("sem sessão", () => {
       test.use({ storageState: { cookies: [], origins: [] } });
 
