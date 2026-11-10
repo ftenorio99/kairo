@@ -3,7 +3,14 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { describe, expect, it } from "vitest";
 
 import { getDb } from "@/db";
-import { apiToken, event, reminder, reminderDelivery, user } from "@/db/schema";
+import {
+  aiUsage,
+  apiToken,
+  event,
+  reminder,
+  reminderDelivery,
+  user,
+} from "@/db/schema";
 import { resetAuthTables } from "@/test/db";
 import { migrationsFolder } from "@/test/db-global-setup";
 
@@ -16,11 +23,11 @@ async function countMigrations() {
 
 describe("migrações", () => {
   it("registram cada migração uma única vez", async () => {
-    expect(await countMigrations()).toBe(12);
+    expect(await countMigrations()).toBe(13);
 
     await migrate(getDb(), { migrationsFolder });
 
-    expect(await countMigrations()).toBe(12);
+    expect(await countMigrations()).toBe(13);
   });
 });
 
@@ -147,5 +154,33 @@ describe("tabela dos tokens de API", () => {
     };
     await getDb().insert(apiToken).values(token);
     await expect(getDb().insert(apiToken).values(token)).rejects.toThrow();
+  });
+});
+
+// SPEC-74, CA13: a tabela do gasto com a IA.
+describe("tabela ai_usage", () => {
+  it("cria ai_usage com as colunas da spec e o custo com 8 casas", async () => {
+    const rows = await getDb().execute<{
+      column_name: string;
+      data_type: string;
+      is_nullable: string;
+    }>(
+      sql`select column_name, data_type, is_nullable from information_schema.columns where table_name = 'ai_usage' order by column_name`,
+    );
+    expect(
+      rows.map((row) => [row.column_name, row.data_type, row.is_nullable]),
+    ).toEqual([
+      ["cost_usd", "numeric", "NO"],
+      ["created_at", "timestamp with time zone", "NO"],
+      ["id", "text", "NO"],
+    ]);
+
+    await resetAuthTables();
+    const [row] = await getDb()
+      .insert(aiUsage)
+      .values({ costUsd: "0.00012345" })
+      .returning();
+    expect(row.costUsd).toBe("0.00012345");
+    expect(row.createdAt).toBeInstanceOf(Date);
   });
 });

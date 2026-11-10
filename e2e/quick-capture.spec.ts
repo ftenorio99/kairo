@@ -17,12 +17,16 @@ function captureField(page: Page) {
   return page.getByRole("textbox", { name: "Captura rápida" });
 }
 
+// Com a F14 (SPEC-74), o OpenRouter simulado interpreta a frase como tarefa sem data, e a
+// captura pede a confirmação antes de salvar.
 async function capture(page: Page, title: string) {
   await captureField(page).fill(title);
   await captureField(page).press("Enter");
-  await expect(
-    page.getByText("Tarefa adicionada à caixa de entrada."),
-  ).toBeVisible();
+  const panel = page.getByRole("group", { name: "Confirmar captura" });
+  await expect(panel).toContainText("Tarefa");
+  await expect(panel).toContainText("sem data");
+  await panel.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Tarefa adicionada.")).toBeVisible();
 }
 
 // CA1.
