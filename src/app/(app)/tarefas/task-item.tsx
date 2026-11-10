@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { cn } from "cn";
+import { useRef, useState, useTransition } from "react";
 
 import { completeTask, deleteTask, reopenTask } from "@/app/actions/tasks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Sheet } from "@/components/ui/sheet";
 import { formatRepeat } from "@/lib/events/format";
 import type { TaskList } from "@/lib/lists/types";
-import { formatDue } from "@/lib/tasks/format";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
+import { DueChip } from "./due-chip";
 import { SAVE_ERROR, TaskForm } from "./task-form";
 
 type Mode = "view" | "edit" | "confirm-delete";
@@ -34,12 +36,12 @@ export function TaskItem({
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  // O foco volta ao "Editar" quando o painel fecha (SPEC-92, CA3 e CA5).
+  const editRef = useRef<HTMLButtonElement>(null);
 
   const completed = task.completedAt !== null;
-  const due = formatDue(task.dueDate, task.dueTime, today);
   // Resumo da regra, como em /eventos (SPEC-51).
   const repeatSummary = formatRepeat(task);
-  const dueDateTime = [task.dueDate, task.dueTime].filter(Boolean).join("T");
   // Uma lista fora das do usuário (excluída em outra aba) não aparece.
   const listName = lists.find((list) => list.id === task.listId)?.name;
 
@@ -55,67 +57,75 @@ export function TaskItem({
     });
   }
 
-  if (mode === "edit") {
-    return (
-      <li className=" border p-3">
-        <TaskForm
-          mode="edit"
-          task={task}
-          lists={lists}
-          allDayTime={allDayTime}
-          onDone={() => setMode("view")}
-          onCancel={() => setMode("view")}
-        />
-      </li>
-    );
-  }
+  const confirming = mode === "confirm-delete";
 
   return (
-    <li className="space-y-2 border p-3">
-      <div className="flex items-start gap-3">
-        <Checkbox
-          className="mt-0.5"
-          checked={completed}
-          onCheckedChange={(checked) =>
-            run(() => (checked ? completeTask(task.id) : reopenTask(task.id)))
+    <li className="group flex items-start gap-3 border bg-card p-3">
+      <Checkbox
+        className="mt-1"
+        checked={completed}
+        onCheckedChange={(checked) =>
+          run(() => (checked ? completeTask(task.id) : reopenTask(task.id)))
+        }
+        disabled={isPending}
+        aria-label={`${completed ? "Reabrir" : "Concluir"} ${task.title}`}
+      />
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p
+          className={
+            completed
+              ? "wrap-anywhere font-normal line-through opacity-45"
+              : "font-medium wrap-anywhere"
           }
-          disabled={isPending}
-          aria-label={`${completed ? "Reabrir" : "Concluir"} ${task.title}`}
-        />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p
-            className={
-              completed
-                ? "wrap-anywhere text-muted-foreground line-through"
-                : "wrap-anywhere"
-            }
-          >
-            {task.title}
+        >
+          {task.title}
+        </p>
+        {(task.dueDate || listName || repeatSummary) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <DueChip
+              dueDate={task.dueDate}
+              dueTime={task.dueTime}
+              today={today}
+              completed={completed}
+            />
+            {listName && (
+              <span
+                data-slot="list-chip"
+                className="inline-flex max-w-full items-center border border-border bg-muted px-1.5 py-0.5 text-xs font-medium wrap-anywhere"
+              >
+                <span className="sr-only">Lista: </span>
+                {listName}
+              </span>
+            )}
+            {repeatSummary && (
+              <span className="text-xs text-muted-foreground">
+                {repeatSummary}
+              </span>
+            )}
+          </div>
+        )}
+        {task.description && (
+          <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
+            {task.description}
           </p>
-          {listName && (
-            <p className="text-sm wrap-anywhere text-muted-foreground">
-              <span className="sr-only">Lista: </span>
-              {listName}
-            </p>
-          )}
-          {task.description && (
-            <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
-              {task.description}
-            </p>
-          )}
-          {due && (
-            <p className="text-sm text-muted-foreground">
-              <time dateTime={dueDateTime}>{due}</time>
-            </p>
-          )}
-          {repeatSummary && (
-            <p className="text-sm text-muted-foreground">{repeatSummary}</p>
-          )}
-        </div>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
       </div>
 
-      <div className="flex flex-wrap justify-end gap-2">
-        {mode === "confirm-delete" ? (
+      {/* Com mouse, as ações aparecem no hover e no foco dentro do item; no toque, sempre. */}
+      <div
+        data-slot="task-actions"
+        className={cn(
+          "flex shrink-0 flex-wrap justify-end gap-1",
+          !confirming &&
+            "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100",
+        )}
+      >
+        {confirming ? (
           <>
             <Button
               variant="destructive"
@@ -138,6 +148,7 @@ export function TaskItem({
         ) : (
           <>
             <Button
+              ref={editRef}
               variant="ghost"
               size="sm"
               onClick={() => {
@@ -160,11 +171,23 @@ export function TaskItem({
         )}
       </div>
 
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <Sheet
+        open={mode === "edit"}
+        onOpenChange={(open) => {
+          if (!open) setMode("view");
+        }}
+        title="Editar tarefa"
+        finalFocus={editRef}
+      >
+        <TaskForm
+          mode="edit"
+          task={task}
+          lists={lists}
+          allDayTime={allDayTime}
+          onDone={() => setMode("view")}
+          onCancel={() => setMode("view")}
+        />
+      </Sheet>
     </li>
   );
 }

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -119,12 +125,18 @@ describe("TaskItem", () => {
     expect(complete).not.toHaveBeenCalled();
   });
 
-  it("edita no próprio item e volta à leitura depois de salvar", async () => {
+  it("SPEC-92 CA1 e CA3: edita no painel e o fecha depois de salvar", async () => {
     update.mockResolvedValue(success);
     renderItem();
 
     click("Editar");
-    expect(screen.getByLabelText("Título")).toHaveValue(TASK.title);
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+    expect(within(dialog).getByLabelText("Título")).toHaveValue(TASK.title);
+    // O item continua na lista, em leitura, e não vira formulário. Com o painel modal
+    // aberto, o resto da página fica fora da árvore de acessibilidade.
+    const item = screen.getByRole("listitem", { hidden: true });
+    expect(within(item).queryByLabelText("Título")).not.toBeInTheDocument();
+    expect(within(item).getByText(TASK.title)).toBeInTheDocument();
     click("Salvar");
 
     await waitFor(() =>
@@ -146,10 +158,11 @@ describe("TaskItem", () => {
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
   });
 
-  it("cancela a edição sem chamar a action", () => {
+  it("SPEC-92 CA5: cancela a edição sem chamar a action e fecha o painel", async () => {
     renderItem();
 
     click("Editar");
+    await screen.findByRole("dialog", { name: "Editar tarefa" });
     fireEvent.change(screen.getByLabelText("Título"), {
       target: { value: "Outro título" },
     });
@@ -157,6 +170,61 @@ describe("TaskItem", () => {
 
     expect(update).not.toHaveBeenCalled();
     expect(screen.getByText(TASK.title)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Editar tarefa" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("SPEC-92 CA4: um erro ao salvar mantém o painel aberto, com o alerta", async () => {
+    update.mockResolvedValue(notFound);
+    renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Tarefa não encontrada.",
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Editar tarefa" }),
+    ).toBeInTheDocument();
+  });
+
+  it("SPEC-92 CA7: marca o vencimento atrasado com o chip em âmbar", () => {
+    renderItem({ ...TASK, dueDate: "2026-10-29", dueTime: null });
+    expect(screen.getByText("Atrasada")).toBeInTheDocument();
+  });
+
+  it("SPEC-92 CA11: a concluída fica tachada, regular e com opacidade de 45%", () => {
+    renderItem(COMPLETED);
+    expect(screen.getByText(TASK.title)).toHaveClass(
+      "line-through",
+      "opacity-45",
+      "font-normal",
+    );
+  });
+
+  it("SPEC-92 CA12: as ações somem até o hover ou o foco só com mouse", () => {
+    renderItem();
+    const actions = document.querySelector('[data-slot="task-actions"]');
+    expect(actions).toHaveClass(
+      "[@media(hover:hover)]:opacity-0",
+      "[@media(hover:hover)]:group-hover:opacity-100",
+      "[@media(hover:hover)]:group-focus-within:opacity-100",
+    );
+    // Sem a condição de hover, nenhuma classe esconde as ações (toque).
+    expect(actions?.className).not.toMatch(/(^|\s)opacity-0/);
+    expect(screen.getByRole("listitem")).toHaveClass("group");
+  });
+
+  it("SPEC-92 CA12: a confirmação de exclusão fica sempre visível", () => {
+    renderItem();
+    click("Excluir");
+    const actions = document.querySelector('[data-slot="task-actions"]');
+    expect(actions?.className).not.toMatch(/opacity-0/);
   });
 
   it("só exclui depois da confirmação", async () => {
@@ -242,6 +310,11 @@ describe("TaskItem e listas", () => {
 
     expect(screen.getByText("Casa")).toBeInTheDocument();
     expect(screen.getByText("Lista:")).toHaveClass("sr-only");
+    // SPEC-92 CA10: o nome da lista é um chip neutro.
+    expect(document.querySelector('[data-slot="list-chip"]')).toHaveClass(
+      "bg-muted",
+      "border-border",
+    );
   });
 
   it("não mostra lista quando a tarefa não tem, ou a lista não está entre as do usuário", () => {
