@@ -30,6 +30,7 @@ type SheetProps = {
 // Painel de detalhes (docs/design.md, "Layout e espaçamento" e "Profundidade"): à direita,
 // com 380 a 440 px, no computador, e folha deslizante no celular. Sem sombra e sem cantos:
 // fundo `--popover`, contorno em `--rule` e véu `rgba(18, 18, 18, 0.4)`, sem desfoque.
+// O `z-50` põe o véu e o painel acima da barra de navegação fixa (`z-40`).
 export function Sheet({
   open,
   onOpenChange,
@@ -48,9 +49,9 @@ export function Sheet({
       <Drawer.Portal>
         <Drawer.Backdrop
           data-slot="sheet-backdrop"
-          className="fixed inset-0 bg-[rgba(18,18,18,0.4)] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
+          className="fixed inset-0 z-50 bg-[rgba(18,18,18,0.4)] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
         />
-        <Drawer.Viewport className="fixed inset-0 flex items-end md:items-stretch md:justify-end">
+        <Drawer.Viewport className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end">
           <Drawer.Popup
             data-slot="sheet"
             finalFocus={finalFocus}
