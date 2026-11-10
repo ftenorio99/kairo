@@ -1,6 +1,6 @@
 # ADR 0018: Identidade visual de folha de dados técnica
 
-**Status:** proposto · **Data:** 2026-11-10 · **Origem:** issue #91
+**Status:** aceito · **Data:** 2026-11-10 · **Origem:** issue #91
 
 ## Contexto
 

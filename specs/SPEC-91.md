@@ -1,7 +1,7 @@
 # SPEC-91: Fundação do redesenho com a identidade de folha de dados técnica
 
 **Issue:** #91 · **PRD:** transversal (telas de F2 a F15) e F16 · **Classe:** implementacao-simples · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-10
+**Status:** aprovada · **Atualizada em:** 2026-11-10
 
 ## Contexto
 
@@ -135,3 +135,4 @@ nenhum
 ## Histórico
 
 - 2026-11-10: criação.
+- 2026-11-10: aprovada.
