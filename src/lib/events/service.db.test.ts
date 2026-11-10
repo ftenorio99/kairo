@@ -14,6 +14,7 @@ import {
   listEvents,
   listEventsForApi,
   listEventsInRange,
+  searchEvents,
   updateEvent,
   updateEventOccurrence,
 } from "./service";
@@ -368,6 +369,67 @@ describe("serviço de eventos", () => {
         "Ontem dia inteiro",
         "Semana passada",
       ]);
+    });
+  });
+
+  // SPEC-72, CA3.
+  describe("searchEvents", () => {
+    it("acha pelo título e pela descrição, sem acento, divide em próximos e passados e deixa o resto de fora", async () => {
+      await createEvent(
+        OWNER,
+        allDay("Reunião de pais", "2026-11-20", "2026-11-20"),
+      );
+      await createEvent(OWNER, {
+        ...timed("Café", "2026-11-03", "10:00", "2026-11-03", "11:00"),
+        description: "Pauta da REUNIAO",
+      });
+      // Série semanal sem fim, que começou no passado: fica nos próximos, uma vez só.
+      await createEvent(OWNER, {
+        ...timed(
+          "Reunião semanal",
+          "2026-10-06",
+          "09:00",
+          "2026-10-06",
+          "10:00",
+        ),
+        repeat: "weekly",
+      });
+      // Série encerrada antes de hoje: fica nos passados.
+      await createEvent(OWNER, {
+        ...timed(
+          "Reunião antiga",
+          "2026-09-01",
+          "09:00",
+          "2026-09-01",
+          "10:00",
+        ),
+        repeat: "weekly",
+        repeatUntil: "2026-09-29",
+      });
+      await createEvent(OWNER, {
+        ...allDay("Almoço", "2026-11-21", "2026-11-21"),
+        location: "Sala de reunião",
+      });
+      const gone = await createEvent(
+        OWNER,
+        allDay("Reunião excluída", "2026-11-22", "2026-11-22"),
+      );
+      await deleteEvent(OWNER, gone.id);
+      await createEvent(
+        OTHER,
+        allDay("Reunião alheia", "2026-11-20", "2026-11-20"),
+      );
+
+      const found = await searchEvents(OWNER, {
+        query: "reuniao",
+        today: TODAY,
+      });
+
+      expect(titles(found.upcoming)).toEqual([
+        "Reunião semanal",
+        "Reunião de pais",
+      ]);
+      expect(titles(found.past)).toEqual(["Café", "Reunião antiga"]);
     });
   });
 

@@ -12,6 +12,7 @@ import {
   notInArray,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
@@ -20,6 +21,7 @@ import { event, eventException } from "@/db/schema";
 import type { ApiEvent } from "@/lib/api/types";
 import { addDays } from "@/lib/agenda/dates";
 import { reminderScheduleError } from "@/lib/reminders/schema";
+import { matches } from "@/lib/search/normalize";
 import {
   loadReminders,
   setItemReminders,
@@ -263,7 +265,33 @@ export async function listEvents(
   userId: string,
   { period, today }: { period: EventPeriod; today: string },
 ): Promise<CalendarEvent[]> {
-  const owned = and(eq(event.userId, userId), isNull(event.deletedAt));
+  return eventsInPeriod(userId, { period, today });
+}
+
+// Busca (SPEC-72): eventos do usuário com o texto, já normalizado por normalizeSearch, no
+// título ou na descrição (o local não conta), divididos em próximos e passados pela mesma
+// regra de /eventos. Uma série recorrente aparece uma vez, pelo texto da série.
+export async function searchEvents(
+  userId: string,
+  { query, today }: { query: string; today: string },
+): Promise<{ upcoming: CalendarEvent[]; past: CalendarEvent[] }> {
+  const match = or(
+    matches(event.title, query),
+    matches(event.description, query),
+  );
+  const [upcoming, past] = await Promise.all([
+    eventsInPeriod(userId, { period: "upcoming", today, where: match }),
+    eventsInPeriod(userId, { period: "past", today, where: match }),
+  ]);
+  return { upcoming, past };
+}
+
+// Próximos ou passados de /eventos, com um filtro a mais opcional (a busca).
+async function eventsInPeriod(
+  userId: string,
+  { period, today, where }: { period: EventPeriod; today: string; where?: SQL },
+): Promise<CalendarEvent[]> {
+  const owned = and(eq(event.userId, userId), isNull(event.deletedAt), where);
 
   const rows = await getDb()
     .select()

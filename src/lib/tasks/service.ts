@@ -8,7 +8,9 @@ import {
   isNotNull,
   isNull,
   lt,
+  or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
@@ -19,6 +21,7 @@ import type { ApiTask, ApiTaskOccurrence } from "@/lib/api/types";
 import { nextRepeatDate, repeatDatesBetween } from "@/lib/events/recurrence";
 import { assertOwnList } from "@/lib/lists/service";
 import { reminderScheduleError } from "@/lib/reminders/schema";
+import { matches } from "@/lib/search/normalize";
 import {
   loadReminders,
   setItemReminders,
@@ -29,6 +32,7 @@ import type { ReminderValue } from "@/lib/reminders/types";
 import type {
   CreateTaskInput,
   ListTasksInput,
+  TaskStatus,
   UpdateTaskInput,
 } from "./schema";
 import { todayInSaoPaulo } from "./format";
@@ -169,17 +173,26 @@ export async function listTasks(
           : eq(task.listId, listId),
   );
 
+  return selectTasks(owned, status);
+}
+
+// Tarefas abertas ou concluídas que atendem a `where`, nas ordens de /tarefas: as abertas
+// por data, hora (sem hora antes) e criação; as concluídas pela conclusão mais recente.
+async function selectTasks(
+  where: SQL | undefined,
+  status: TaskStatus,
+): Promise<Task[]> {
   const rows =
     status === "completed"
       ? await getDb()
           .select()
           .from(task)
-          .where(and(owned, isNotNull(task.completedAt)))
+          .where(and(where, isNotNull(task.completedAt)))
           .orderBy(desc(task.completedAt))
       : await getDb()
           .select()
           .from(task)
-          .where(and(owned, isNull(task.completedAt)))
+          .where(and(where, isNull(task.completedAt)))
           .orderBy(
             sql`${task.dueDate} asc nulls last`,
             sql`${task.dueTime} asc nulls first`,
@@ -187,6 +200,24 @@ export async function listTasks(
           );
 
   return withReminders(getDb(), rows);
+}
+
+// Busca (SPEC-72): tarefas do usuário com o texto, já normalizado por normalizeSearch, no
+// título ou na descrição, sem diferença de maiúsculas nem de acentos.
+export async function searchTasks(
+  userId: string,
+  query: string,
+): Promise<{ open: Task[]; completed: Task[] }> {
+  const where = and(
+    eq(task.userId, userId),
+    isNull(task.deletedAt),
+    or(matches(task.title, query), matches(task.description, query)),
+  );
+  const [open, completed] = await Promise.all([
+    selectTasks(where, "open"),
+    selectTasks(where, "completed"),
+  ]);
+  return { open, completed };
 }
 
 // Tarefas abertas e concluídas com vencimento entre `from` e `to`, inclusive (agenda, SPEC-17).

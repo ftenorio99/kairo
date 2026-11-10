@@ -15,6 +15,8 @@ const LINKS = [
   ["Semana", "/semana"],
   ["Tarefas", "/tarefas"],
   ["Eventos", "/eventos"],
+  // SPEC-72, CA6: entre Eventos e Ajustes.
+  ["Buscar", "/busca"],
   ["Ajustes", "/ajustes"],
 ] as const;
 
@@ -27,7 +29,7 @@ function renderAt(pathname: string) {
 describe("AppNav", () => {
   beforeEach(() => vi.mocked(usePathname).mockReset());
 
-  it("tem os cinco links, na ordem, com os endereços, e o botão Sair", () => {
+  it("tem os seis links, na ordem, com os endereços, e o botão Sair", () => {
     const nav = renderAt("/");
 
     for (const [name, href] of LINKS) {
