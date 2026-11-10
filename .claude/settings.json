@@ -26,9 +26,7 @@
       "allowLocalBinding": true
     },
     "filesystem": {
-      "allowWrite": [
-        "~/.npm"
-      ]
+      "allowWrite": ["~/.npm"]
     },
     "credentials": {
       "files": [
