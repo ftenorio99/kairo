@@ -14,8 +14,10 @@ type ListFilterProps = {
   activeListId?: string | null;
 };
 
+// Chips retangulares (docs/design.md, "Chips e filtros"): neutro nas opções e selecionado
+// na ativa, marcada por `aria-current` (SPEC-92, CA13).
 const LINK_CLASS =
-  "inline-block max-w-full border px-2.5 py-1 text-sm wrap-anywhere outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground";
+  "inline-block max-w-full border border-border bg-muted px-2.5 py-1 text-sm font-medium wrap-anywhere text-foreground outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring aria-[current=page]:border-nav-active aria-[current=page]:bg-nav-active aria-[current=page]:text-nav-active-foreground";
 
 export function listHref(listId?: string | null) {
   if (listId === undefined) return "/tarefas";
