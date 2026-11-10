@@ -8,8 +8,8 @@ async function bodyBackground(page: Page) {
   return page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 }
 
-// #0F172A em rgb, como o getComputedStyle devolve.
-const DARK_BACKGROUND = "rgb(15, 23, 42)";
+// #121212 em rgb, como o getComputedStyle devolve (SPEC-91).
+const DARK_BACKGROUND = "rgb(18, 18, 18)";
 
 function themeOption(page: Page, name: string) {
   return page.getByRole("group", { name: "Tema" }).getByRole("radio", { name });
@@ -35,7 +35,7 @@ test.describe("com o sistema escuro", () => {
     const active = page
       .getByRole("navigation", { name: "Principal" })
       .getByRole("link", { name: "Tarefas" });
-    await expect(active).toHaveCSS("color", "rgb(147, 197, 253)");
+    await expect(active).toHaveCSS("color", "rgb(255, 179, 191)");
   });
 
   test.describe("sem sessão", () => {

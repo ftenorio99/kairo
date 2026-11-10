@@ -37,6 +37,7 @@ function contrast(a: string, b: string) {
   return (high + 0.05) / (low + 0.05);
 }
 
+// Pares de texto sobre fundo da SPEC-91 (CA3).
 const DARK_PAIRS = [
   ["foreground", "background"],
   ["muted-foreground", "background"],
@@ -44,6 +45,19 @@ const DARK_PAIRS = [
   ["card-foreground", "card"],
   ["primary-foreground", "primary"],
   ["destructive", "background"],
+  ["brand-foreground", "brand"],
+  ["warning", "background"],
+  ["nav-active-foreground", "nav-active"],
+] as const;
+
+const LIGHT_PAIRS = [
+  ["foreground", "background"],
+  ["muted-foreground", "background"],
+  ["muted-foreground", "muted"],
+  ["primary-foreground", "primary"],
+  ["destructive", "background"],
+  ["brand-foreground", "brand"],
+  ["warning", "background"],
   ["nav-active-foreground", "nav-active"],
 ] as const;
 
@@ -65,10 +79,15 @@ describe("contraste da paleta", () => {
     },
   );
 
-  it("no claro, o item ativo da navegação tem pelo menos 4,5:1", () => {
-    const light = tokens(":root");
-    expect(
-      contrast(light["nav-active-foreground"], light["nav-active"]),
-    ).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each(LIGHT_PAIRS)(
+    "no claro, %s sobre %s tem pelo menos 4,5:1",
+    (text, background) => {
+      const light = tokens(":root");
+      expect(light[text]).toBeDefined();
+      expect(light[background]).toBeDefined();
+      expect(contrast(light[text], light[background])).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    },
+  );
 });

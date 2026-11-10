@@ -47,13 +47,13 @@ function DayCell({
       aria-current={isToday ? "date" : undefined}
       data-outside={outside ? "true" : undefined}
       className={cn(
-        "flex min-h-16 min-w-0 flex-col gap-0.5 overflow-hidden rounded-md border p-1 text-left hover:bg-accent md:min-h-24",
+        "flex min-h-16 min-w-0 flex-col gap-0.5 overflow-hidden border p-1 text-left hover:bg-accent md:min-h-24",
         outside && "text-muted-foreground opacity-60",
         isToday && "border-primary bg-primary/10",
       )}
     >
       <span
-        className={cn("text-sm tabular-nums", isToday && "font-bold")}
+        className={cn("text-sm font-mono tabular-nums", isToday && "font-bold")}
         data-testid="day-number"
       >
         {Number(day.date.slice(8))}
@@ -70,7 +70,7 @@ function DayCell({
             )}
           >
             {item.timeLabel && item.timeLabel !== "Dia inteiro" && (
-              <span className="tabular-nums">{item.timeLabel} </span>
+              <span className="font-mono tabular-nums">{item.timeLabel} </span>
             )}
             {itemTitle(item)}
           </li>
@@ -83,7 +83,7 @@ function DayCell({
       {/* Telas estreitas: só a quantidade. */}
       {count > 0 && (
         <span
-          className="text-xs text-muted-foreground tabular-nums md:hidden"
+          className="text-xs text-muted-foreground font-mono tabular-nums md:hidden"
           data-size="narrow"
         >
           {count}

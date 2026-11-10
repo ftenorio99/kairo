@@ -70,7 +70,8 @@ export function ThemeSettings() {
               value={option.value}
               checked={choice === option.value}
               onChange={() => choose(option.value)}
-              className="size-4 accent-primary"
+              // Rádio quadrado: o nativo do navegador é redondo (CA4).
+              className="size-4 shrink-0 appearance-none border border-input bg-transparent bg-clip-content p-[3px] checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
             />
             {option.label}
           </label>

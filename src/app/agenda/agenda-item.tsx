@@ -49,8 +49,8 @@ export function AgendaItem({
   if (item.kind === "event") {
     const { event } = item;
     return (
-      <li className="space-y-1 rounded-lg border p-3">
-        <p className="text-sm text-muted-foreground tabular-nums">
+      <li className="space-y-1 border p-3">
+        <p className="text-sm text-muted-foreground font-mono tabular-nums">
           {item.timeLabel}
         </p>
         <p className="wrap-anywhere">{event.title}</p>
@@ -67,7 +67,7 @@ export function AgendaItem({
   const { task } = item;
   const completed = task.completedAt !== null;
   return (
-    <li className="space-y-2 rounded-lg border p-3">
+    <li className="space-y-2 border p-3">
       <div className="flex items-start gap-3">
         <Checkbox
           className="mt-0.5"
@@ -78,7 +78,7 @@ export function AgendaItem({
         />
         <div className="min-w-0 flex-1 space-y-1">
           {item.timeLabel && (
-            <p className="text-sm text-muted-foreground tabular-nums">
+            <p className="text-sm text-muted-foreground font-mono tabular-nums">
               {item.timeLabel}
             </p>
           )}

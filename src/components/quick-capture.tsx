@@ -195,7 +195,7 @@ export function QuickCapture() {
           role="group"
           aria-label="Confirmar captura"
           onKeyDown={handlePanelKey}
-          className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-2 text-sm"
+          className="flex flex-wrap items-center gap-2 border bg-card p-2 text-sm"
         >
           <p className="min-w-0 flex-1">
             <span className="font-medium">{summary.kind}</span>

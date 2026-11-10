@@ -127,7 +127,7 @@ export function EventAgendaItem({
   if (mode.name === "edit") {
     const close = () => setMode({ name: "view" });
     return (
-      <li className="rounded-lg border p-3">
+      <li className=" border p-3">
         <EventForm
           mode="edit"
           event={mode.event}
@@ -157,9 +157,9 @@ export function EventAgendaItem({
   );
 
   return (
-    <li className="space-y-2 rounded-lg border p-3">
+    <li className="space-y-2 border p-3">
       <div className="space-y-1">
-        <p className="text-sm text-muted-foreground tabular-nums">
+        <p className="text-sm text-muted-foreground font-mono tabular-nums">
           {timeLabel}
         </p>
         <p className="wrap-anywhere">{event.title}</p>

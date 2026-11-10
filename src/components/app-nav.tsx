@@ -12,7 +12,7 @@ import { NAV_ITEMS, isActive } from "./app-nav-items";
 // Estilo comum dos itens: no celular, ícone em cima e texto embaixo, com pelo menos
 // 44 × 44 px de alvo de toque; no computador (md), uma linha da barra lateral.
 const ITEM_CLASS =
-  "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:min-h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm";
+  "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:min-h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm";
 
 // Destaque da página atual com a cor primária do docs/design.md, por variáveis do tema
 // (claro e escuro, SPEC-73).

@@ -1,184 +1,108 @@
 ---
-name: Kinetic Clarity
+name: Folha de dados técnica
 colors:
-  surface: "#faf8ff"
-  surface-dim: "#d2d9f4"
-  surface-bright: "#faf8ff"
-  surface-container-lowest: "#ffffff"
-  surface-container-low: "#f2f3ff"
-  surface-container: "#eaedff"
-  surface-container-high: "#e2e7ff"
-  surface-container-highest: "#dae2fd"
-  on-surface: "#131b2e"
-  on-surface-variant: "#434655"
-  inverse-surface: "#283044"
-  inverse-on-surface: "#eef0ff"
-  outline: "#737686"
-  outline-variant: "#c3c6d7"
-  surface-tint: "#0053db"
-  primary: "#004ac6"
-  on-primary: "#ffffff"
-  primary-container: "#2563eb"
-  on-primary-container: "#eeefff"
-  inverse-primary: "#b4c5ff"
-  secondary: "#006c49"
-  on-secondary: "#ffffff"
-  secondary-container: "#6cf8bb"
-  on-secondary-container: "#00714d"
-  tertiary: "#784b00"
-  on-tertiary: "#ffffff"
-  tertiary-container: "#996100"
-  on-tertiary-container: "#ffeedd"
-  error: "#ba1a1a"
-  on-error: "#ffffff"
-  error-container: "#ffdad6"
-  on-error-container: "#93000a"
-  primary-fixed: "#dbe1ff"
-  primary-fixed-dim: "#b4c5ff"
-  on-primary-fixed: "#00174b"
-  on-primary-fixed-variant: "#003ea8"
-  secondary-fixed: "#6ffbbe"
-  secondary-fixed-dim: "#4edea3"
-  on-secondary-fixed: "#002113"
-  on-secondary-fixed-variant: "#005236"
-  tertiary-fixed: "#ffddb8"
-  tertiary-fixed-dim: "#ffb95f"
-  on-tertiary-fixed: "#2a1700"
-  on-tertiary-fixed-variant: "#653e00"
-  background: "#faf8ff"
-  on-background: "#131b2e"
-  surface-variant: "#dae2fd"
+  light:
+    background: "#ffffff"
+    foreground: "#121212"
+    card: "#ffffff"
+    muted: "#f4f4f1"
+    muted-foreground: "#6a6a64"
+    accent: "#e6e6e1"
+    primary: "#121212"
+    primary-foreground: "#ffffff"
+    brand: "#c8102e"
+    brand-foreground: "#ffffff"
+    destructive: "#c8102e"
+    warning: "#b45309"
+    border: "#c9c9c2"
+    rule: "#121212"
+    ring: "#121212"
+    nav-active: "#fbe9ec"
+    nav-active-foreground: "#a50d25"
+  dark:
+    background: "#121212"
+    foreground: "#f2f2ee"
+    card: "#1d1d1c"
+    muted: "#2b2b29"
+    muted-foreground: "#b9b9b2"
+    accent: "#2b2b29"
+    primary: "#f2f2ee"
+    primary-foreground: "#121212"
+    brand: "#c8102e"
+    brand-foreground: "#ffffff"
+    destructive: "#ff6b7f"
+    warning: "#f5a524"
+    border: "#3d3d3a"
+    rule: "#f2f2ee"
+    ring: "#f2f2ee"
+    nav-active: "#3d0a14"
+    nav-active-foreground: "#ffb3bf"
 typography:
-  headline-xl:
-    fontFamily: IBM Plex Sans
-    fontSize: 2.25rem
-    fontWeight: "700"
-    lineHeight: 2.75rem
-    letterSpacing: -0.025em
-  headline-lg:
-    fontFamily: IBM Plex Sans
-    fontSize: 1.75rem
-    fontWeight: "600"
-    lineHeight: 2.25rem
-    letterSpacing: -0.02em
-  headline-lg-mobile:
-    fontFamily: IBM Plex Sans
-    fontSize: 1.375rem
-    fontWeight: "600"
-    lineHeight: 1.875rem
-    letterSpacing: -0.015em
-  title-md:
-    fontFamily: IBM Plex Sans
-    fontSize: 1.125rem
-    fontWeight: "600"
-    lineHeight: 1.625rem
-    letterSpacing: -0.015em
-  body-lg:
-    fontFamily: IBM Plex Sans
-    fontSize: 1rem
-    fontWeight: "400"
-    lineHeight: 1.5rem
-    letterSpacing: -0.011em
-  body-md:
-    fontFamily: IBM Plex Sans
-    fontSize: 0.875rem
-    fontWeight: "400"
-    lineHeight: 1.375rem
-    letterSpacing: -0.006em
-  body-sm:
-    fontFamily: IBM Plex Sans
-    fontSize: 0.75rem
-    fontWeight: "400"
-    lineHeight: 1.125rem
-    letterSpacing: 0em
-  label-md:
-    fontFamily: IBM Plex Sans
-    fontSize: 0.875rem
-    fontWeight: "500"
-    lineHeight: 1.25rem
-    letterSpacing: -0.006em
-  label-sm:
-    fontFamily: IBM Plex Sans
-    fontSize: 0.6875rem
-    fontWeight: "600"
-    lineHeight: 0.875rem
-    letterSpacing: 0.04em
-rounded:
-  sm: 0.25rem
-  DEFAULT: 0.5rem
-  md: 0.75rem
-  lg: 1rem
-  xl: 1.5rem
-  full: 9999px
-spacing:
-  gutter: 1rem
-  gutter-desktop: 1.5rem
-  margin: 1rem
-  margin-desktop: 2rem
-  space-xs: 0.25rem
-  space-sm: 0.5rem
-  space-md: 0.75rem
-  space-lg: 1.25rem
-  space-xl: 2rem
+  sans: Archivo
+  mono: JetBrains Mono
+rounded: 0
+shadows: none
 ---
 
-# Design system do kairo: Kinetic Clarity
+# Design system do kairo: folha de dados técnica
 
-Fonte da verdade do visual do kairo. Os tokens do cabeçalho (cores, tipografia, arredondamento e espaçamento) e as regras abaixo valem para todas as telas e devem ser seguidos pela implementação.
+Fonte da verdade do visual do kairo. Os tokens do cabeçalho e as regras abaixo valem para todas as telas e devem ser seguidos pela implementação. No código, eles vivem em `src/app/globals.css`, nos tokens do shadcn ([ADR 0018](adr/0018-identidade-visual-de-folha-de-dados.md)).
 
-**Origem:** exportado em 2026-10-30 do projeto "Minimalist Task Calendar PWA" no Stitch, que deixou de ser usado. Os tokens são os originais; o texto foi traduzido e ajustado ao uso de uma pessoa só (sem avatar, público-alvo corporativo ou alça de arraste no cartão de tarefa). A partir daqui este arquivo é mantido no repositório e muda por PR, como qualquer documento.
+**Origem:** a linguagem de folha de dados técnica (_datasheet_) da referência [Stratum STR-1](https://impeccable.style/gallery/view/42b03de07823599c/), da galeria do Impeccable, adaptada a uma agenda de uma pessoa só na issue #91. Vale o estilo da referência, não a estrutura das telas dela. A partir daqui, este arquivo muda por PR, como qualquer documento.
 
 **Escopo:** o kairo é de um usuário só (ver [prd.md](prd.md)). Elementos citados aqui que dependem de funcionalidades desejáveis (arrastar e soltar, atalhos de teclado) só entram quando essas funcionalidades entrarem. O que foi descartado no layout está em [mapeamento-layout-prd.md](mapeamento-layout-prd.md).
 
 ## Marca e estilo
 
-Uma linguagem de produtividade contemporânea, que junta o rigor utilitário do Linear à familiaridade do Google Tasks, com atrito cognitivo mínimo, organização precisa do dia e desempenho rápido como PWA.
+Uma ferramenta com cara de documento técnico bem impresso: precisa, densa sem ser apertada e sem ornamento.
 
-- **Minimalismo estruturado:** espaços em branco generosos, hierarquia tipográfica firme e quase nenhum ornamento.
-- **Foco:** a cor é reservada para estado, foco e progresso das tarefas.
-- **Resposta tátil:** microinterações nítidas, checkboxes com retorno suave e transições de painéis no estilo de sistemas operacionais modernos.
+- **Tinta sobre papel:** texto quase preto sobre branco e neutros levemente quentes. A cor de marca aparece pouco, e por isso chama a atenção.
+- **Estrutura por fios:** áreas separadas por fios de 1 px e faixas de fundo neutro, nunca por sombras ou cartões flutuando.
+- **Cantos retos:** nenhum elemento tem canto arredondado, sem exceção.
+- **Números como dados:** horários, datas e contadores em fonte monoespaçada, como valores numa tabela técnica.
 
 ## Cores
 
-- **Primária (`#2563EB`):** ações principais, navegação ativa, foco e botões de criação. Hover em `#1D4ED8`; fundo ativo suave em `#EFF6FF`.
-- **Secundária (`#10B981`):** só para conclusão: checkbox marcado, status concluído e progresso.
-- **Terciária (`#F59E0B`):** urgência: vencimento no dia, atrasos, conflitos de horário e prioridade alta.
-- **Neutros e superfícies:**
-  - Fundo do app: `#F8F9FA`.
-  - Superfícies elevadas e cartões: `#FFFFFF`.
-  - Contornos e divisores: `#E5E7EB`; divisões internas em `#F1F5F9`.
-  - Texto principal: `#0F172A`.
-  - Texto secundário (metadados, horários, prazos distantes): `#64748B`.
+| Uso                                                      | Claro                 | Escuro                | Token                                     |
+| -------------------------------------------------------- | --------------------- | --------------------- | ----------------------------------------- |
+| Fundo do app                                             | `#ffffff`             | `#121212`             | `--background`                            |
+| Superfícies (cartões, menus)                             | `#ffffff`             | `#1d1d1c`             | `--card`, `--popover`                     |
+| Fundos secundários                                       | `#f4f4f1`             | `#2b2b29`             | `--muted`, `--secondary`                  |
+| Faixas e hover                                           | `#e6e6e1`             | `#2b2b29`             | `--accent`                                |
+| Texto principal                                          | `#121212`             | `#f2f2ee`             | `--foreground`                            |
+| Texto secundário (metadados, horários, prazos distantes) | `#6a6a64`             | `#b9b9b2`             | `--muted-foreground`                      |
+| Botão principal (fundo e texto)                          | `#121212` e `#ffffff` | `#f2f2ee` e `#121212` | `--primary`, `--primary-foreground`       |
+| Marca e destaque                                         | `#c8102e`             | `#c8102e`             | `--brand`                                 |
+| Texto sobre a marca                                      | `#ffffff`             | `#ffffff`             | `--brand-foreground`                      |
+| Erro e exclusão                                          | `#c8102e`             | `#ff6b7f`             | `--destructive`                           |
+| Urgência e atraso                                        | `#b45309`             | `#f5a524`             | `--warning`                               |
+| Divisores finos e campos                                 | `#c9c9c2`             | `#3d3d3a`             | `--border`, `--input`                     |
+| Fios fortes e contorno do botão secundário               | `#121212`             | `#f2f2ee`             | `--rule`                                  |
+| Anel de foco                                             | `#121212`             | `#f2f2ee`             | `--ring`                                  |
+| Item ativo da navegação (fundo e texto)                  | `#fbe9ec` e `#a50d25` | `#3d0a14` e `#ffb3bf` | `--nav-active`, `--nav-active-foreground` |
+
+### Papel de cada cor de estado
+
+- **Vermelho (`--brand` e `--destructive`):** é a marca e também o erro e a exclusão. Como a mesma cor tem os dois papéis, uma mensagem de erro sempre traz texto que diga o que houve, e nunca depende só da cor.
+- **Âmbar (`--warning`):** reservado para urgência e atraso (vencimento no dia, atraso, conflito de horário). O tom é o `#b45309`, e não um âmbar claro, para servir como cor de texto sobre branco.
+- **Conclusão:** não tem cor própria. A tarefa concluída fica tachada e esmaecida (ver Tipografia).
+
+### Contraste
+
+Todo texto tem contraste de pelo menos 4,5:1 sobre o fundo em que aparece, nos dois modos; o teste `src/lib/theme/contrast.test.ts` confere os pares sobre o próprio `globals.css`. O texto secundário (`--muted-foreground`) não vai sobre as faixas (`--accent`) no claro, onde dá 4,35:1: sobre faixas e no hover, o texto usa `--accent-foreground`.
 
 ### Modo escuro
 
-O modo escuro (F16, [SPEC-73](../specs/SPEC-73.md)) deriva desta paleta, com texto em contraste de pelo menos 4,5:1. Ele segue o tema do aparelho por padrão, e o usuário pode fixar o claro ou o escuro em Ajustes.
-
-| Uso                                     | Escuro                |
-| --------------------------------------- | --------------------- |
-| Fundo do app                            | `#0F172A`             |
-| Superfícies, cartões e fundos suaves    | `#1E293B`             |
-| Contornos e divisores                   | `#334155`             |
-| Texto principal                         | `#F1F5F9`             |
-| Texto secundário                        | `#94A3B8`             |
-| Botão principal (fundo e texto)         | `#F1F5F9` e `#0F172A` |
-| Erros e exclusão                        | `#F87171`             |
-| Anel de foco                            | `#60A5FA`             |
-| Item ativo da navegação (fundo e texto) | `#172554` e `#93C5FD` |
-
-No claro, o item ativo da navegação usa `#EFF6FF` e `#2563EB`, como acima.
+O modo escuro (F16, [SPEC-73](../specs/SPEC-73.md)) segue o tema do aparelho por padrão, e o usuário pode fixar o claro ou o escuro em Ajustes. A barra do navegador e do PWA usa o vermelho de marca no claro e `#121212` no escuro.
 
 ## Tipografia
 
-**IBM Plex Sans** em tudo: títulos, tarefas, campos e metadados. A hierarquia vem do tamanho e do peso, não de uma segunda família.
-
-- **Por que não Plus Jakarta Sans + Inter (escolha original do Stitch):** as duas estão entre as fontes mais repetidas em interfaces geradas por IA, e o detector do Impeccable as aponta (`overused-font`), assim como a Geist do scaffold. Decisão do usuário em 2026-10-30, depois do piloto registrado na [fabrica#45](https://github.com/ftenorio99/fabrica/issues/45).
-- **Números:** horários, datas e contadores usam algarismos tabulares (`font-variant-numeric: tabular-nums`), para alinharem na agenda e na lista.
-- **Carregamento:** só os pesos usados (400, 500, 600 e 700), via `next/font`.
-
-- **Títulos e painéis:** `headline-xl` no calendário expandido; `headline-lg-mobile` no celular.
-- **Itens de lista:** título da tarefa em `body-md` peso 500 quando aberta; quando concluída, `body-md` regular, tachado e com opacidade de 45%.
-- **Metadados e chips:** `label-sm` em caixa alta com tracking de `0.04em`.
+- **Archivo** em todo o texto: títulos, tarefas, campos e rótulos. Títulos de página em peso 800, com tracking levemente negativo (cerca de `-0.025em`) e entrelinha justa; títulos de seção em peso 700; corpo em 400 e 500.
+- **JetBrains Mono** em horários, datas e contadores (classe `font-mono`), para alinharem na agenda e na lista como valores de uma tabela.
+- **Sem segunda hierarquia de documento:** a referência numera seções e tem cabeçalho e rodapé de documento; o kairo não usa esses elementos.
+- **Tarefa concluída:** título regular, tachado e com opacidade de 45%.
+- **Carregamento:** as duas fontes são variáveis e carregadas por `next/font/google`, auto-hospedadas; um arquivo cobre todos os pesos.
+- **Por que não Inter, Plus Jakarta Sans ou Geist:** estão entre as fontes mais repetidas em interfaces geradas por IA, e o detector do Impeccable as aponta (`overused-font`).
 
 ## Layout e espaçamento
 
@@ -189,64 +113,65 @@ Layout responsivo para PWA, com transição contínua entre celular e computador
   - Área central fluida, com largura máxima de 840 px.
   - Painel de detalhes ancorado à direita, com 380 a 440 px, para editar sem sair do contexto.
 - **Mobile:**
-  - Barra de navegação inferior flutuante, respeitando a área segura (`safe-area-inset-bottom`).
+  - Barra de navegação inferior, respeitando a área segura (`safe-area-inset-bottom`).
   - O painel de detalhes vira uma folha deslizante (bottom sheet).
-- **Espaçamento:**
-  - Base em múltiplos de 4 e 8 px.
-  - Entre itens de uma lista: `space-xs` a `space-sm`.
-  - Entre grupos (Hoje, Amanhã, Próximos): `space-xl`.
+- **Espaçamento:** base em múltiplos de 4 e 8 px. Itens de uma lista ficam próximos (4 a 8 px); grupos (Hoje, Amanhã, Próximos) ficam separados por 32 px e por um fio.
 
-## Elevação e profundidade
+## Profundidade
 
-Profundidade por bordas de baixo contraste e sombras quase imperceptíveis, sem sombras pesadas.
+Sem sombras. A profundidade vem de três recursos:
 
-1. **Nível 0 (fundo):** `#F8F9FA`, sem sombra.
-2. **Nível 1 (cartões e grupos):** `#FFFFFF`, borda de 1 px em `#E5E7EB`, sombra `0 1px 2px 0 rgba(15, 23, 42, 0.04)`.
-3. **Nível 2 (hover e itens arrastados):** sombra `0 8px 16px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04)` e borda em `#CBD5E1`.
-4. **Nível 3 (modais, menus e painéis deslizantes):** `#FFFFFF` com sombra `0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.04)` e fundo com desfoque (`backdrop-filter: blur(8px); background: rgba(15, 23, 42, 0.25)`).
+1. **Fios:** 1 px em `--border` para divisões internas e em `--rule` para separar áreas e contornar elementos de destaque.
+2. **Faixas:** fundos `--muted` e `--accent` para barras, cabeçalhos de grupo e hover.
+3. **Sobreposição:** menus, modais e painéis deslizantes usam `--popover` com contorno em `--rule` e um véu sobre o fundo (`rgba(18, 18, 18, 0.4)`), sem desfoque nem sombra.
+
+O foco do teclado é um contorno (`outline`) de 2 px em `--ring`, afastado 2 px do elemento, e não um anel de sombra.
 
 ## Formas
 
-- **`rounded-md` (8 px):** campos, botões secundários e atalhos de teclado.
-- **`rounded-lg` (16 px):** cartões de tarefa, itens da agenda, menus e modais.
-- **`rounded-xl` (24 px):** cartões de visão geral, grupos semanais e painéis no celular.
-- **`rounded-full`:** chips de status, chips de data e botão flutuante de criação.
+Cantos retos em tudo: `--radius` e todos os `--radius-*` valem zero, e as classes `rounded*` não são usadas, inclusive em checkbox, chips e botões. O teste `e2e/design.spec.ts` confere que nenhum elemento das páginas principais tem `border-radius` ou `box-shadow`.
 
 ## Componentes
 
 ### Checkbox
 
-- **Repouso:** círculo ou quadrado com raio de 6 px e contorno de 1,5 px em `#CBD5E1`, fundo transparente.
-- **Hover:** contorno em `#2563EB` e preenchimento `#EFF6FF`.
-- **Marcado:** preenchimento em `#10B981` com o ícone em `#FFFFFF` e uma micro-escala de `0.85` para `1` em 140 ms.
-- **Efeito na tarefa:** o título ganha tachado animado e muda para `#94A3B8`.
+- **Repouso:** quadrado com contorno de 1 px em `--input`, fundo transparente.
+- **Marcado:** preenchimento em `--primary`, com o ícone em `--primary-foreground`.
+- **Efeito na tarefa:** o título fica tachado e esmaecido.
 
 ### Botões
 
-- **Primário:** fundo `#2563EB`, texto `#FFFFFF`, sem borda, raio de 10 px, padding `0.5rem 1rem`. Hover em `#1D4ED8`.
-- **Secundário:** fundo `#FFFFFF`, borda de 1 px em `#E5E7EB`, texto `#0F172A`. Hover com fundo `#F8F9FA` e borda `#D1D5DB`.
-- **Fantasma:** fundo transparente, texto `#64748B`. Hover com fundo `#F1F5F9` e texto `#0F172A`. Para ordenação e ações em linha.
+- **Primário:** fundo `--primary`, texto `--primary-foreground`, sem contorno visível.
+- **Secundário (`outline`):** fundo `--background`, contorno de 1 px em `--rule`, texto `--foreground`. Hover com fundo `--muted`.
+- **Fantasma:** fundo transparente; hover com fundo `--muted`. Para ações em linha.
+- **Exclusão:** texto `--destructive` sobre um fundo levemente tingido da mesma cor.
 
 ### Chips e filtros
 
-Formato pill (`rounded-full`), altura de 28 px, tipografia `label-sm`.
+Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 
-- **Neutro** (ex.: nome da lista): fundo `#F1F5F9`, texto `#475569`, sem borda.
-- **Data urgente** (hoje ou atrasada): fundo `#FEF3C7`, texto `#B45309`, borda de 1 px em `#FDE68A`.
-- **Selecionado:** fundo `#EFF6FF`, texto `#1D4ED8`, borda de 1 px em `#BFDBFE`.
+- **Neutro** (ex.: nome da lista): fundo `--muted`, texto `--foreground`.
+- **Data urgente** (hoje ou atrasada): texto `--warning`, contorno da mesma cor.
+- **Selecionado:** fundo `--nav-active`, texto `--nav-active-foreground`.
 
 ### Campos de texto
 
-- Fundo `#FFFFFF`, borda de 1 px em `#E5E7EB`, raio de 8 px, sem sombra interna.
-- **Foco:** borda em `#2563EB` com anel `0 0 0 3px rgba(37, 99, 235, 0.15)`.
-- **Captura rápida (F13):** sem borda visível até receber o cursor, para anotar em sequência sem quebra visual.
+- Fundo transparente, contorno de 1 px em `--input`, sem sombra interna.
+- **Foco:** contorno em `--ring` e o `outline` de foco.
+- **Erro:** contorno em `--destructive` e a mensagem em texto `--destructive` abaixo do campo.
+- **Captura rápida (F13):** sem contorno visível até receber o cursor, para anotar em sequência sem quebra visual.
 
-### Cartões de tarefa
+### Cartões de tarefa e itens da agenda
 
-- Fundo `#FFFFFF`, borda de 1 px em `#E5E7EB`.
-- Disposição em linha: checkbox, título, chips (data, lista, prioridade).
+- Fundo `--card`, contorno de 1 px em `--border`.
+- Disposição em linha: checkbox, título, chips (data, lista, prioridade); o horário vem antes do título, em `font-mono`.
 - No hover, revela as ações rápidas de excluir e reagendar.
 
 ### Atalhos de teclado
 
-Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `#F8F9FA`, borda de 1 px em `#E2E8F0`, raio de 4 px e texto `#64748B` em `label-sm`.
+Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--muted`, contorno de 1 px em `--border` e texto em `font-mono`.
+
+## Histórico
+
+- 2026-10-30: primeira versão, o design system Kinetic Clarity exportado do projeto "Minimalist Task Calendar PWA" no Stitch, com azul primário `#2563EB`, cantos de 8 a 24 px, sombras suaves e IBM Plex Sans ([fabrica#45](https://github.com/ftenorio99/fabrica/issues/45)).
+- 2026-11-10: troca pela identidade de folha de dados técnica (issue #91, [SPEC-91](../specs/SPEC-91.md), [ADR 0018](adr/0018-identidade-visual-de-folha-de-dados.md)).

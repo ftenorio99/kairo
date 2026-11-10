@@ -57,7 +57,7 @@ export function TaskItem({
 
   if (mode === "edit") {
     return (
-      <li className="rounded-lg border p-3">
+      <li className=" border p-3">
         <TaskForm
           mode="edit"
           task={task}
@@ -71,7 +71,7 @@ export function TaskItem({
   }
 
   return (
-    <li className="space-y-2 rounded-lg border p-3">
+    <li className="space-y-2 border p-3">
       <div className="flex items-start gap-3">
         <Checkbox
           className="mt-0.5"

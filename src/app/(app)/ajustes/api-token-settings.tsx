@@ -173,12 +173,12 @@ function CreatedToken({
   return (
     <section
       aria-label="Token gerado"
-      className="space-y-2 rounded-lg border border-primary p-3"
+      className="space-y-2 border border-primary p-3"
     >
       <p className="font-medium">{ONE_TIME_WARNING}</p>
       <code
         data-testid="created-token"
-        className="block rounded bg-muted p-2 text-sm break-all"
+        className="block bg-muted p-2 text-sm break-all"
       >
         {token}
       </code>
@@ -228,7 +228,7 @@ function TokenRow({
   }
 
   return (
-    <li className="space-y-2 rounded-lg border p-3">
+    <li className="space-y-2 border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <p className="wrap-anywhere">

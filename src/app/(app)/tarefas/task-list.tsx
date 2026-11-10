@@ -66,7 +66,7 @@ export function TaskList({
 
       {completed.length > 0 && (
         <details className="space-y-2">
-          <summary className="cursor-pointer rounded-md font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <summary className="cursor-pointer font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring">
             Concluídas ({completed.length})
           </summary>
           <ul className="mt-2 space-y-2">
