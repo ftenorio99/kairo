@@ -1,7 +1,7 @@
 # SPEC-72: Busca
 
 **Issue:** #72 · **PRD:** F15 (item 21 do fatiamento, M7) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-10
+**Status:** aprovada · **Atualizada em:** 2026-11-10
 
 ## Contexto
 
@@ -133,3 +133,4 @@ Na tela `/busca`, o usuário digita um texto e vê as tarefas e os eventos cujo 
 ## Histórico
 
 - 2026-11-10: criação.
+- 2026-11-10: aprovada.
