@@ -1,13 +1,16 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { logError } from "@/lib/log/log-error";
+import { buildErrorEntry, logError } from "@/lib/log/log-error";
 
 import { interpretCapture } from "./interpret";
 import { CAPTURE_TIMEOUT_MS } from "./openrouter";
 import { capReached, recordUsage } from "./usage";
 
-vi.mock("@/lib/log/log-error", () => ({ logError: vi.fn() }));
+vi.mock("@/lib/log/log-error", async (original) => ({
+  ...(await original<typeof import("@/lib/log/log-error")>()),
+  logError: vi.fn(),
+}));
 vi.mock("./usage", () => ({
   FALLBACK_COST_USD: 0.01,
   capReached: vi.fn(),
@@ -31,8 +34,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// A linha que iria de fato para o log: o JSON.stringify de um Error perde name, message e
+// stack, que não são enumeráveis, então a conferência passa pelo buildErrorEntry.
 function logged() {
-  return JSON.stringify(vi.mocked(logError).mock.calls);
+  return JSON.stringify(
+    vi
+      .mocked(logError)
+      .mock.calls.map(([event, error, extra]) =>
+        buildErrorEntry(event, error, extra),
+      ),
+  );
 }
 
 // SPEC-74, CA4.
