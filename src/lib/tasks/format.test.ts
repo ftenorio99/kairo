@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDue, todayInSaoPaulo } from "./format";
+import { dueStatus, formatDue, todayInSaoPaulo } from "./format";
 
 const TODAY = "2026-10-30";
 
@@ -36,5 +36,29 @@ describe("todayInSaoPaulo", () => {
     expect(todayInSaoPaulo(new Date("2026-11-01T02:00:00Z"))).toBe(
       "2026-10-31",
     );
+  });
+});
+
+// SPEC-92, CA7 a CA9: só a data conta, e a concluída nunca é urgente.
+describe("dueStatus", () => {
+  it("é atrasada com o vencimento antes de hoje", () => {
+    expect(dueStatus("2026-10-29", TODAY, false)).toBe("overdue");
+  });
+
+  it("é de hoje com o vencimento no próprio dia", () => {
+    expect(dueStatus(TODAY, TODAY, false)).toBe("today");
+  });
+
+  it("é futura com o vencimento depois de hoje", () => {
+    expect(dueStatus("2026-10-31", TODAY, false)).toBe("upcoming");
+  });
+
+  it("não tem situação sem data", () => {
+    expect(dueStatus(null, TODAY, false)).toBeNull();
+  });
+
+  it("não é urgente quando a tarefa está concluída", () => {
+    expect(dueStatus("2026-10-01", TODAY, true)).toBe("upcoming");
+    expect(dueStatus(TODAY, TODAY, true)).toBe("upcoming");
   });
 });

@@ -30,6 +30,23 @@ export function formatDue(
   return dueTime ? `${day}, ${dueTime}` : day;
 }
 
+export type DueStatus = "overdue" | "today" | "upcoming";
+
+// Situação do vencimento de uma tarefa (SPEC-92). Compara só a data, como as atrasadas da
+// agenda (`listOverdueTasks`): uma tarefa de hoje com a hora já passada continua "today".
+// Concluída não tem urgência, e sem data não há o que mostrar.
+export function dueStatus(
+  dueDate: string | null,
+  today: string,
+  completed: boolean,
+): DueStatus | null {
+  if (!dueDate) return null;
+  if (completed) return "upcoming";
+  if (dueDate < today) return "overdue";
+  if (dueDate === today) return "today";
+  return "upcoming";
+}
+
 // Data de hoje em America/Sao_Paulo, no formato "AAAA-MM-DD" (o en-CA usa essa ordem).
 export function todayInSaoPaulo(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
