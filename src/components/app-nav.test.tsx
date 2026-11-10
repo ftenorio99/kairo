@@ -96,6 +96,18 @@ describe("cores do tema", () => {
     expect(active).toHaveClass("bg-nav-active", "text-nav-active-foreground");
   });
 
+  // SPEC-95: o fio da navegação usa --rule, nas bordas que ela já tinha.
+  it("o nav tem o fio em --rule em cima no celular e à direita no computador", () => {
+    const nav = renderAt("/");
+
+    expect(nav).toHaveClass(
+      "border-rule",
+      "border-t",
+      "md:border-r",
+      "md:border-t-0",
+    );
+  });
+
   it("nenhum .tsx de src/ (fora dos testes) tem cor hexadecimal em classe", () => {
     const root = join(process.cwd(), "src");
     const files = (readdirSync(root, { recursive: true }) as string[]).filter(
