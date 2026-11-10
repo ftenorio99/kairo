@@ -1,0 +1,16 @@
+# Padrões de produção do kairo (ADR 0006 da fábrica). As etapas de agente não
+# rodam comando que cite estes padrões, e o /fabrica:setup bloqueia na rede os
+# hosts das linhas "host". Formato: "host <domínio>" ou "texto <literal>".
+#
+# Produção é a #9. O domínio ainda não foi decidido (docs/prd.md, "Perguntas em
+# aberto"). Quando decidir, acrescente "host <domínio de produção>" e rode o
+# /fabrica:setup de novo. Não use o domínio pai da homologação: a comparação é
+# por trecho e bloquearia a homologação também.
+
+# Diretório e containers da produção no servidor, pela convenção da ADR 0007
+# (/opt/kairo-<ambiente>). Ajuste se a #9 escolher outro nome.
+texto /opt/kairo-prod
+texto kairo-prod-
+
+# Variável para a URL do banco de produção, se algum script vier a usar.
+texto PROD_DATABASE_URL
