@@ -156,6 +156,30 @@ test("o mês mostra os itens no dia certo e navega", async ({ page }) => {
   ).toBeVisible();
 });
 
+// SPEC-93, CA1: com e sem horário, os títulos começam na mesma posição horizontal.
+test("os títulos do dia ficam alinhados, com e sem horário", async ({
+  page,
+}) => {
+  const day = "2099-08-20";
+  const timed = uniqueTitle("Alinhada com hora");
+  const untimed = uniqueTitle("Alinhada sem hora");
+  await page.goto("/tarefas");
+  await createTask(page, { title: timed, dueDate: day, dueTime: "08:00" });
+  await createTask(page, { title: untimed, dueDate: day });
+
+  await page.goto(`/?dia=${day}`);
+  const items = page.getByRole("region", { name: "Itens do dia" });
+  const left = async (title: string) =>
+    (await items.getByText(title, { exact: true }).boundingBox())!.x;
+  expect(await left(timed)).toBeCloseTo(await left(untimed), 0);
+  await expect(
+    items
+      .getByRole("listitem")
+      .filter({ hasText: timed })
+      .locator('[data-slot="time-cell"]'),
+  ).toHaveText("08:00");
+});
+
 test.describe("em 360 px de largura", () => {
   test.use({ viewport: { width: 360, height: 800 } });
 

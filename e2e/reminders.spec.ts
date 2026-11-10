@@ -43,11 +43,7 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
     .getByRole("listitem")
     .filter({ hasText: eventTitle });
   await eventItem.getByRole("button", { name: "Editar" }).click();
-  // Em edição, o título fica num campo: o item é achado pelo formulário dele.
-  const editingEvent = page
-    .getByRole("region", { name: "Próximos eventos" })
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+  const editingEvent = page.getByRole("dialog", { name: "Editar evento" });
   await expect(editingEvent.getByLabel("Título")).toHaveValue(eventTitle);
   await expect(
     editingEvent.getByLabel("Lembrete 1", { exact: true }),
@@ -128,9 +124,7 @@ test("cria um evento com dois lembretes, reabre e remove um", async ({
   await form.getByRole("button", { name: "Adicionar", exact: true }).click();
 
   const upcoming = page.getByRole("region", { name: "Próximos eventos" });
-  const editing = upcoming
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+  const editing = page.getByRole("dialog", { name: "Editar evento" });
 
   await upcoming
     .getByRole("listitem")

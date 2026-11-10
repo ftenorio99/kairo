@@ -71,9 +71,7 @@ test("cria, edita para dia inteiro de vários dias e exclui um evento", async ({
   // Editar: título novo, dia inteiro de 10 a 12 de março.
   const edited = uniqueTitle("Congresso");
   await created.getByRole("button", { name: "Editar" }).click();
-  const editForm = upcoming(page)
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+  const editForm = page.getByRole("dialog", { name: "Editar evento" });
   await editForm.getByLabel("Título").fill(edited);
   await editForm.getByRole("checkbox", { name: "Dia inteiro" }).click();
   await editForm.getByLabel("Data de fim").fill("2099-03-12");
@@ -142,6 +140,30 @@ test("a página inicial leva para os eventos", async ({ page }) => {
   ).toBeVisible();
 });
 
+// SPEC-93, CA6 e CA8: em /eventos, o painel fecha com Esc sem gravar e devolve o foco.
+test("o painel de edição de evento fecha com Esc e devolve o foco", async ({
+  page,
+}) => {
+  const title = uniqueTitle("Foco evento");
+  await createEvent(page, {
+    title,
+    startDate: "2099-05-01",
+    startTime: "08:00",
+  });
+  const edit = eventItem(upcoming(page), title).getByRole("button", {
+    name: "Editar",
+  });
+  const dialog = page.getByRole("dialog", { name: "Editar evento" });
+
+  await edit.click();
+  await expect(dialog.getByLabel("Título")).toHaveValue(title);
+  await dialog.getByLabel("Título").fill(uniqueTitle("Descartado"));
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(eventItem(upcoming(page), title)).toBeVisible();
+  await expect(edit).toBeFocused();
+});
+
 test.describe("em 360 px de largura", () => {
   test.use({ viewport: { width: 360, height: 800 } });
 
@@ -159,7 +181,8 @@ test.describe("em 360 px de largura", () => {
     const item = eventItem(upcoming(page), title);
     await expect(item).toBeVisible();
     await item.getByRole("button", { name: "Editar" }).click();
-    await expect(page.getByRole("button", { name: "Salvar" })).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "Editar evento" });
+    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeVisible();
 
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -232,9 +255,13 @@ test("edita só uma ocorrência e exclui uma série dali em diante pela visão d
   await page.goto(`/?dia=${addDays(today, 7)}`);
   await item(title).getByRole("button", { name: "Editar" }).click();
   await item(title).getByRole("button", { name: "Só este" }).click();
-  await expect(dayItems().getByLabel("Repetir")).toHaveCount(0);
-  await dayItems().getByLabel("Título").fill(renamed);
-  await dayItems().getByRole("button", { name: "Salvar" }).click();
+  // SPEC-93, CA7: o alcance é escolhido no item, e o formulário abre no painel.
+  const dialog = page.getByRole("dialog", { name: "Editar evento" });
+  await expect(dialog.getByLabel("Título")).toHaveValue(title);
+  await expect(dialog.getByLabel("Repetir")).toHaveCount(0);
+  await dialog.getByLabel("Título").fill(renamed);
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(item(renamed)).toBeVisible();
 
   await page.goto(`/?dia=${addDays(today, 14)}`);
