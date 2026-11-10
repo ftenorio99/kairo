@@ -3,8 +3,8 @@ import Link from "next/link";
 import type { EventPeriod } from "@/lib/events/schema";
 import type { CalendarEvent } from "@/lib/events/types";
 
-import { EventForm } from "./event-form";
 import { EventItem } from "./event-item";
+import { NewEvent } from "./new-event";
 
 export const PAST_PARAM = "passados";
 
@@ -43,13 +43,11 @@ export function EventList({
   return (
     <div className="space-y-6">
       {period === "upcoming" && (
-        <section aria-label="Novo evento">
-          <EventForm mode="create" today={today} allDayTime={allDayTime} />
-        </section>
+        <NewEvent today={today} allDayTime={allDayTime} />
       )}
 
       <section aria-label={labels.title} className="space-y-3">
-        <h2 className="text-lg font-medium">{labels.title}</h2>
+        <h2 className="text-lg font-bold">{labels.title}</h2>
         {events.length > 0 ? (
           <ul className="space-y-2">
             {events.map((event) => (
