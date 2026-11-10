@@ -165,7 +165,18 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 
 - Fundo `--card`, contorno de 1 px em `--border`.
 - Disposição em linha: checkbox, título, chips (data, lista, prioridade); o horário vem antes do título, em `font-mono`.
-- No hover, revela as ações rápidas de excluir e reagendar.
+- No hover, revela as ações rápidas de excluir e reagendar. Com mouse, as ações aparecem no hover e no foco do teclado dentro do item; em telas de toque, ficam sempre visíveis.
+- **Data de vencimento:** chip com a data e a hora em `font-mono`. Hoje e atrasada usam o chip de data urgente, com o texto "Hoje" ou "Atrasada", para não depender só da cor.
+
+### Painel de detalhes
+
+Componente `Sheet` (`src/components/ui/sheet.tsx`), sobre o `Drawer` do Base UI.
+
+- **Computador (768 px ou mais):** ancorado à direita, com 380 a 440 px e altura total, e contorno de 1 px em `--rule` à esquerda.
+- **Celular:** folha presa à base, com a largura toda, até 90% da altura, contorno em `--rule` em cima e respeitando `safe-area-inset-bottom`. Arrastar para baixo fecha.
+- Fundo `--popover` e véu `rgba(18, 18, 18, 0.4)`, sem sombra, sem desfoque e sem cantos.
+- Título do painel em peso 700. Ele é o nome acessível do `dialog` ("Editar tarefa", "Nova tarefa").
+- Esc, o clique no véu e "Cancelar" fecham sem salvar, e o foco volta ao botão que abriu o painel.
 
 ### Atalhos de teclado
 
@@ -175,3 +186,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 
 - 2026-10-30: primeira versão, o design system Kinetic Clarity exportado do projeto "Minimalist Task Calendar PWA" no Stitch, com azul primário `#2563EB`, cantos de 8 a 24 px, sombras suaves e IBM Plex Sans ([fabrica#45](https://github.com/ftenorio99/fabrica/issues/45)).
 - 2026-11-10: troca pela identidade de folha de dados técnica (issue #91, [SPEC-91](../specs/SPEC-91.md), [ADR 0018](adr/0018-identidade-visual-de-folha-de-dados.md)).
+- 2026-11-10: painel de detalhes, chip de vencimento e ações do item no hover (issue #92, [SPEC-92](../specs/SPEC-92.md)).
