@@ -15,6 +15,8 @@ const SCREENS = [
   { path: "/mes?dia=2099-07-14", heading: "kairo" },
   { path: "/tarefas", heading: "Tarefas" },
   { path: "/eventos", heading: "Eventos" },
+  // SPEC-72, CA8: a busca, com resultados dos itens de exemplo.
+  { path: "/busca?q=responsiv", heading: "Buscar" },
 ];
 
 function mainNav(page: Page) {
@@ -135,7 +137,8 @@ test.describe("navegação no celular", () => {
     expect(nav!.y + nav!.height).toBeCloseTo(MOBILE.height, 0);
 
     const items = mainNav(page).locator("a, button");
-    await expect(items).toHaveCount(6);
+    // SPEC-72, CA6: 6 links (com o Buscar) e o Sair.
+    await expect(items).toHaveCount(7);
     await expect(
       mainNav(page).getByRole("link", { name: "Ajustes" }),
     ).toBeVisible();

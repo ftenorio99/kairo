@@ -17,6 +17,7 @@ import {
   listTasksForApi,
   listTasksInRange,
   reopenTask,
+  searchTasks,
   updateTask,
 } from "./service";
 import { todayInSaoPaulo } from "./format";
@@ -429,6 +430,55 @@ describe("serviço de tarefas", () => {
         "terceira",
         "primeira",
         "segunda",
+      ]);
+    });
+  });
+
+  describe("searchTasks", () => {
+    // SPEC-72, CA2.
+    it("acha pelo título e pela descrição, sem diferença de maiúsculas nem de acentos, nos dois sentidos", async () => {
+      await createTask(OWNER, {
+        title: "Reunião com o síndico",
+        dueDate: "2026-11-20",
+      });
+      await createTask(OWNER, {
+        title: "Ligar",
+        description: "sobre a reuniao",
+      });
+      await createTask(OWNER, { title: "REUNIAO de condomínio" });
+      const done = await createTask(OWNER, { title: "Ata da reunião" });
+      await completeTask(OWNER, done.id);
+      await createTask(OWNER, { title: "Comprar pão" });
+      const gone = await createTask(OWNER, { title: "Reunião excluída" });
+      await deleteTask(OWNER, gone.id);
+      await createTask(OTHER, { title: "Reunião de outro usuário" });
+
+      const plain = await searchTasks(OWNER, "reuniao");
+      expect(titles(plain.open)).toEqual([
+        "Reunião com o síndico",
+        "Ligar",
+        "REUNIAO de condomínio",
+      ]);
+      expect(titles(plain.completed)).toEqual(["Ata da reunião"]);
+
+      // O texto buscado chega normalizado; "condominio" acha "condomínio".
+      expect(titles((await searchTasks(OWNER, "condominio")).open)).toEqual([
+        "REUNIAO de condomínio",
+      ]);
+    });
+
+    // SPEC-72, CA4.
+    it("trata % e _ como os próprios caracteres", async () => {
+      await createTask(OWNER, { title: "Desconto de 50%" });
+      await createTask(OWNER, { title: "500 reais" });
+      await createTask(OWNER, { title: "arquivo a_b" });
+      await createTask(OWNER, { title: "axb" });
+
+      expect(titles((await searchTasks(OWNER, "50%")).open)).toEqual([
+        "Desconto de 50%",
+      ]);
+      expect(titles((await searchTasks(OWNER, "a_b")).open)).toEqual([
+        "arquivo a_b",
       ]);
     });
   });
