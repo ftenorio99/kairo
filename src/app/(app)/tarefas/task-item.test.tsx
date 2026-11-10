@@ -175,6 +175,10 @@ describe("TaskItem", () => {
         screen.queryByRole("dialog", { name: "Editar tarefa" }),
       ).not.toBeInTheDocument(),
     );
+    // O foco volta ao "Editar" do item.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Editar" })).toHaveFocus(),
+    );
   });
 
   it("SPEC-92 CA4: um erro ao salvar mantém o painel aberto, com o alerta", async () => {
