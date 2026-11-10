@@ -38,6 +38,19 @@ test.describe("com o sistema escuro", () => {
     await expect(active).toHaveCSS("color", "rgb(255, 179, 191)");
   });
 
+  // #101: as opções do <select> nativo têm fundo e texto do tema, e não o cinza do navegador.
+  test("as opções dos campos de seleção ficam legíveis", async ({ page }) => {
+    await page.goto("/eventos");
+    const option = page
+      .getByRole("combobox", { name: "Repetir" })
+      .first()
+      .locator("option")
+      .first();
+    // --popover e --popover-foreground do tema escuro.
+    await expect(option).toHaveCSS("background-color", "rgb(29, 29, 28)");
+    await expect(option).toHaveCSS("color", "rgb(242, 242, 238)");
+  });
+
   test.describe("sem sessão", () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 

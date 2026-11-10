@@ -12,8 +12,10 @@ import {
 import type { ReminderValue } from "@/lib/reminders/types";
 
 // O <select> nativo usa a aparência do Input (SPEC-12: sem componente novo para um campo só).
+// As opções têm fundo e texto opacos do tema: com o campo transparente, o navegador desenhava
+// a lista com o cinza dele e o texto claro do tema escuro, sem contraste (#101).
 export const SELECT_CLASS =
-  "h-8 w-full min-w-0 border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm dark:bg-input/30";
+  "h-8 w-full min-w-0 border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground";
 
 export const NO_ALL_DAY_TIME =
   "Para lembrar itens sem hora, escolha o horário em";
