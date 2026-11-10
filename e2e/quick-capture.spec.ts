@@ -2,14 +2,19 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { openTask, taskDialog, uniqueTitle } from "./helpers";
 
-// SPEC-71: captura rápida em todas as telas logadas e caixa de entrada em /tarefas.
+// SPEC-71: captura rápida e caixa de entrada em /tarefas. Desde a #105, o campo só
+// aparece em Hoje e Semana.
 
-const SCREENS = [
+const WITH_CAPTURE = [
   { path: "/", heading: "kairo" },
   { path: "/semana", heading: "kairo" },
+];
+
+const WITHOUT_CAPTURE = [
   { path: "/mes", heading: "kairo" },
   { path: "/tarefas", heading: "Tarefas" },
   { path: "/eventos", heading: "Eventos" },
+  { path: "/busca", heading: "Buscar" },
   { path: "/ajustes", heading: "Ajustes" },
 ];
 
@@ -29,15 +34,38 @@ async function capture(page: Page, title: string) {
   await expect(page.getByText("Tarefa adicionada.")).toBeVisible();
 }
 
-// CA1.
-test("o campo aparece nas telas logadas", async ({ page }) => {
-  for (const screen of SCREENS) {
+// CA1, ajustado pela #105.
+test("o campo aparece só em Hoje e Semana", async ({ page }) => {
+  for (const screen of WITH_CAPTURE) {
     await page.goto(screen.path);
     await expect(
       page.getByRole("heading", { level: 1, name: screen.heading }),
     ).toBeVisible();
     await expect(captureField(page)).toBeVisible();
   }
+  for (const screen of WITHOUT_CAPTURE) {
+    await page.goto(screen.path);
+    await expect(
+      page.getByRole("heading", { level: 1, name: screen.heading }),
+    ).toBeVisible();
+    await expect(captureField(page)).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Adicionar", exact: true }),
+    ).toHaveCount(0);
+  }
+});
+
+test("o texto digitado continua ao ir de Hoje para Semana", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await captureField(page).fill("rascunho da captura");
+  await page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Semana" })
+    .click();
+  await expect(page).toHaveURL(/\/semana$/);
+  await expect(captureField(page)).toHaveValue("rascunho da captura");
 });
 
 test.describe("sem sessão", () => {
@@ -80,15 +108,5 @@ test("captura na visão do dia, mostra na caixa de entrada e sai dela com uma da
   await expect(openTask(page, title)).toHaveCount(0);
 
   await filter.getByRole("link", { name: "Todas" }).click();
-  await expect(openTask(page, title)).toBeVisible();
-});
-
-test("em /tarefas, a tarefa capturada aparece sem recarregar", async ({
-  page,
-}) => {
-  const title = uniqueTitle("Capturada aqui");
-  await page.goto("/tarefas?lista=entrada");
-
-  await capture(page, title);
   await expect(openTask(page, title)).toBeVisible();
 });

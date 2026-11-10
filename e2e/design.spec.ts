@@ -142,8 +142,12 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(
           page.getByRole("heading", { level: 2, name: "Tarefas" }),
         ).toHaveCSS("font-weight", "700");
+        await page.waitForLoadState("networkidle");
+        expect(await offenders(page), `/busca em ${width} px`).toEqual([]);
 
-        // Em repouso, o campo da captura não tem contorno; com o cursor, ganha o --ring.
+        // A captura só aparece em Hoje e Semana (#105). Em repouso, o campo não tem
+        // contorno; com o cursor, ganha o --ring.
+        await page.goto("/");
         const field = page.getByRole("textbox", { name: "Captura rápida" });
         await expect(field).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
         await field.focus();
@@ -157,7 +161,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(panel).toHaveCSS("border-top-color", ink);
 
         await page.waitForLoadState("networkidle");
-        expect(await offenders(page), `/busca em ${width} px`).toEqual([]);
+        expect(await offenders(page), `/ em ${width} px`).toEqual([]);
         await panel.getByRole("button", { name: "Cancelar" }).click();
         await expect(panel).toHaveCount(0);
       }
