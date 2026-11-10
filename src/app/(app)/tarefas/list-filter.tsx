@@ -4,10 +4,13 @@ import type { TaskList } from "@/lib/lists/types";
 
 // Valor de ?lista= para as tarefas sem lista.
 export const NO_LIST_PARAM = "sem-lista";
+// Valor de ?lista= da caixa de entrada: tarefas sem lista e sem data (SPEC-71). Os ids das
+// listas são UUIDs, então o valor não se confunde com uma lista.
+export const INBOX_PARAM = "entrada";
 
 type ListFilterProps = {
   lists: TaskList[];
-  // undefined: "Todas"; null: "Sem lista"; um id: aquela lista.
+  // undefined: "Todas"; INBOX_PARAM: "Caixa de entrada"; null: "Sem lista"; um id: aquela lista.
   activeListId?: string | null;
 };
 
@@ -23,6 +26,7 @@ export function listHref(listId?: string | null) {
 export function ListFilter({ lists, activeListId }: ListFilterProps) {
   const options: { key: string; label: string; listId?: string | null }[] = [
     { key: "all", label: "Todas", listId: undefined },
+    { key: "inbox", label: "Caixa de entrada", listId: INBOX_PARAM },
     { key: "none", label: "Sem lista", listId: null },
     ...lists.map((list) => ({
       key: list.id,

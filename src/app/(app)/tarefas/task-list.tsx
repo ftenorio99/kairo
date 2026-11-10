@@ -3,7 +3,7 @@
 import type { TaskList as List } from "@/lib/lists/types";
 import type { Task } from "@/lib/tasks/types";
 
-import { ListFilter } from "./list-filter";
+import { INBOX_PARAM, ListFilter } from "./list-filter";
 import { ListManager } from "./list-manager";
 import { TaskForm } from "./task-form";
 import { TaskItem } from "./task-item";
@@ -39,7 +39,9 @@ export function TaskList({
           key={activeListId ?? String(activeListId)}
           mode="create"
           lists={lists}
-          defaultListId={activeListId ?? null}
+          defaultListId={
+            activeListId === INBOX_PARAM ? null : (activeListId ?? null)
+          }
           allDayTime={allDayTime}
         />
       </section>

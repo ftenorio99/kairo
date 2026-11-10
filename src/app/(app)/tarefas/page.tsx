@@ -7,7 +7,12 @@ import { getReminderSettings } from "@/app/actions/reminders";
 import { listTasks } from "@/app/actions/tasks";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
-import { ListFilter, NO_LIST_PARAM, listHref } from "./list-filter";
+import {
+  INBOX_PARAM,
+  ListFilter,
+  NO_LIST_PARAM,
+  listHref,
+} from "./list-filter";
 import { TaskList } from "./task-list";
 
 export const metadata: Metadata = {
@@ -36,14 +41,17 @@ export default function TasksPage({
   );
 }
 
-// ?lista= ausente: todas; "sem-lista": só as sem lista; outro valor: o id de uma lista.
+// ?lista= ausente: todas; "entrada": a caixa de entrada; "sem-lista": só as sem lista;
+// outro valor: o id de uma lista.
 function parseListParam(value: string | string[] | undefined) {
   if (typeof value !== "string") return undefined;
   return value === NO_LIST_PARAM ? null : value;
 }
 
 async function Tasks({ searchParams }: { searchParams: SearchParams }) {
-  const listId = parseListParam((await searchParams).lista);
+  const param = parseListParam((await searchParams).lista);
+  const inbox = param === INBOX_PARAM;
+  const listId = inbox ? undefined : param;
 
   const lists = await listLists();
   if (!lists.ok) return <LoadError />;
@@ -64,8 +72,8 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
   }
 
   const [open, completed, settings] = await Promise.all([
-    listTasks({ status: "open", listId }),
-    listTasks({ status: "completed", listId }),
+    listTasks({ status: "open", listId, inbox }),
+    listTasks({ status: "completed", listId, inbox }),
     getReminderSettings(),
   ]);
 
@@ -77,7 +85,7 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
       completed={completed.data}
       today={todayInSaoPaulo()}
       lists={lists.data}
-      activeListId={listId}
+      activeListId={inbox ? INBOX_PARAM : listId}
       allDayTime={settings.ok ? settings.data.allDayTime : null}
     />
   );

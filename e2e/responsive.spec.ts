@@ -66,6 +66,41 @@ for (const [name, viewport] of [
       }
     });
 
+    // SPEC-71, CA8: a captura rápida cabe na tela, acima do título, sem cobrir o nav.
+    test("a captura rápida cabe sem cobrir o nav nem o título", async ({
+      page,
+    }) => {
+      for (const screen of SCREENS) {
+        await page.goto(screen.path);
+        const field = page.getByRole("textbox", { name: "Captura rápida" });
+        const button = page.getByRole("button", {
+          name: "Adicionar",
+          exact: true,
+        });
+        const heading = page.getByRole("heading", {
+          level: 1,
+          name: screen.heading,
+        });
+        await expect(field).toBeInViewport();
+        await expect(button.first()).toBeInViewport();
+        await expectNoHorizontalScroll(page);
+
+        const fieldBox = (await field.boundingBox())!;
+        const buttonBox = (await button.first().boundingBox())!;
+        const headingBox = (await heading.boundingBox())!;
+        const navBox = (await mainNav(page).boundingBox())!;
+        expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(
+          viewport.width,
+        );
+        expect(fieldBox.y + fieldBox.height).toBeLessThanOrEqual(headingBox.y);
+        if (viewport === MOBILE) {
+          expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(navBox.y);
+        } else {
+          expect(fieldBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
+        }
+      }
+    });
+
     test.describe("sem sessão", () => {
       test.use({ storageState: { cookies: [], origins: [] } });
 
