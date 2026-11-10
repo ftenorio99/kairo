@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { startReminderScheduler } from "@/lib/reminders/scheduler";
 
@@ -24,8 +24,13 @@ function captureStderr() {
 }
 
 describe("onRequestError", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("registra request.error com a rota e sem cabeçalhos, cookies nem query", async () => {
@@ -99,6 +104,19 @@ describe("onRequestError", () => {
       ([chunk]) => JSON.parse(String(chunk)).routeType,
     );
     expect(types).toEqual(["render", "route", "action"]);
+  });
+
+  it("não grava nada no Edge, onde o logger fica fora do pacote (#97)", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "edge");
+    const write = captureStderr();
+
+    await onRequestError(
+      new Error("edge"),
+      { path: "/tarefas", method: "GET", headers: {} },
+      context,
+    );
+
+    expect(write).not.toHaveBeenCalled();
   });
 });
 
