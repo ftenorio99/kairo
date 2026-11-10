@@ -433,6 +433,50 @@ describe("serviço de tarefas", () => {
     });
   });
 
+  // SPEC-71, CA5.
+  describe("caixa de entrada", () => {
+    it("traz só as tarefas sem lista e sem data do usuário, abertas ou concluídas", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      await createTask(OWNER, { title: "solta" });
+      await createTask(OWNER, {
+        title: "sem lista com data",
+        dueDate: "2026-11-20",
+      });
+      await createTask(OWNER, { title: "com lista sem data", listId: casa.id });
+      await createTask(OWNER, {
+        title: "com lista e data",
+        listId: casa.id,
+        dueDate: "2026-11-20",
+      });
+      const done = await createTask(OWNER, { title: "solta concluída" });
+      await completeTask(OWNER, done.id);
+      const gone = await createTask(OWNER, { title: "excluída" });
+      await deleteTask(OWNER, gone.id);
+      await createTask(OTHER, { title: "de outro usuário" });
+
+      expect(
+        titles(await listTasks(OWNER, { status: "open", inbox: true })),
+      ).toEqual(["solta"]);
+      expect(
+        titles(await listTasks(OWNER, { status: "completed", inbox: true })),
+      ).toEqual(["solta concluída"]);
+      // O inbox ignora o listId.
+      expect(
+        titles(
+          await listTasks(OWNER, {
+            status: "open",
+            inbox: true,
+            listId: casa.id,
+          }),
+        ),
+      ).toEqual(["solta"]);
+      // O "Sem lista" continua trazendo as sem lista com data.
+      expect(
+        titles(await listTasks(OWNER, { status: "open", listId: null })),
+      ).toEqual(["sem lista com data", "solta"]);
+    });
+  });
+
   describe("listas", () => {
     it("cria e edita com listId, e updateTask sem listId mantém a lista", async () => {
       const casa = await createList(OWNER, { name: "Casa" });

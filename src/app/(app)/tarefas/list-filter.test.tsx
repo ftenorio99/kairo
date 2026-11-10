@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskList } from "@/lib/lists/types";
 
-import { ListFilter, listHref } from "./list-filter";
+import { INBOX_PARAM, ListFilter, listHref } from "./list-filter";
 
 const LISTS: TaskList[] = [
   { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
@@ -25,18 +25,21 @@ describe("listHref", () => {
   it("monta o ?lista= de cada opção", () => {
     expect(listHref()).toBe("/tarefas");
     expect(listHref(null)).toBe("/tarefas?lista=sem-lista");
+    expect(listHref(INBOX_PARAM)).toBe("/tarefas?lista=entrada");
     expect(listHref("l1")).toBe("/tarefas?lista=l1");
   });
 });
 
 describe("ListFilter", () => {
-  it("mostra Todas, Sem lista e as listas, nessa ordem e com os links certos", () => {
+  // SPEC-71, CA6: a Caixa de entrada entre Todas e Sem lista.
+  it("mostra Todas, Caixa de entrada, Sem lista e as listas, nessa ordem e com os links certos", () => {
     render(<ListFilter lists={LISTS} />);
 
     expect(
       links().map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
       ["Todas", "/tarefas"],
+      ["Caixa de entrada", "/tarefas?lista=entrada"],
       ["Sem lista", "/tarefas?lista=sem-lista"],
       ["Casa", "/tarefas?lista=l1"],
       ["Compras", "/tarefas?lista=l2"],
@@ -45,6 +48,7 @@ describe("ListFilter", () => {
 
   it.each([
     [undefined, "Todas"],
+    [INBOX_PARAM, "Caixa de entrada"],
     [null, "Sem lista"],
     ["l2", "Compras"],
   ])("marca a opção ativa com aria-current (%s)", (activeListId, label) => {

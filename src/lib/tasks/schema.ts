@@ -12,7 +12,8 @@ export const DESCRIPTION_MAX = 5000;
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-const title = z
+// Também validado no cliente pela captura rápida (SPEC-71), com as mesmas mensagens.
+export const taskTitle = z
   .string({ error: "Informe o título." })
   .trim()
   .min(1, { error: "Informe o título." })
@@ -157,7 +158,7 @@ const remindersAreValid = {
 
 export const createTaskInput = z
   .object({
-    title,
+    title: taskTitle,
     description: description.optional(),
     dueDate: dueDate.optional(),
     dueTime: dueTime.optional(),
@@ -178,7 +179,7 @@ export const createTaskInput = z
 export const updateTaskInput = z
   .object({
     id: taskId,
-    title: title.optional(),
+    title: taskTitle.optional(),
     description: description.optional(),
     dueDate: dueDate.optional(),
     dueTime: dueTime.optional(),
@@ -197,8 +198,13 @@ export const updateTaskInput = z
   .superRefine((input, ctx) => checkRepeat(input, ctx, true), repeatIsValid);
 
 // listId ausente traz todas as tarefas; null, só as sem lista; um id, só as daquela lista.
+// inbox: true traz a caixa de entrada (sem lista e sem data, SPEC-71) e ignora o listId.
 export const listTasksInput = z
-  .object({ status: taskStatus.default("open"), listId: listId.optional() })
+  .object({
+    status: taskStatus.default("open"),
+    listId: listId.optional(),
+    inbox: z.boolean({ error: "Filtro inválido." }).optional(),
+  })
   .default({ status: "open" });
 
 export type CreateTaskInput = z.output<typeof createTaskInput>;
