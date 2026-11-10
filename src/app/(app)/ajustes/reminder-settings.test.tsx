@@ -63,4 +63,11 @@ describe("ReminderSettings", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
+
+  // SPEC-95, CA7: o horário é um dado, em mono.
+  it("mostra o horário em font-mono", () => {
+    render(<ReminderSettings initialAllDayTime="20:00" />);
+
+    expect(screen.getByLabelText(LABEL)).toHaveClass("font-mono");
+  });
 });

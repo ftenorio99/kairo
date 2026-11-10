@@ -34,6 +34,15 @@ export function formatDateTime(date: Date): string {
   return dateTime.format(date).replace(",", "");
 }
 
+// Datas como dados, em mono (docs/design.md, "Números como dados"; SPEC-95).
+function TokenDate({ date }: { date: Date }) {
+  return (
+    <time dateTime={date.toISOString()} className="font-mono">
+      {formatDateTime(date)}
+    </time>
+  );
+}
+
 function firstError(errors: Record<string, string[]>) {
   return Object.values(errors)[0]?.[0] ?? SAVE_ERROR;
 }
@@ -173,12 +182,12 @@ function CreatedToken({
   return (
     <section
       aria-label="Token gerado"
-      className="space-y-2 border border-primary p-3"
+      className="space-y-2 border border-rule p-3"
     >
       <p className="font-medium">{ONE_TIME_WARNING}</p>
       <code
         data-testid="created-token"
-        className="block bg-muted p-2 text-sm break-all"
+        className="block bg-muted p-2 font-mono text-sm break-all"
       >
         {token}
       </code>
@@ -238,8 +247,8 @@ function TokenRow({
             </code>
           </p>
           <p className="text-sm text-muted-foreground">
-            Criado em {formatDateTime(token.createdAt)} · Último uso:{" "}
-            {token.lastUsedAt ? formatDateTime(token.lastUsedAt) : "nunca"}
+            Criado em <TokenDate date={token.createdAt} /> · Último uso:{" "}
+            {token.lastUsedAt ? <TokenDate date={token.lastUsedAt} /> : "nunca"}
           </p>
         </div>
         {!confirming && (

@@ -15,22 +15,26 @@ export const metadata: Metadata = {
 };
 
 // Tela de ajustes (SPEC-25). Nasce com as notificações e ganha os lembretes (SPEC-26), os tokens de API (SPEC-69)
-// e a aparência (SPEC-73), a primeira seção.
+// e a aparência (SPEC-73), a primeira seção. As seções seguintes ficam separadas por 32 px e
+// por um fio em --border, a cor padrão das bordas (docs/design.md, "Espaçamento"; SPEC-95).
 export default function SettingsPage() {
   return (
-    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
+    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-8 p-4">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Ajustes</h1>
+        <h1 className="text-3xl font-extrabold tracking-[-0.025em]">Ajustes</h1>
       </header>
       {/* A escolha do tema fica no navegador e não depende da sessão: fora do Suspense. */}
       <section aria-labelledby="aparencia" className="space-y-3">
-        <h2 id="aparencia" className="text-lg font-semibold">
+        <h2 id="aparencia" className="text-lg font-bold">
           Aparência
         </h2>
         <ThemeSettings />
       </section>
-      <section aria-labelledby="notificacoes" className="space-y-3">
-        <h2 id="notificacoes" className="text-lg font-semibold">
+      <section
+        aria-labelledby="notificacoes"
+        className="space-y-3 border-t pt-8"
+      >
+        <h2 id="notificacoes" className="text-lg font-bold">
           Notificações
         </h2>
         {/* A leitura depende da sessão e das variáveis do servidor em tempo de execução,
@@ -41,8 +45,8 @@ export default function SettingsPage() {
           <Notifications />
         </Suspense>
       </section>
-      <section aria-labelledby="lembretes" className="space-y-3">
-        <h2 id="lembretes" className="text-lg font-semibold">
+      <section aria-labelledby="lembretes" className="space-y-3 border-t pt-8">
+        <h2 id="lembretes" className="text-lg font-bold">
           Lembretes
         </h2>
         <Suspense
@@ -51,8 +55,11 @@ export default function SettingsPage() {
           <Reminders />
         </Suspense>
       </section>
-      <section aria-labelledby="tokens-de-api" className="space-y-3">
-        <h2 id="tokens-de-api" className="text-lg font-semibold">
+      <section
+        aria-labelledby="tokens-de-api"
+        className="space-y-3 border-t pt-8"
+      >
+        <h2 id="tokens-de-api" className="text-lg font-bold">
           Tokens de API
         </h2>
         <Suspense

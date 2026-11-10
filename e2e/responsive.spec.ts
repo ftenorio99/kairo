@@ -263,3 +263,30 @@ for (const [name, viewport] of [
     });
   });
 }
+
+// SPEC-95, CA10: o fio da navegação em --rule, em cima no celular e à direita no computador.
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(`fio da navegação no tema ${colorScheme === "light" ? "claro" : "escuro"}`, () => {
+    test.use({ colorScheme });
+    const rule =
+      colorScheme === "light" ? "rgb(18, 18, 18)" : "rgb(242, 242, 238)";
+
+    test("no celular, o fio fica em cima", async ({ page }) => {
+      await page.setViewportSize(MOBILE);
+      await page.goto("/");
+      const nav = mainNav(page);
+      await expect(nav).toHaveCSS("border-top-width", "1px");
+      await expect(nav).toHaveCSS("border-top-color", rule);
+      await expect(nav).toHaveCSS("border-right-width", "0px");
+    });
+
+    test("no computador, o fio fica à direita", async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await page.goto("/");
+      const nav = mainNav(page);
+      await expect(nav).toHaveCSS("border-right-width", "1px");
+      await expect(nav).toHaveCSS("border-right-color", rule);
+      await expect(nav).toHaveCSS("border-top-width", "0px");
+    });
+  });
+}

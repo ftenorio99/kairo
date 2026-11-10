@@ -20,14 +20,15 @@ const ACTIVE_CLASS =
   "bg-nav-active text-nav-active-foreground hover:bg-nav-active hover:text-nav-active-foreground";
 
 // Navegação principal (SPEC-24): um único <nav>, que é a barra inferior fixa abaixo de
-// 768 px e a barra lateral de 260 px a partir daí.
+// 768 px e a barra lateral de 260 px a partir daí. O fio em --rule separa a navegação da
+// área central (docs/design.md, "Navegação"; SPEC-95).
 export function AppNav() {
   const pathname = usePathname();
 
   return (
     <nav
       aria-label="Principal"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-[260px] md:border-t-0 md:border-r md:pb-0"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-background pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-[260px] md:border-t-0 md:border-r md:pb-0"
     >
       <ul className="grid grid-cols-7 gap-1 p-1 md:flex md:h-full md:flex-col md:p-3">
         {NAV_ITEMS.map(({ label, href, icon: Icon }) => {

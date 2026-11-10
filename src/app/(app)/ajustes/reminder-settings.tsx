@@ -53,7 +53,7 @@ export function ReminderSettings({ initialAllDayTime }: ReminderSettingsProps) {
         <Input
           id={`${id}-allDayTime`}
           type="time"
-          className="w-40"
+          className="w-40 font-mono"
           value={allDayTime}
           onChange={(change) => {
             setAllDayTime(change.target.value);

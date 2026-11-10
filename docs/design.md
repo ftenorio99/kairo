@@ -181,6 +181,15 @@ Componente `Sheet` (`src/components/ui/sheet.tsx`), sobre o `Drawer` do Base UI.
 - Título do painel em peso 700. Ele é o nome acessível do `dialog` ("Editar tarefa", "Nova tarefa", "Editar evento", "Novo evento").
 - Esc, o clique no véu e "Cancelar" fecham sem salvar, e o foco volta ao botão que abriu o painel.
 
+### Navegação
+
+Componente `AppNav` (`src/components/app-nav.tsx`): a barra inferior no celular e a barra lateral de 260 px a partir de 768 px.
+
+- Fundo `--background` e fio de 1 px em `--rule` separando a navegação da área central: em cima, no celular, e à direita, no computador.
+- **Item ativo:** fundo `--nav-active` e texto `--nav-active-foreground`, como o filtro selecionado.
+- **Celular:** ícone em cima e rótulo embaixo, com alvos de pelo menos 44 × 44 px, respeitando `safe-area-inset-bottom`.
+- **Recolher a barra lateral para 68 px** (ver "Layout e espaçamento") ainda não existe: fica para uma issue própria.
+
 ### Atalhos de teclado
 
 Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--muted`, contorno de 1 px em `--border` e texto em `font-mono`.
@@ -192,3 +201,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-10: painel de detalhes, chip de vencimento e ações do item no hover (issue #92, [SPEC-92](../specs/SPEC-92.md)).
 - 2026-11-10: coluna de horário da agenda, destaque de hoje e grade do mês (issue #93, [SPEC-93](../specs/SPEC-93.md)).
 - 2026-11-10: captura rápida sem contorno em repouso, bloco de confirmação e títulos da busca (issue #94).
+- 2026-11-10: navegação com fio em `--rule`, login com os campos base e títulos e fios dos Ajustes (issue #95, [SPEC-95](../specs/SPEC-95.md)).
