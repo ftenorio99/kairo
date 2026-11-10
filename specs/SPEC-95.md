@@ -1,7 +1,7 @@
 # SPEC-95: Redesenho do login, dos ajustes e da navegação
 
 **Issue:** #95 · **PRD:** F1, F5, F6, F16, F20 · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-10
+**Status:** aprovada · **Atualizada em:** 2026-11-10
 
 ## Contexto
 
@@ -127,3 +127,4 @@ nenhum
 ## Histórico
 
 - 2026-11-10: criação.
+- 2026-11-10: aprovada.
