@@ -110,7 +110,10 @@ test.describe("erro de formulário", () => {
     await page.getByLabel("Senha").fill("senha-errada-123");
     await page.getByRole("button", { name: "Entrar" }).click();
 
-    const alert = page.getByRole("alert");
+    // O Next também põe um role="alert" vazio na página (o anunciador de rotas).
+    const alert = page
+      .getByRole("alert")
+      .filter({ hasText: "E-mail ou senha inválidos." });
     await expect(alert).toBeVisible();
 
     await page.evaluate(() =>
