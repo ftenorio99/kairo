@@ -1,7 +1,7 @@
 # SPEC-92: Redesenho das telas de tarefas
 
 **Issue:** #92 · **PRD:** F2, F6, F10, F11 · **Classe:** implementacao-simples · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-10
+**Status:** aprovada · **Atualizada em:** 2026-11-10
 
 ## Contexto
 
@@ -130,3 +130,4 @@ nenhum
 ## Histórico
 
 - 2026-11-10: criação.
+- 2026-11-10: aprovada.
