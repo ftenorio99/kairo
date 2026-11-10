@@ -65,10 +65,20 @@ test("a página liga o manifesto com credenciais, o tema e o service worker", as
     "href",
     "/manifest.webmanifest",
   );
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
-    "content",
-    "#2563EB",
-  );
+  // SPEC-73, CA8: uma meta theme-color por esquema de cores.
+  const themeColors = page.locator('meta[name="theme-color"]');
+  await expect(themeColors).toHaveCount(2);
+  expect(
+    await themeColors.evaluateAll((metas) =>
+      metas.map((meta) => [
+        meta.getAttribute("media"),
+        meta.getAttribute("content"),
+      ]),
+    ),
+  ).toEqual([
+    ["(prefers-color-scheme: light)", "#2563EB"],
+    ["(prefers-color-scheme: dark)", "#0F172A"],
+  ]);
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
     "content",
     /viewport-fit=cover/,
