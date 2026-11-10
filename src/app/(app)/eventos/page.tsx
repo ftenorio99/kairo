@@ -21,7 +21,7 @@ export default function EventsPage({
   return (
     <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Eventos</h1>
+        <h1 className="text-3xl font-extrabold tracking-[-0.025em]">Eventos</h1>
       </header>
       {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
       <Suspense

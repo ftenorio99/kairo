@@ -106,12 +106,12 @@ describe("DayView", () => {
     expect(screen.getByText("1 de 3 tarefas concluídas")).toBeInTheDocument();
   });
 
-  it("mostra as atrasadas com a data do vencimento", () => {
+  it('SPEC-93 CA3: mostra as atrasadas com o chip "Atrasada" e a data do vencimento', () => {
     render(
       <DayView
         agenda={agenda({
           overdue: [
-            someTask({ id: "a", title: "Atrasada", dueDate: "2026-11-06" }),
+            someTask({ id: "a", title: "Pagar boleto", dueDate: "2026-11-06" }),
           ],
         })}
       />,
@@ -121,7 +121,10 @@ describe("DayView", () => {
     expect(
       within(overdue).getByRole("heading", { name: "Atrasadas (1)" }),
     ).toBeInTheDocument();
-    expect(within(overdue).getByText("Atrasada")).toBeInTheDocument();
-    expect(within(overdue).getByText("sex., 6 de nov.")).toBeInTheDocument();
+    expect(within(overdue).getByText("Pagar boleto")).toBeInTheDocument();
+    const chip = overdue.querySelector('[data-slot="due-chip"]');
+    expect(chip).toHaveTextContent("Atrasada");
+    expect(chip).toHaveTextContent("sex., 6 de nov.");
+    expect(chip).toHaveClass("text-warning", "border-warning");
   });
 });

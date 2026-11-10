@@ -51,10 +51,27 @@ describe("MonthView", () => {
     expect(cell("seg., 26 de out.")).toHaveClass("opacity-60");
     expect(cell("dom., 1 de nov.")).not.toHaveAttribute("data-outside");
 
+    // SPEC-93, CA4: hoje com contorno em --rule e número em peso 700, sem fundo tingido.
     const today = cell("Hoje, ter., 10 de nov.");
     expect(today).toHaveAttribute("aria-current", "date");
-    expect(today).toHaveClass("bg-primary/10");
+    expect(today).toHaveClass("outline-rule", "-outline-offset-1");
+    expect(today.className).not.toMatch(/bg-primary/);
+    expect(within(today).getByTestId("day-number")).toHaveClass("font-bold");
     expect(cell("qua., 11 de nov.")).not.toHaveAttribute("aria-current");
+    expect(cell("qua., 11 de nov.")).not.toHaveClass("outline-rule");
+  });
+
+  // SPEC-93, CA5: sem fio duplo, cada célula só tem fio à direita e embaixo.
+  it("monta a grade com fios simples entre as células", () => {
+    render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY)} />);
+
+    expect(screen.getByRole("list", { name: "Dias do mês" })).toHaveClass(
+      "border-t",
+      "border-l",
+    );
+    const day = cell("qua., 11 de nov.");
+    expect(day).toHaveClass("border-r", "border-b");
+    expect(day.className).not.toMatch(/(^|\s)border(\s|$)/);
   });
 
   it("mostra até 3 itens e +N na tela larga, e a quantidade na estreita", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { EventForm, SAVE_ERROR } from "@/app/(app)/eventos/event-form";
 import {
@@ -9,8 +9,11 @@ import {
   getEvent,
 } from "@/app/actions/events";
 import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
 import type { CalendarEvent, OccurrenceScope } from "@/lib/events/types";
 import { reminderScheduleError } from "@/lib/reminders/schema";
+
+import { ROW_CLASS, TimeCell } from "./agenda-row";
 
 // O que a visão do dia precisa para editar um evento (SPEC-50).
 export type Editable = { today: string; allDayTime: string | null };
@@ -54,6 +57,8 @@ export function EventAgendaItem({
   const [mode, setMode] = useState<Mode>({ name: "view" });
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  // O foco volta ao "Editar" quando o painel fecha (SPEC-93, CA8).
+  const editRef = useRef<HTMLButtonElement>(null);
   const recurring = event.repeat !== null;
 
   function run(
@@ -124,26 +129,8 @@ export function EventAgendaItem({
     else remove(scope);
   }
 
-  if (mode.name === "edit") {
-    const close = () => setMode({ name: "view" });
-    return (
-      <li className=" border p-3">
-        <EventForm
-          mode="edit"
-          event={mode.event}
-          today={editable.today}
-          allDayTime={editable.allDayTime}
-          occurrence={
-            mode.scope === "this" || mode.scope === "following"
-              ? { date: event.occurrenceDate, scope: mode.scope }
-              : undefined
-          }
-          onDone={close}
-          onCancel={close}
-        />
-      </li>
-    );
-  }
+  const close = () => setMode({ name: "view" });
+  const editing = mode.name === "edit" ? mode : null;
 
   const cancel = (
     <Button
@@ -157,94 +144,124 @@ export function EventAgendaItem({
   );
 
   return (
-    <li className="space-y-2 border p-3">
-      <div className="space-y-1">
-        <p className="text-sm text-muted-foreground font-mono tabular-nums">
-          {timeLabel}
-        </p>
-        <p className="wrap-anywhere">{event.title}</p>
-        {event.location && (
-          <p className="text-sm wrap-anywhere text-muted-foreground">
-            <span className="sr-only">Local: </span>
-            {event.location}
+    <li className={ROW_CLASS}>
+      <TimeCell label={timeLabel} />
+      <span aria-hidden="true" />
+      <div className="min-w-0 space-y-2">
+        <div className="space-y-1">
+          <p className="wrap-anywhere">{event.title}</p>
+          {event.location && (
+            <p className="text-sm wrap-anywhere text-muted-foreground">
+              <span className="sr-only">Local: </span>
+              {event.location}
+            </p>
+          )}
+        </div>
+
+        {mode.name === "ask" ? (
+          <div
+            role="group"
+            aria-labelledby={`ask-${event.id}-${event.occurrenceDate}`}
+            className="space-y-2"
+          >
+            <p
+              id={`ask-${event.id}-${event.occurrenceDate}`}
+              className="text-sm font-medium"
+            >
+              {mode.action === "edit" ? "Editar qual?" : "Excluir qual?"}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              {SCOPES.map(({ scope, label }) => (
+                <Button
+                  key={scope}
+                  variant={mode.action === "delete" ? "destructive" : "outline"}
+                  size="sm"
+                  onClick={() => choose(scope)}
+                  disabled={isPending}
+                >
+                  {label}
+                </Button>
+              ))}
+              {cancel}
+            </div>
+          </div>
+        ) : mode.name === "confirm-delete" ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => remove(null)}
+              disabled={isPending}
+              autoFocus
+            >
+              Confirmar exclusão
+            </Button>
+            {cancel}
+          </div>
+        ) : (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              ref={editRef}
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                recurring
+                  ? setMode({ name: "ask", action: "edit" })
+                  : edit(null)
+              }
+              disabled={isPending}
+            >
+              Editar
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setMode(
+                  recurring
+                    ? { name: "ask", action: "delete" }
+                    : { name: "confirm-delete" },
+                )
+              }
+              disabled={isPending}
+            >
+              Excluir
+            </Button>
+          </div>
+        )}
+
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
           </p>
         )}
       </div>
 
-      {mode.name === "ask" ? (
-        <div
-          role="group"
-          aria-labelledby={`ask-${event.id}-${event.occurrenceDate}`}
-          className="space-y-2"
-        >
-          <p
-            id={`ask-${event.id}-${event.occurrenceDate}`}
-            className="text-sm font-medium"
-          >
-            {mode.action === "edit" ? "Editar qual?" : "Excluir qual?"}
-          </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            {SCOPES.map(({ scope, label }) => (
-              <Button
-                key={scope}
-                variant={mode.action === "delete" ? "destructive" : "outline"}
-                size="sm"
-                onClick={() => choose(scope)}
-                disabled={isPending}
-              >
-                {label}
-              </Button>
-            ))}
-            {cancel}
-          </div>
-        </div>
-      ) : mode.name === "confirm-delete" ? (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => remove(null)}
-            disabled={isPending}
-            autoFocus
-          >
-            Confirmar exclusão
-          </Button>
-          {cancel}
-        </div>
-      ) : (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              recurring ? setMode({ name: "ask", action: "edit" }) : edit(null)
+      {/* A pergunta "Editar qual?" fica no item; o painel abre com o alcance escolhido. */}
+      <Sheet
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+        title="Editar evento"
+        finalFocus={editRef}
+      >
+        {editing && (
+          <EventForm
+            mode="edit"
+            event={editing.event}
+            today={editable.today}
+            allDayTime={editable.allDayTime}
+            occurrence={
+              editing.scope === "this" || editing.scope === "following"
+                ? { date: event.occurrenceDate, scope: editing.scope }
+                : undefined
             }
-            disabled={isPending}
-          >
-            Editar
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              setMode(
-                recurring
-                  ? { name: "ask", action: "delete" }
-                  : { name: "confirm-delete" },
-              )
-            }
-            disabled={isPending}
-          >
-            Excluir
-          </Button>
-        </div>
-      )}
-
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+            onDone={close}
+            onCancel={close}
+          />
+        )}
+      </Sheet>
     </li>
   );
 }

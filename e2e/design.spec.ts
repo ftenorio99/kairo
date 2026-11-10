@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createTask, uniqueTitle } from "./helpers";
+import { createEvent, createTask, uniqueTitle } from "./helpers";
 
 // SPEC-91: identidade de folha de dados técnica, com cantos retos, sem sombras,
 // Archivo no texto e JetBrains Mono nos horários.
@@ -75,6 +75,44 @@ for (const colorScheme of ["light", "dark"] as const) {
         "background-color",
         "rgba(18, 18, 18, 0.4)",
       );
+    });
+
+    // SPEC-93, CA12: o painel de evento também.
+    test("o painel de evento não tem cantos nem sombras", async ({ page }) => {
+      const title = uniqueTitle("Evento sem sombra");
+      await page.goto("/eventos");
+      await createEvent(page, {
+        title,
+        startDate: "2099-07-15",
+        startTime: "10:00",
+      });
+      await page
+        .getByRole("region", { name: "Próximos eventos" })
+        .getByRole("listitem")
+        .filter({ hasText: title })
+        .getByRole("button", { name: "Editar" })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "Editar evento" }),
+      ).toBeVisible();
+      await page.waitForTimeout(300);
+
+      expect(await offenders(page), "/eventos com o painel").toEqual([]);
+      await page.keyboard.press("Escape");
+
+      // O mesmo painel, aberto pela lista do dia.
+      await page.goto("/?dia=2099-07-15");
+      await page
+        .getByRole("region", { name: "Itens do dia" })
+        .getByRole("listitem")
+        .filter({ hasText: title })
+        .getByRole("button", { name: "Editar" })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "Editar evento" }),
+      ).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await offenders(page), "/ com o painel").toEqual([]);
     });
 
     test.describe("sem sessão", () => {

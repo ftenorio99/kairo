@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -353,5 +359,171 @@ describe("AgendaItem editável", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Ocorrência não encontrada.",
     );
+  });
+});
+
+// SPEC-93: coluna de horário e edição no painel.
+describe("AgendaItem (SPEC-93)", () => {
+  const editable = { today: "2026-11-10", allDayTime: null };
+  const occurrence = someEvent({
+    repeat: "weekly",
+    startDate: "2026-11-17",
+    endDate: "2026-11-17",
+    occurrenceDate: "2026-11-17",
+  });
+
+  function renderEditable(event = occurrence) {
+    return render(
+      <ul>
+        <AgendaItem
+          item={{
+            kind: "event",
+            key: `event:${event.id}:${event.occurrenceDate}`,
+            event,
+            timeLabel: "09:00–10:00",
+          }}
+          editable={editable}
+        />
+      </ul>,
+    );
+  }
+
+  function click(name: string) {
+    fireEvent.click(screen.getByRole("button", { name }));
+  }
+
+  beforeEach(() => {
+    vi.mocked(updateEvent).mockReset();
+    vi.mocked(updateEventOccurrence).mockReset();
+  });
+
+  it("CA1: o horário fica numa coluna fixa em mono, e o título começa na terceira coluna", () => {
+    render(
+      <ul>
+        <AgendaItem
+          item={{
+            kind: "task",
+            key: "task:t1",
+            task: someTask({ title: "Com hora" }),
+            timeLabel: "09:30",
+          }}
+        />
+        <AgendaItem
+          item={{
+            kind: "task",
+            key: "task:t2",
+            task: someTask({ id: "t2", title: "Sem hora" }),
+            timeLabel: null,
+          }}
+        />
+      </ul>,
+    );
+
+    const [withTime, withoutTime] = screen.getAllByRole("listitem");
+    for (const item of [withTime, withoutTime]) {
+      expect(item).toHaveClass("grid", "grid-cols-[12ch_1rem_minmax(0,1fr)]");
+      const time = item.firstElementChild;
+      expect(time).toHaveAttribute("data-slot", "time-cell");
+      expect(time).toHaveClass("font-mono", "tabular-nums");
+      // O conteúdo é a última coluna, depois da caixa.
+      expect(item.lastElementChild).toHaveTextContent(/hora$/);
+    }
+    expect(withTime.firstElementChild).toHaveTextContent("09:30");
+    expect(withoutTime.firstElementChild).toBeEmptyDOMElement();
+  });
+
+  it("CA2: um rótulo longo quebra dentro da coluna", () => {
+    renderItem({
+      kind: "event",
+      key: "event:e1:2026-11-10",
+      event: someEvent(),
+      timeLabel: "a partir das 09:00",
+    });
+
+    const time = screen.getByText("a partir das 09:00");
+    expect(time).toHaveAttribute("data-slot", "time-cell");
+    expect(time).toHaveClass("wrap-break-word");
+    expect(time.nextElementSibling?.nextElementSibling).toHaveTextContent(
+      "Dentista",
+    );
+  });
+
+  it('CA6: evento que não repete abre o painel "Editar evento", e o item não vira formulário', async () => {
+    renderEditable(someEvent());
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+    expect(within(dialog).getByLabelText("Título")).toHaveValue("Dentista");
+    const item = screen.getByRole("listitem", { hidden: true });
+    expect(within(item).queryByLabelText("Título")).not.toBeInTheDocument();
+  });
+
+  it('CA7: "Editar qual?" fica no item, e "Só este" abre o painel com a ocorrência', async () => {
+    vi.mocked(updateEventOccurrence).mockResolvedValue({
+      ok: true,
+      data: occurrence,
+    });
+    renderEditable();
+
+    click("Editar");
+    expect(
+      within(screen.getByRole("listitem")).getByText("Editar qual?"),
+    ).toBeInTheDocument();
+    click("Só este");
+
+    const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+    expect(within(dialog).queryByLabelText("Repetir")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() =>
+      expect(updateEventOccurrence).toHaveBeenCalledWith(
+        expect.objectContaining({
+          occurrenceDate: "2026-11-17",
+          scope: "this",
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Editar evento" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('CA8: Cancelar fecha sem gravar e devolve o foco a "Editar"', async () => {
+    renderEditable(someEvent());
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Editar evento" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(updateEvent).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Editar" })).toHaveFocus(),
+    );
+  });
+
+  it("CA9: um erro ao salvar mantém o painel aberto, com o alerta", async () => {
+    vi.mocked(updateEvent).mockResolvedValue({
+      ok: false,
+      errors: { id: ["Evento não encontrado."] },
+    });
+    renderEditable(someEvent());
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Evento não encontrado.",
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Editar evento" }),
+    ).toBeInTheDocument();
   });
 });

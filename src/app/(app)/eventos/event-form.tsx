@@ -41,8 +41,24 @@ type EventFormProps = {
   // Edição de uma ocorrência da série (SPEC-50): a data original e o alcance. Sem ela, a
   // edição vale para a série inteira.
   occurrence?: { date: string; scope: "this" | "following" };
+  // Na criação pelo painel "Novo evento" (SPEC-93): o que já foi preenchido na linha e os
+  // detalhes já abertos.
+  initial?: EventFormInitial;
+  detailed?: boolean;
+  // Na linha de criação, "Mais detalhes" abre o painel com o que já foi preenchido em vez
+  // de expandir os campos ali mesmo.
+  onMoreDetails?: (values: EventFormInitial) => void;
   onDone?: () => void;
   onCancel?: () => void;
+};
+
+export type EventFormInitial = {
+  title: string;
+  allDay: boolean;
+  startDate: string;
+  startTime: string;
+  endDate: string;
+  endTime: string;
 };
 
 export function EventForm({
@@ -51,6 +67,9 @@ export function EventForm({
   today,
   allDayTime = null,
   occurrence,
+  initial,
+  detailed = false,
+  onMoreDetails,
   onDone,
   onCancel,
 }: EventFormProps) {
@@ -58,12 +77,22 @@ export function EventForm({
   const titleRef = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
 
-  const [title, setTitle] = useState(event?.title ?? "");
-  const [allDay, setAllDay] = useState(event?.allDay ?? false);
-  const [startDate, setStartDate] = useState(event?.startDate ?? today);
-  const [startTime, setStartTime] = useState(event?.startTime ?? "");
-  const [endDate, setEndDate] = useState(event?.endDate ?? today);
-  const [endTime, setEndTime] = useState(event?.endTime ?? "");
+  const [title, setTitle] = useState(event?.title ?? initial?.title ?? "");
+  const [allDay, setAllDay] = useState(
+    event?.allDay ?? initial?.allDay ?? false,
+  );
+  const [startDate, setStartDate] = useState(
+    event?.startDate ?? initial?.startDate ?? today,
+  );
+  const [startTime, setStartTime] = useState(
+    event?.startTime ?? initial?.startTime ?? "",
+  );
+  const [endDate, setEndDate] = useState(
+    event?.endDate ?? initial?.endDate ?? today,
+  );
+  const [endTime, setEndTime] = useState(
+    event?.endTime ?? initial?.endTime ?? "",
+  );
   // "" é "Não repete"; o Até vazio é sem fim (SPEC-49).
   const [repeat, setRepeat] = useState<Repeat | "">(event?.repeat ?? "");
   const [repeatUntil, setRepeatUntil] = useState(event?.repeatUntil ?? "");
@@ -74,7 +103,7 @@ export function EventForm({
     event?.reminders ?? [],
   );
   // Na criação, local e descrição ficam escondidos até "Mais detalhes".
-  const [showDetails, setShowDetails] = useState(mode === "edit");
+  const [showDetails, setShowDetails] = useState(mode === "edit" || detailed);
 
   // "Só este" não mexe na repetição nem nos lembretes, que são da série.
   const onlyThis = occurrence?.scope === "this";
@@ -386,15 +415,48 @@ export function EventForm({
             <Button type="submit" disabled={isPending}>
               Adicionar
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-expanded={showDetails}
-              onClick={() => setShowDetails((shown) => !shown)}
-              disabled={isPending}
-            >
-              Mais detalhes
-            </Button>
+            {onMoreDetails ? (
+              <Button
+                type="button"
+                variant="ghost"
+                aria-haspopup="dialog"
+                onClick={() =>
+                  onMoreDetails({
+                    title,
+                    allDay,
+                    startDate,
+                    startTime,
+                    endDate,
+                    endTime,
+                  })
+                }
+                disabled={isPending}
+              >
+                Mais detalhes
+              </Button>
+            ) : (
+              !detailed && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-expanded={showDetails}
+                  onClick={() => setShowDetails((shown) => !shown)}
+                  disabled={isPending}
+                >
+                  Mais detalhes
+                </Button>
+              )
+            )}
+            {detailed && onCancel && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCancel}
+                disabled={isPending}
+              >
+                Cancelar
+              </Button>
+            )}
           </>
         ) : (
           <>
