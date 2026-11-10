@@ -34,6 +34,13 @@ type TaskFormProps = {
   defaultListId?: string | null;
   // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
   allDayTime?: string | null;
+  // Na criação pelo painel "Nova tarefa" (SPEC-92): o título já digitado na linha e os
+  // detalhes já abertos.
+  initialTitle?: string;
+  detailed?: boolean;
+  // Na linha de criação, "Mais detalhes" abre o painel com o título digitado em vez de
+  // expandir os campos ali mesmo.
+  onMoreDetails?: (title: string) => void;
   onDone?: () => void;
   onCancel?: () => void;
 };
@@ -44,6 +51,9 @@ export function TaskForm({
   lists = [],
   defaultListId = null,
   allDayTime = null,
+  initialTitle = "",
+  detailed = false,
+  onMoreDetails,
   onDone,
   onCancel,
 }: TaskFormProps) {
@@ -51,7 +61,7 @@ export function TaskForm({
   const titleRef = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
 
-  const [title, setTitle] = useState(task?.title ?? "");
+  const [title, setTitle] = useState(task?.title ?? initialTitle);
   const [description, setDescription] = useState(task?.description ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [dueTime, setDueTime] = useState(task?.dueTime ?? "");
@@ -68,7 +78,7 @@ export function TaskForm({
     lists.some((list) => list.id === initialListId) ? initialListId! : "",
   );
   // Na criação, os campos opcionais ficam escondidos para a criação rápida ser só o título.
-  const [showDetails, setShowDetails] = useState(mode === "edit");
+  const [showDetails, setShowDetails] = useState(mode === "edit" || detailed);
 
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -191,7 +201,7 @@ export function TaskForm({
           onChange={(event) => setTitle(event.target.value)}
           autoComplete="off"
           readOnly={isPending}
-          autoFocus={mode === "edit"}
+          autoFocus={mode === "edit" || detailed}
         />
         {fieldError("title")}
       </div>
@@ -314,15 +324,39 @@ export function TaskForm({
             <Button type="submit" disabled={isPending}>
               Adicionar
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-expanded={showDetails}
-              onClick={() => setShowDetails((shown) => !shown)}
-              disabled={isPending}
-            >
-              Mais detalhes
-            </Button>
+            {onMoreDetails ? (
+              <Button
+                type="button"
+                variant="ghost"
+                aria-haspopup="dialog"
+                onClick={() => onMoreDetails(title)}
+                disabled={isPending}
+              >
+                Mais detalhes
+              </Button>
+            ) : (
+              !detailed && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-expanded={showDetails}
+                  onClick={() => setShowDetails((shown) => !shown)}
+                  disabled={isPending}
+                >
+                  Mais detalhes
+                </Button>
+              )
+            )}
+            {detailed && onCancel && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCancel}
+                disabled={isPending}
+              >
+                Cancelar
+              </Button>
+            )}
           </>
         ) : (
           <>
