@@ -7,3 +7,4 @@ export * from "./events-schema";
 export * from "./push-schema";
 export * from "./reminders-schema";
 export * from "./api-tokens-schema";
+export * from "./ai-usage-schema";

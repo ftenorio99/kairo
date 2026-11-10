@@ -1,31 +1,53 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { interpretCapture, type InterpretResult } from "@/app/actions/capture";
+import { createEvent } from "@/app/actions/events";
 import { createTask } from "@/app/actions/tasks";
+import type { CalendarEvent } from "@/lib/events/types";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
-import { CAPTURE_ERROR, CAPTURE_SUCCESS, QuickCapture } from "./quick-capture";
+import {
+  CAPTURE_ERROR,
+  CAPTURE_FALLBACK,
+  EVENT_CAPTURE_ERROR,
+  EVENT_SAVED,
+  QuickCapture,
+  TASK_SAVED,
+} from "./quick-capture";
 
+vi.mock("@/app/actions/capture", () => ({ interpretCapture: vi.fn() }));
 vi.mock("@/app/actions/tasks", () => ({ createTask: vi.fn() }));
+vi.mock("@/app/actions/events", () => ({ createEvent: vi.fn() }));
+vi.mock("@/lib/tasks/format", async (original) => ({
+  ...(await original<typeof import("@/lib/tasks/format")>()),
+  todayInSaoPaulo: () => "2026-11-10",
+}));
 
+const interpret = vi.mocked(interpretCapture);
 const create = vi.mocked(createTask);
+const createEv = vi.mocked(createEvent);
 
-const TASK: Task = {
-  id: "t1",
-  title: "Comprar pão",
-  description: null,
-  dueDate: null,
-  dueTime: null,
-  listId: null,
-  repeat: null,
-  repeatUntil: null,
-  completedAt: null,
-  reminders: [],
-  createdAt: new Date("2026-11-09T10:00:00Z"),
-  updatedAt: new Date("2026-11-09T10:00:00Z"),
+const TASK = { id: "t1" } as Task;
+const EVENT = { id: "e1" } as CalendarEvent;
+const taskSaved: ActionResult<Task> = { ok: true, data: TASK };
+const eventSaved: ActionResult<CalendarEvent> = { ok: true, data: EVENT };
+
+const EVENT_REPLY: InterpretResult = {
+  ok: true,
+  data: { kind: "event", title: "Dentista", date: "2026-11-11", time: "15:00" },
 };
-
-const success: ActionResult<Task> = { ok: true, data: TASK };
+const TASK_REPLY: InterpretResult = {
+  ok: true,
+  data: { kind: "task", title: "Comprar pão", date: null, time: null },
+};
 
 function field() {
   return screen.getByRole("textbox", { name: "Captura rápida" });
@@ -39,117 +61,208 @@ function submit() {
   fireEvent.submit(field().closest("form")!);
 }
 
+function panel() {
+  return screen.queryByRole("group", { name: "Confirmar captura" });
+}
+
+async function openPanel(
+  reply: InterpretResult,
+  phrase = "dentista amanhã 15h",
+) {
+  interpret.mockResolvedValue(reply);
+  render(<QuickCapture />);
+  type(phrase);
+  submit();
+  const group = await screen.findByRole("group", { name: "Confirmar captura" });
+  // Os botões ficam desabilitados até a transição terminar; aí o "Salvar" recebe o foco.
+  await waitFor(() =>
+    expect(within(group).getByRole("button", { name: "Salvar" })).toHaveFocus(),
+  );
+  return group;
+}
+
 beforeEach(() => {
+  interpret.mockReset();
   create.mockReset();
+  createEv.mockReset();
 });
 
 describe("QuickCapture", () => {
-  // SPEC-71, CA2.
-  it("cria a tarefa só com o título, limpa o campo, mantém o foco e confirma", async () => {
-    create.mockResolvedValue(success);
-    render(<QuickCapture />);
-    expect(field()).toHaveAttribute("placeholder", "Anotar uma tarefa…");
-
-    field().focus();
-    type("Comprar pão");
-    submit();
-
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(CAPTURE_SUCCESS),
-    );
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledWith({ title: "Comprar pão" });
-    expect(field()).toHaveValue("");
-    expect(field()).toHaveFocus();
-
-    // A confirmação some quando o usuário volta a digitar.
-    type("O");
-    expect(screen.getByRole("status")).toHaveTextContent("");
-  });
-
-  // SPEC-71, CA2 e CA3: o botão também envia, e os espaços nas pontas são cortados.
-  it("envia pelo botão e grava o título sem os espaços nas pontas", async () => {
-    create.mockResolvedValue(success);
-    render(<QuickCapture />);
-
-    type("  Comprar pão  ");
-    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
-
-    await waitFor(() =>
-      expect(create).toHaveBeenCalledWith({ title: "Comprar pão" }),
-    );
-  });
-
-  // SPEC-71, CA3.
+  // SPEC-71, CA3: a validação do título vale antes de chamar a IA.
   it.each([
     ["", "Informe o título."],
     ["   ", "Informe o título."],
     ["a".repeat(201), "O título tem no máximo 200 caracteres."],
-  ])("não salva %j, mostra o erro e mantém o texto", async (value, message) => {
+  ])("não envia %j, mostra o erro e mantém o texto", async (value, message) => {
     render(<QuickCapture />);
+    expect(field()).toHaveAttribute("placeholder", "Anotar uma tarefa…");
 
     type(value);
     submit();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(interpret).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
     expect(field()).toHaveValue(value);
   });
 
-  it("aceita um título com 200 caracteres", async () => {
-    create.mockResolvedValue(success);
+  // SPEC-74, CA8.
+  it("mostra Interpretando… e chama a interpretação uma vez com dois Enter", async () => {
+    let resolve!: (value: InterpretResult) => void;
+    interpret.mockReturnValue(new Promise((done) => (resolve = done)));
     render(<QuickCapture />);
 
-    type("a".repeat(200));
+    type("  dentista amanhã 15h ");
     submit();
+    submit();
+
+    const button = await screen.findByRole("button", {
+      name: "Interpretando…",
+    });
+    expect(button).toBeDisabled();
+    expect(interpret).toHaveBeenCalledTimes(1);
+    expect(interpret).toHaveBeenCalledWith("dentista amanhã 15h");
+
+    await act(async () => resolve(EVENT_REPLY));
+    expect(screen.getByRole("button", { name: "Adicionar" })).toBeEnabled();
+    expect(interpret).toHaveBeenCalledTimes(1);
+  });
+
+  it("abre o painel com o resultado, sem gravar nada", async () => {
+    const group = await openPanel(EVENT_REPLY);
+
+    expect(group).toHaveTextContent("Evento");
+    expect(group).toHaveTextContent("Dentista");
+    expect(group).toHaveTextContent("qua., 11 de nov., 15:00–16:00");
+    expect(within(group).getByRole("button", { name: "Salvar" })).toHaveFocus();
+    expect(create).not.toHaveBeenCalled();
+    expect(createEv).not.toHaveBeenCalled();
+  });
+
+  it("Salvar grava o evento com início + 1 hora e limpa o campo", async () => {
+    createEv.mockResolvedValue(eventSaved);
+    const group = await openPanel(EVENT_REPLY);
+
+    fireEvent.click(within(group).getByRole("button", { name: "Salvar" }));
 
     await waitFor(() =>
-      expect(create).toHaveBeenCalledWith({ title: "a".repeat(200) }),
+      expect(screen.getByRole("status")).toHaveTextContent(EVENT_SAVED),
     );
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(createEv).toHaveBeenCalledWith({
+      title: "Dentista",
+      allDay: false,
+      startDate: "2026-11-11",
+      startTime: "15:00",
+      endDate: "2026-11-11",
+      endTime: "16:00",
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(panel()).toBeNull();
+    expect(field()).toHaveValue("");
+    expect(field()).toHaveFocus();
   });
 
-  // SPEC-71, CA4.
-  it("mostra a falha do servidor e mantém o texto", async () => {
-    create.mockResolvedValue({ ok: false, errors: {} });
-    render(<QuickCapture />);
+  it("Salvar grava a tarefa só com o título quando não há data", async () => {
+    create.mockResolvedValue(taskSaved);
+    const group = await openPanel(TASK_REPLY, "comprar pão");
+    expect(group).toHaveTextContent("Tarefa");
+    expect(group).toHaveTextContent("sem data");
 
-    type("Comprar pão");
-    submit();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(CAPTURE_ERROR);
-    expect(field()).toHaveValue("Comprar pão");
-  });
-
-  it("mostra a falha quando a ação lança um erro", async () => {
-    create.mockRejectedValue(new Error("rede"));
-    render(<QuickCapture />);
-
-    type("Comprar pão");
-    submit();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(CAPTURE_ERROR);
-    expect(field()).toHaveValue("Comprar pão");
-  });
-
-  it("desabilita o botão durante o envio e chama a ação uma vez com dois Enter", async () => {
-    let resolve!: (value: ActionResult<Task>) => void;
-    create.mockReturnValue(new Promise((done) => (resolve = done)));
-    render(<QuickCapture />);
-
-    type("Comprar pão");
-    submit();
-    submit();
+    fireEvent.click(within(group).getByRole("button", { name: "Salvar" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled(),
+      expect(screen.getByRole("status")).toHaveTextContent(TASK_SAVED),
     );
-    expect(create).toHaveBeenCalledTimes(1);
-
-    resolve(success);
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Adicionar" })).toBeEnabled(),
-    );
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith({ title: "Comprar pão" });
+    expect(createEv).not.toHaveBeenCalled();
   });
+
+  it("Salvar com falha mantém o painel e mostra o erro", async () => {
+    createEv.mockResolvedValue({ ok: false, errors: {} });
+    const group = await openPanel(EVENT_REPLY);
+
+    fireEvent.click(within(group).getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      EVENT_CAPTURE_ERROR,
+    );
+    expect(panel()).not.toBeNull();
+    expect(field()).toHaveValue("dentista amanhã 15h");
+  });
+
+  it("Cancelar fecha o painel sem gravar e mantém a frase", async () => {
+    const group = await openPanel(EVENT_REPLY);
+
+    fireEvent.click(within(group).getByRole("button", { name: "Cancelar" }));
+
+    expect(panel()).toBeNull();
+    expect(field()).toHaveValue("dentista amanhã 15h");
+    expect(field()).toHaveFocus();
+    expect(create).not.toHaveBeenCalled();
+    expect(createEv).not.toHaveBeenCalled();
+  });
+
+  it("Esc no painel fecha sem gravar e mantém a frase", async () => {
+    const group = await openPanel(EVENT_REPLY);
+
+    fireEvent.keyDown(within(group).getByRole("button", { name: "Salvar" }), {
+      key: "Escape",
+    });
+
+    expect(panel()).toBeNull();
+    expect(field()).toHaveValue("dentista amanhã 15h");
+    expect(createEv).not.toHaveBeenCalled();
+  });
+
+  it("editar a frase fecha o painel", async () => {
+    await openPanel(EVENT_REPLY);
+
+    type("dentista amanhã 16h");
+
+    expect(panel()).toBeNull();
+    expect(createEv).not.toHaveBeenCalled();
+  });
+
+  // SPEC-74, CA9.
+  it.each([
+    ["{ ok: false }", () => interpret.mockResolvedValue({ ok: false })],
+    ["um erro", () => interpret.mockRejectedValue(new Error("rede"))],
+  ])(
+    "com %s na interpretação, salva a frase como tarefa e avisa",
+    async (_name, setup) => {
+      setup();
+      create.mockResolvedValue(taskSaved);
+      render(<QuickCapture />);
+
+      type("  comprar pão ");
+      submit();
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(CAPTURE_FALLBACK),
+      );
+      expect(create).toHaveBeenCalledWith({ title: "comprar pão" });
+      expect(panel()).toBeNull();
+      expect(field()).toHaveValue("");
+      expect(field()).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ["recusa", () => create.mockResolvedValue({ ok: false, errors: {} })],
+    ["lança um erro", () => create.mockRejectedValue(new Error("rede"))],
+  ])(
+    "se a gravação de volta %s, mostra o erro da F13 e mantém a frase",
+    async (_name, setup) => {
+      interpret.mockResolvedValue({ ok: false });
+      setup();
+      render(<QuickCapture />);
+
+      type("comprar pão");
+      submit();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(CAPTURE_ERROR);
+      expect(field()).toHaveValue("comprar pão");
+      expect(screen.getByRole("status")).toHaveTextContent("");
+    },
+  );
 });
