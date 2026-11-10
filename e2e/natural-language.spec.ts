@@ -52,7 +52,7 @@ test("uma frase com data e hora vira um evento depois do Salvar", async ({
 // CA10.
 test("Cancelar não grava a tarefa e mantém a frase", async ({ page }) => {
   const phrase = uniqueTitle("comprar pão");
-  await page.goto("/tarefas?lista=entrada");
+  await page.goto("/");
 
   await send(page, phrase);
   await expect(panel(page)).toContainText("Tarefa");
@@ -62,7 +62,7 @@ test("Cancelar não grava a tarefa e mantém a frase", async ({ page }) => {
   await expect(panel(page)).toHaveCount(0);
   await expect(captureField(page)).toHaveValue(phrase);
 
-  await page.reload();
+  await page.goto("/tarefas?lista=entrada");
   await expect(openTask(page, phrase)).toHaveCount(0);
 });
 
@@ -71,7 +71,7 @@ test("com o provedor em erro, a frase vira tarefa na caixa de entrada", async ({
   page,
 }) => {
   const phrase = uniqueTitle("falha-simulada");
-  await page.goto("/tarefas?lista=entrada");
+  await page.goto("/");
 
   await send(page, phrase);
   await expect(
@@ -81,5 +81,6 @@ test("com o provedor em erro, a frase vira tarefa na caixa de entrada", async ({
   ).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
   await expect(captureField(page)).toHaveValue("");
+  await page.goto("/tarefas?lista=entrada");
   await expect(openTask(page, phrase)).toBeVisible();
 });

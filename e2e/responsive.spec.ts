@@ -68,11 +68,14 @@ for (const [name, viewport] of [
       }
     });
 
-    // SPEC-71, CA8: a captura rápida cabe na tela, acima do título, sem cobrir o nav.
+    // SPEC-71, CA8: a captura rápida cabe na tela, acima do título, sem cobrir o nav. Desde
+    // a #105, ela só aparece em Hoje e Semana.
     test("a captura rápida cabe sem cobrir o nav nem o título", async ({
       page,
     }) => {
-      for (const screen of SCREENS) {
+      for (const screen of SCREENS.filter(({ path }) =>
+        ["/", "/semana"].includes(path),
+      )) {
         await page.goto(screen.path);
         const field = page.getByRole("textbox", { name: "Captura rápida" });
         const button = page.getByRole("button", {
