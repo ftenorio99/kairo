@@ -86,7 +86,8 @@ test("concluir uma tarefa recorrente cria a próxima da série", async ({
 
   const current = openTask(page, title);
   await expect(current).toContainText("Repete toda semana");
-  await expect(current).toContainText(formatDue(today, null, today)!);
+  // SPEC-92, CA8: a tarefa de hoje mostra "Hoje" no chip, no lugar da data.
+  await expect(current.locator('[data-slot="due-chip"]')).toHaveText("Hoje");
 
   await page.getByRole("checkbox", { name: `Concluir ${title}` }).click();
 
