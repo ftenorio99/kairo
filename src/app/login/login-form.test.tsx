@@ -79,4 +79,64 @@ describe("LoginForm", () => {
       password: "senha-qualquer",
     });
   });
+
+  // SPEC-95, CA2: os campos são o Input base, com os atributos de antes.
+  it("usa o Input base nos campos, com os mesmos atributos", () => {
+    render(<LoginForm />);
+
+    const email = screen.getByLabelText("E-mail");
+    expect(email).toHaveAttribute("data-slot", "input");
+    expect(email).toHaveAttribute("id", "email");
+    expect(email).toHaveAttribute("name", "email");
+    expect(email).toHaveAttribute("type", "email");
+    expect(email).toHaveAttribute("autocomplete", "email");
+    expect(email).toBeRequired();
+    expect(email).toHaveClass("h-10", "md:text-base");
+    expect(email).not.toHaveClass("md:text-sm");
+
+    const password = screen.getByLabelText("Senha");
+    expect(password).toHaveAttribute("data-slot", "input");
+    expect(password).toHaveAttribute("id", "password");
+    expect(password).toHaveAttribute("name", "password");
+    expect(password).toHaveAttribute("type", "password");
+    expect(password).toHaveAttribute("autocomplete", "current-password");
+    expect(password).toBeRequired();
+    expect(password).toHaveClass("h-10", "md:text-base");
+  });
+
+  // SPEC-95, CA3: com erro, os dois campos ficam marcados e ligados à mensagem.
+  it.each([401, 400, 429])(
+    "com a resposta %i, marca os dois campos e liga a mensagem",
+    async (status) => {
+      failWith(status);
+      render(<LoginForm />);
+
+      submit();
+
+      const alert = await screen.findByRole("alert");
+      for (const label of ["E-mail", "Senha"]) {
+        const field = screen.getByLabelText(label);
+        expect(field).toHaveAttribute("aria-invalid", "true");
+        expect(field).toHaveAttribute("aria-describedby", alert.id);
+      }
+    },
+  );
+
+  it("ao enviar de novo, tira a marcação enquanto espera a resposta", async () => {
+    failWith(401);
+    render(<LoginForm />);
+    submit();
+    await screen.findByRole("alert");
+
+    signInEmail.mockReturnValue(new Promise(() => {}) as never);
+    submit();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("E-mail")).not.toHaveAttribute(
+        "aria-invalid",
+      ),
+    );
+    expect(screen.getByLabelText("Senha")).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
