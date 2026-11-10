@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deleteEvent, updateEvent } from "@/app/actions/events";
@@ -172,5 +178,36 @@ describe("EventItem de uma série", () => {
   it("um evento comum não tem resumo", () => {
     renderItem();
     expect(screen.queryByText(/^Repete/)).not.toBeInTheDocument();
+  });
+});
+
+// SPEC-93, CA6 e CA8: a edição em /eventos acontece no painel.
+describe("EventItem no painel", () => {
+  beforeEach(() => {
+    update.mockReset();
+  });
+
+  it('abre o painel "Editar evento", fecha ao salvar e devolve o foco', async () => {
+    update.mockResolvedValue({ ok: true, data: EVENT });
+    renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+    expect(within(dialog).getByLabelText("Título")).toHaveValue("Dentista");
+    expect(
+      within(screen.getByRole("listitem", { hidden: true })).queryByLabelText(
+        "Título",
+      ),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Editar evento" }),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Editar" })).toHaveFocus(),
+    );
   });
 });

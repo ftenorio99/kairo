@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { deleteEvent } from "@/app/actions/events";
 import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
 import { formatEventRange, formatRepeat } from "@/lib/events/format";
 import { occurrenceAt } from "@/lib/events/recurrence";
 import type { CalendarEvent } from "@/lib/events/types";
@@ -22,6 +23,8 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  // O foco volta ao "Editar" quando o painel fecha (SPEC-93, CA8).
+  const editRef = useRef<HTMLButtonElement>(null);
   // A série mostra o período da próxima (ou da última) ocorrência e o resumo da regra (SPEC-49).
   const shown = occurrenceAt(event, event.occurrenceDate);
   const repeatSummary = formatRepeat(event);
@@ -41,23 +44,8 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
     });
   }
 
-  if (mode === "edit") {
-    return (
-      <li className=" border p-3">
-        <EventForm
-          mode="edit"
-          event={event}
-          today={today}
-          allDayTime={allDayTime}
-          onDone={() => setMode("view")}
-          onCancel={() => setMode("view")}
-        />
-      </li>
-    );
-  }
-
   return (
-    <li className="space-y-2 border p-3">
+    <li className="space-y-2 border bg-card p-3">
       <div className="min-w-0 space-y-1">
         <p className="wrap-anywhere">{event.title}</p>
         <p className="text-sm text-muted-foreground font-mono tabular-nums">
@@ -103,6 +91,7 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
         ) : (
           <>
             <Button
+              ref={editRef}
               variant="ghost"
               size="sm"
               onClick={() => {
@@ -130,6 +119,24 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
           {error}
         </p>
       )}
+
+      <Sheet
+        open={mode === "edit"}
+        onOpenChange={(open) => {
+          if (!open) setMode("view");
+        }}
+        title="Editar evento"
+        finalFocus={editRef}
+      >
+        <EventForm
+          mode="edit"
+          event={event}
+          today={today}
+          allDayTime={allDayTime}
+          onDone={() => setMode("view")}
+          onCancel={() => setMode("view")}
+        />
+      </Sheet>
     </li>
   );
 }
