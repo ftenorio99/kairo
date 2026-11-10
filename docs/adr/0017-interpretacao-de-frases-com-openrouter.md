@@ -9,7 +9,7 @@ A F14 do PRD interpreta frases da captura rápida ("dentista amanhã 15h") com u
 ## Decisão
 
 - **Provedor:** OpenRouter, pelo `POST <base>/chat/completions` com `response_format` `json_schema` estrito. A chamada sai só do servidor, nunca do navegador.
-- **Configuração:** `OPENROUTER_API_KEY` (sem ela, a interpretação fica desligada e a captura salva só a tarefa), `OPENROUTER_MODEL` (padrão `google/gemini-2.5-flash-lite`) e `OPENROUTER_BASE_URL` (padrão `https://openrouter.ai/api/v1`, trocada só pelos testes). A chave fica fora do repositório, e o `.env.example` a traz vazia.
+- **Configuração:** `OPENROUTER_API_KEY` (sem ela, a interpretação fica desligada e a captura salva só a tarefa), `OPENROUTER_MODEL` (padrão `deepseek/deepseek-v4.1-flash-1017`) e `OPENROUTER_BASE_URL` (padrão `https://openrouter.ai/api/v1`, trocada só pelos testes). A chave fica fora do repositório, e o `.env.example` a traz vazia.
 - **Dados enviados:** só a frase digitada e a data de hoje em America/Sao_Paulo. Nada da conta (listas, tarefas, eventos) vai para o provedor.
 - **Teto de custo:** US$ 1 por mês do calendário em America/Sao_Paulo, para o servidor todo. Cada resposta registra o `usage.cost` numa tabela `ai_usage`, e com o gasto do mês em US$ 1 ou mais as chamadas param até o mês seguinte.
 - **Falha:** erro, demora acima de 8 segundos, resposta inválida, chave ausente ou teto atingido levam à captura da F13. A resposta do modelo é validada como qualquer entrada externa.
