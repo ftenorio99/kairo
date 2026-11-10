@@ -1,7 +1,5 @@
 import type { Instrumentation } from "next";
 
-import { logRequestError } from "@/lib/log/log-request-error";
-
 // O agendador dos lembretes roda dentro do servidor Node (SPEC-26, ADR 0011). O `register`
 // é chamado uma vez por instância do servidor. Ele não inicia o laço no runtime Edge, com
 // REMINDER_SCHEDULER=off (e2e) nem sem as chaves VAPID, já que sem elas nenhum envio sai.
@@ -26,12 +24,17 @@ export async function register() {
 // linha `request.error` no stderr (ADR 0008). Os erros do `proxy` são gravados
 // pelo próprio `proxy` (#59): com ele em Node, o Next 16.4 não os repassa para
 // cá, e ignorá-los aqui evita a linha em dobro se uma versão futura repassar.
-export const onRequestError: Instrumentation.onRequestError = (
+// O Next compila este arquivo também para o Edge: o logger usa `process.stderr`,
+// então entra só por `import()` no Node, para ficar fora do pacote Edge (#97).
+export const onRequestError: Instrumentation.onRequestError = async (
   error,
   request,
   context,
 ) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
   if (context.routeType === "proxy") return;
+
+  const { logRequestError } = await import("@/lib/log/log-request-error");
 
   const digest =
     typeof error === "object" && error !== null && "digest" in error
