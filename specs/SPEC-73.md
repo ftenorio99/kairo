@@ -1,7 +1,7 @@
 # SPEC-73: Modo escuro
 
 **Issue:** #73 · **PRD:** F16 (item 22 do fatiamento, M7) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-10
+**Status:** aprovada · **Atualizada em:** 2026-11-10
 
 ## Contexto
 
@@ -146,3 +146,4 @@ O app abre no tema do sistema e, em Ajustes, o usuário pode fixar o claro ou o 
 ## Histórico
 
 - 2026-11-10: criação.
+- 2026-11-10: aprovada.
