@@ -29,8 +29,8 @@ describe("manifesto do PWA", () => {
       start_url: "/",
       scope: "/",
       display: "standalone",
-      background_color: "#faf8ff",
-      theme_color: "#2563EB",
+      background_color: "#ffffff",
+      theme_color: "#c8102e",
     });
   });
 

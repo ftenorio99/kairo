@@ -76,8 +76,8 @@ test("a página liga o manifesto com credenciais, o tema e o service worker", as
       ]),
     ),
   ).toEqual([
-    ["(prefers-color-scheme: light)", "#2563EB"],
-    ["(prefers-color-scheme: dark)", "#0F172A"],
+    ["(prefers-color-scheme: light)", "#c8102e"],
+    ["(prefers-color-scheme: dark)", "#121212"],
   ]);
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
     "content",
