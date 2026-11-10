@@ -1,7 +1,7 @@
 # SPEC-93: Redesenho das telas da agenda
 
 **Issue:** #93 · **PRD:** F3, F4, F6, F7, F8 · **Classe:** implementacao-simples · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-10
+**Status:** aprovada · **Atualizada em:** 2026-11-10
 
 ## Contexto
 
@@ -127,3 +127,4 @@ nenhum
 ## Histórico
 
 - 2026-11-10: criação.
+- 2026-11-10: aprovada.
