@@ -75,6 +75,21 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.waitForTimeout(300);
 
       expect(await offenders(page), "/eventos com o painel").toEqual([]);
+      await page.keyboard.press("Escape");
+
+      // O mesmo painel, aberto pela lista do dia.
+      await page.goto("/?dia=2099-07-15");
+      await page
+        .getByRole("region", { name: "Itens do dia" })
+        .getByRole("listitem")
+        .filter({ hasText: title })
+        .getByRole("button", { name: "Editar" })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "Editar evento" }),
+      ).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await offenders(page), "/ com o painel").toEqual([]);
     });
 
     test.describe("sem sessão", () => {
