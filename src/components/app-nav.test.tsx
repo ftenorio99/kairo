@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
 import { render, screen, within } from "@testing-library/react";
 import { usePathname } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,5 +81,31 @@ describe("isActive", () => {
     ["/ajustes", "/ajustes", true],
   ])("%s com o link %s: %s", (pathname, href, expected) => {
     expect(isActive(pathname, href)).toBe(expected);
+  });
+});
+
+// SPEC-73, CA7: o item ativo usa as variáveis do tema, e nenhum componente tem cor fixa
+// em hexadecimal nas classes.
+describe("cores do tema", () => {
+  beforeEach(() => vi.mocked(usePathname).mockReset());
+
+  it("o item ativo usa bg-nav-active e text-nav-active-foreground", () => {
+    const nav = renderAt("/tarefas");
+    const active = within(nav).getByRole("link", { name: "Tarefas" });
+
+    expect(active).toHaveClass("bg-nav-active", "text-nav-active-foreground");
+  });
+
+  it("nenhum .tsx de src/ (fora dos testes) tem cor hexadecimal em classe", () => {
+    const root = join(process.cwd(), "src");
+    const files = (readdirSync(root, { recursive: true }) as string[]).filter(
+      (file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"),
+    );
+    const offenders = files.filter((file) =>
+      /-\[#[0-9a-fA-F]{3,8}\]/.test(readFileSync(join(root, file), "utf8")),
+    );
+
+    expect(files.length).toBeGreaterThan(10);
+    expect(offenders).toEqual([]);
   });
 });

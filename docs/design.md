@@ -150,7 +150,23 @@ Uma linguagem de produtividade contemporânea, que junta o rigor utilitário do 
   - Texto principal: `#0F172A`.
   - Texto secundário (metadados, horários, prazos distantes): `#64748B`.
 
-O modo escuro (F16) deriva desta paleta; seus valores são definidos na spec da F16.
+### Modo escuro
+
+O modo escuro (F16, [SPEC-73](../specs/SPEC-73.md)) deriva desta paleta, com texto em contraste de pelo menos 4,5:1. Ele segue o tema do aparelho por padrão, e o usuário pode fixar o claro ou o escuro em Ajustes.
+
+| Uso                                     | Escuro                |
+| --------------------------------------- | --------------------- |
+| Fundo do app                            | `#0F172A`             |
+| Superfícies, cartões e fundos suaves    | `#1E293B`             |
+| Contornos e divisores                   | `#334155`             |
+| Texto principal                         | `#F1F5F9`             |
+| Texto secundário                        | `#94A3B8`             |
+| Botão principal (fundo e texto)         | `#F1F5F9` e `#0F172A` |
+| Erros e exclusão                        | `#F87171`             |
+| Anel de foco                            | `#60A5FA`             |
+| Item ativo da navegação (fundo e texto) | `#172554` e `#93C5FD` |
+
+No claro, o item ativo da navegação usa `#EFF6FF` e `#2563EB`, como acima.
 
 ## Tipografia
 
