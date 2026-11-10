@@ -4,7 +4,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { addDays } from "@/lib/agenda/dates";
 import { formatDayTitle } from "@/lib/agenda/format";
 import type { AgendaItem, DayAgenda } from "@/lib/agenda/types";
-import { formatDue } from "@/lib/tasks/format";
 
 import { AgendaList, Progress } from "./agenda-list";
 import { dayHref, weekHref } from "./routes";
@@ -23,12 +22,13 @@ export function DayView({
 }) {
   const { today, day, overdue } = agenda;
 
-  // As atrasadas mostram a data do vencimento, como em /tarefas.
+  // As atrasadas mostram a data do vencimento no chip "Atrasada", como em /tarefas
+  // (SPEC-93, CA3); a coluna de horário fica vazia.
   const overdueItems: AgendaItem[] = overdue.map((task) => ({
     kind: "task",
     key: `overdue:${task.id}`,
     task,
-    timeLabel: formatDue(task.dueDate, task.dueTime, today),
+    timeLabel: null,
   }));
 
   return (
@@ -57,7 +57,7 @@ export function DayView({
       {overdueItems.length > 0 && (
         <section aria-label="Atrasadas" className="space-y-2">
           <h3 className="font-medium">Atrasadas ({overdueItems.length})</h3>
-          <AgendaList items={overdueItems} empty="" />
+          <AgendaList items={overdueItems} empty="" overdueToday={today} />
         </section>
       )}
 

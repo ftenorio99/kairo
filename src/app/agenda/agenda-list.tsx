@@ -7,10 +7,12 @@ export function AgendaList({
   items,
   empty,
   editable,
+  overdueToday,
 }: {
   items: Item[];
   empty: string;
   editable?: Editable;
+  overdueToday?: string;
 }) {
   if (items.length === 0) {
     return <p className="text-muted-foreground">{empty}</p>;
@@ -18,7 +20,12 @@ export function AgendaList({
   return (
     <ul className="space-y-2">
       {items.map((item) => (
-        <AgendaItem key={item.key} item={item} editable={editable} />
+        <AgendaItem
+          key={item.key}
+          item={item}
+          editable={editable}
+          overdueToday={overdueToday}
+        />
       ))}
     </ul>
   );
