@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { openTask, uniqueTitle } from "./helpers";
+import {
+  openNewTaskDialog,
+  openTask,
+  taskDialog,
+  uniqueTitle,
+} from "./helpers";
 
 // SPEC-26, CA12, e SPEC-27, CA5: o horário dos Ajustes e a lista de lembretes dos formulários. O disparo do
 // push não é testado aqui: o agendador fica desligado no e2e (REMINDER_SCHEDULER=off) e é
@@ -53,9 +58,7 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
   // Tarefa só com data e "No dia anterior, às 20:00".
   await page.goto("/tarefas");
   const taskTitle = uniqueTitle("Pagar a luz");
-  const taskForm = page.getByRole("region", { name: "Nova tarefa" });
-  await taskForm.getByLabel("Título").fill(taskTitle);
-  await taskForm.getByRole("button", { name: "Mais detalhes" }).click();
+  const taskForm = await openNewTaskDialog(page, taskTitle);
   await taskForm.getByLabel("Data").fill("2099-03-11");
   await taskForm.getByRole("button", { name: "Adicionar lembrete" }).click();
   await expect(taskForm.getByLabel("Lembrete 1", { exact: true })).toHaveValue(
@@ -68,10 +71,7 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
   const taskItem = openTask(page, taskTitle);
   await expect(taskItem).toBeVisible();
   await taskItem.getByRole("button", { name: "Editar" }).click();
-  const editingTask = page
-    .getByRole("region", { name: "Tarefas abertas" })
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+  const editingTask = taskDialog(page, "Editar tarefa");
   await expect(editingTask.getByLabel("Título")).toHaveValue(taskTitle);
   await expect(
     editingTask.getByLabel("Lembrete 1", { exact: true }),
@@ -86,13 +86,12 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
   await expect(cleared.getByRole("status")).toHaveText("Horário salvo.");
 
   await page.goto("/tarefas");
-  await taskForm.getByLabel("Título").fill(uniqueTitle("Sem horário"));
-  await taskForm.getByRole("button", { name: "Mais detalhes" }).click();
-  await taskForm.getByLabel("Data").fill("2099-03-12");
+  const noTimeForm = await openNewTaskDialog(page, uniqueTitle("Sem horário"));
+  await noTimeForm.getByLabel("Data").fill("2099-03-12");
   await expect(
-    taskForm.getByRole("button", { name: "Adicionar lembrete" }),
+    noTimeForm.getByRole("button", { name: "Adicionar lembrete" }),
   ).toHaveCount(0);
-  await expect(taskForm.getByRole("link", { name: "Ajustes" })).toBeVisible();
+  await expect(noTimeForm.getByRole("link", { name: "Ajustes" })).toBeVisible();
 });
 
 // SPEC-27, CA5: dois lembretes no mesmo evento, na ordem em que disparam.

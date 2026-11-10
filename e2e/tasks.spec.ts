@@ -3,7 +3,14 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { addDays } from "@/lib/agenda/dates";
 import { formatDue, todayInSaoPaulo } from "@/lib/tasks/format";
 
-import { createTask, openTask, openTasks, uniqueTitle } from "./helpers";
+import {
+  createTask,
+  openNewTaskDialog,
+  openTask,
+  openTasks,
+  taskDialog,
+  uniqueTitle,
+} from "./helpers";
 
 // As tarefas concluídas ficam num <details> fechado, fora da região das abertas.
 function completedSection(page: Page) {
@@ -23,9 +30,7 @@ test("cria, edita, conclui, reabre e exclui uma tarefa", async ({ page }) => {
   // Editar: título novo, data e hora.
   const edited = uniqueTitle("Fluxo editado");
   await openTask(page, title).getByRole("button", { name: "Editar" }).click();
-  const editForm = openTasks(page)
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+  const editForm = taskDialog(page, "Editar tarefa");
   await editForm.getByLabel("Título").fill(edited);
   await editForm.getByLabel("Data").fill("2099-03-10");
   await editForm.getByLabel("Hora").fill("09:30");
@@ -74,16 +79,15 @@ test("concluir uma tarefa recorrente cria a próxima da série", async ({
 }) => {
   const title = uniqueTitle("Semanal");
   const today = todayInSaoPaulo();
-  const form = page.getByRole("region", { name: "Nova tarefa" });
-  await form.getByLabel("Título").fill(title);
-  await form.getByRole("button", { name: "Mais detalhes" }).click();
+  const form = await openNewTaskDialog(page, title);
   await form.getByLabel("Data").fill(today);
   await form.getByLabel("Repetir", { exact: true }).selectOption("weekly");
   await form.getByRole("button", { name: "Adicionar", exact: true }).click();
 
   const current = openTask(page, title);
   await expect(current).toContainText("Repete toda semana");
-  await expect(current).toContainText(formatDue(today, null, today)!);
+  // SPEC-92, CA8: a tarefa de hoje mostra "Hoje" no chip, no lugar da data.
+  await expect(current.locator('[data-slot="due-chip"]')).toHaveText("Hoje");
 
   await page.getByRole("checkbox", { name: `Concluir ${title}` }).click();
 
@@ -127,6 +131,34 @@ test("ordena as abertas por data e hora, com as sem data no fim", async ({
   expect(order).toEqual([d, b, c, a]);
 });
 
+// SPEC-92, CA3 e CA5: o painel fecha com Esc sem gravar e, ao salvar, grava e fecha; nos
+// dois casos o foco volta ao "Editar" do item.
+test("o painel de edição fecha com Esc ou ao salvar e devolve o foco", async ({
+  page,
+}) => {
+  const title = uniqueTitle("Foco");
+  await createTask(page, { title });
+  const edit = openTask(page, title).getByRole("button", { name: "Editar" });
+  const dialog = taskDialog(page, "Editar tarefa");
+
+  await edit.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Título").fill(uniqueTitle("Descartado"));
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(openTask(page, title)).toBeVisible();
+  await expect(edit).toBeFocused();
+
+  const edited = uniqueTitle("Foco salvo");
+  await edit.click();
+  await dialog.getByLabel("Título").fill(edited);
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    openTask(page, edited).getByRole("button", { name: "Editar" }),
+  ).toBeFocused();
+});
+
 test.describe("em 360 px de largura", () => {
   test.use({ viewport: { width: 360, height: 800 } });
 
@@ -163,9 +195,7 @@ test.describe("em 360 px de largura", () => {
     ]);
 
     await item.getByRole("button", { name: "Editar" }).click();
-    const editForm = openTasks(page)
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("button", { name: "Salvar" }) });
+    const editForm = taskDialog(page, "Editar tarefa");
     await expect(editForm).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectInsideViewport([

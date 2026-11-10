@@ -177,7 +177,7 @@ function ListRow({
 
   if (mode === "rename") {
     return (
-      <li className=" border p-3">
+      <li className="border bg-card p-3">
         <form
           onSubmit={handleRename}
           className="flex flex-wrap items-start gap-2"
@@ -214,7 +214,7 @@ function ListRow({
   }
 
   return (
-    <li className="space-y-2 border p-3">
+    <li className="space-y-2 border bg-card p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 wrap-anywhere">{list.name}</p>
         <div className="flex flex-wrap justify-end gap-2">
@@ -282,7 +282,7 @@ function ListRow({
 export function ListManager({ lists, activeListId }: ListManagerProps) {
   return (
     <details className="space-y-3">
-      <summary className="cursor-pointer font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring">
+      <summary className="cursor-pointer border-y border-border bg-muted px-3 py-2 font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring">
         Gerenciar listas
       </summary>
       <div className="mt-3 space-y-3">

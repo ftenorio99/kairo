@@ -14,25 +14,41 @@ type NewTask = {
   dueTime?: string;
 };
 
-// Cria uma tarefa pelo formulário de `/tarefas` e espera ela aparecer nas abertas.
+// O painel de uma tarefa em `/tarefas` (SPEC-92): "Editar tarefa" ou "Nova tarefa".
+export function taskDialog(page: Page, name: "Editar tarefa" | "Nova tarefa") {
+  return page.getByRole("dialog", { name });
+}
+
+// Abre o painel "Nova tarefa" a partir da linha de criação, com o título já digitado.
+export async function openNewTaskDialog(page: Page, title: string) {
+  const row = page.getByRole("region", { name: "Nova tarefa" });
+  await row.getByLabel("Título").fill(title);
+  await row.getByRole("button", { name: "Mais detalhes" }).click();
+  const dialog = taskDialog(page, "Nova tarefa");
+  await expect(dialog.getByLabel("Título")).toHaveValue(title);
+  return dialog;
+}
+
+// Cria uma tarefa em `/tarefas` e espera ela aparecer nas abertas. Só com o título, pela
+// linha; com data, pelo painel "Nova tarefa".
 export async function createTask(
   page: Page,
   { title, dueDate, dueTime }: NewTask,
 ) {
-  const form = page.getByRole("region", { name: "Nova tarefa" });
-  await form.getByLabel("Título").fill(title);
-
   if (dueDate) {
-    const details = form.getByRole("button", { name: "Mais detalhes" });
-    if ((await details.getAttribute("aria-expanded")) !== "true") {
-      await details.click();
-    }
-    await form.getByLabel("Data").fill(dueDate);
+    const dialog = await openNewTaskDialog(page, title);
+    await dialog.getByLabel("Data").fill(dueDate);
     // A hora só fica habilitada depois da data.
-    await form.getByLabel("Hora").fill(dueTime ?? "");
+    await dialog.getByLabel("Hora").fill(dueTime ?? "");
+    await dialog
+      .getByRole("button", { name: "Adicionar", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+  } else {
+    const form = page.getByRole("region", { name: "Nova tarefa" });
+    await form.getByLabel("Título").fill(title);
+    await form.getByRole("button", { name: "Adicionar", exact: true }).click();
   }
-
-  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
   await expect(openTask(page, title)).toBeVisible();
 }
 
