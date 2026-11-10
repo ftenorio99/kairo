@@ -115,6 +115,54 @@ for (const colorScheme of ["light", "dark"] as const) {
       expect(await offenders(page), "/ com o painel").toEqual([]);
     });
 
+    // Spec curta da #94, CA1, CA4 e CA6: a captura, o bloco de confirmação e a busca com
+    // resultados, sem cantos nem sombras, no celular e no computador.
+    test("a captura e a busca seguem a folha de dados", async ({ page }) => {
+      const title = uniqueTitle("Busca folha");
+      const suffix = title.split(" ").at(-1)!;
+      await page.goto("/tarefas");
+      await createTask(page, { title });
+      await page.goto("/eventos");
+      await createEvent(page, {
+        title: `Evento folha ${suffix}`,
+        startDate: "2099-08-10",
+      });
+
+      const ink =
+        colorScheme === "light" ? "rgb(18, 18, 18)" : "rgb(242, 242, 238)";
+      for (const width of [360, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/busca?q=${suffix}`);
+        await expect(
+          page.getByRole("region", { name: "Tarefas", exact: true }),
+        ).toContainText(title);
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Buscar" }),
+        ).toHaveCSS("font-weight", "800");
+        await expect(
+          page.getByRole("heading", { level: 2, name: "Tarefas" }),
+        ).toHaveCSS("font-weight", "700");
+
+        // Em repouso, o campo da captura não tem contorno; com o cursor, ganha o --ring.
+        const field = page.getByRole("textbox", { name: "Captura rápida" });
+        await expect(field).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+        await field.focus();
+        await expect(field).toHaveCSS("border-top-color", ink);
+
+        // O bloco de confirmação, com o OpenRouter simulado (tarefa sem data).
+        await field.fill(`anotar ${suffix}`);
+        await field.press("Enter");
+        const panel = page.getByRole("group", { name: "Confirmar captura" });
+        await expect(panel).toContainText("sem data");
+        await expect(panel).toHaveCSS("border-top-color", ink);
+
+        await page.waitForLoadState("networkidle");
+        expect(await offenders(page), `/busca em ${width} px`).toEqual([]);
+        await panel.getByRole("button", { name: "Cancelar" }).click();
+        await expect(panel).toHaveCount(0);
+      }
+    });
+
     test.describe("sem sessão", () => {
       test.use({ storageState: { cookies: [], origins: [] } });
 
