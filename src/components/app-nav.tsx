@@ -14,9 +14,10 @@ import { NAV_ITEMS, isActive } from "./app-nav-items";
 const ITEM_CLASS =
   "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:min-h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm";
 
-// Destaque da página atual com a cor primária do docs/design.md.
+// Destaque da página atual com a cor primária do docs/design.md, por variáveis do tema
+// (claro e escuro, SPEC-73).
 const ACTIVE_CLASS =
-  "bg-[#EFF6FF] text-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]";
+  "bg-nav-active text-nav-active-foreground hover:bg-nav-active hover:text-nav-active-foreground";
 
 // Navegação principal (SPEC-24): um único <nav>, que é a barra inferior fixa abaixo de
 // 768 px e a barra lateral de 260 px a partir daí.

@@ -3,6 +3,7 @@ import "./globals.css";
 import { Geist } from "next/font/google";
 
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
+import { THEME_SCRIPT } from "@/lib/theme/theme-script";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
@@ -13,8 +14,12 @@ export const metadata: Metadata = {
 };
 
 // viewport-fit=cover deixa o env(safe-area-inset-*) valer na barra inferior (SPEC-24).
+// O theme-color segue o esquema do aparelho (SPEC-73), não a escolha fixada em Ajustes.
 export const viewport: Viewport = {
-  themeColor: "#2563EB",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#2563EB" },
+    { media: "(prefers-color-scheme: dark)", color: "#0F172A" },
+  ],
   viewportFit: "cover",
 };
 
@@ -22,11 +27,15 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
+    // O script do tema muda a classe e o color-scheme do <html> antes da hidratação.
     <html
       lang="pt-BR"
       className={cn("h-full antialiased", "font-sans", geist.variable)}
+      suppressHydrationWarning
     >
       <head>
+        {/* Tema antes da primeira pintura (SPEC-73): sem ele, a página abriria clara. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* Link escrito à mão, e não pelo metadata, para levar crossorigin="use-credentials":
             sem ele, o Chrome não manda a senha da Access List da homologação ao buscar o
             manifesto (ADR 0009). */}
