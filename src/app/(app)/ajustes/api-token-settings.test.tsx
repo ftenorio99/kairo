@@ -131,12 +131,66 @@ describe("ApiTokenSettings", () => {
 
     const app = tokenRow("App de leitura");
     expect(app.getByText("kairo_AbCdE…")).toBeInTheDocument();
-    expect(
-      app.getByText("Criado em 07/11/2026 14:05 · Último uso: nunca"),
-    ).toBeInTheDocument();
-    expect(
-      tokenRow("Outro app").getByText(/Último uso: 07\/11\/2026 22:30/),
-    ).toBeInTheDocument();
+    // As datas ficam num <time> (SPEC-95): o texto da linha é conferido pelo parágrafo.
+    expect(app.getByText(/^Criado em/)).toHaveTextContent(
+      "Criado em 07/11/2026 14:05 · Último uso: nunca",
+    );
+    expect(tokenRow("Outro app").getByText(/^Criado em/)).toHaveTextContent(
+      /Último uso: 07\/11\/2026 22:30/,
+    );
+  });
+
+  // SPEC-95, CA8: datas em <time> com font-mono; "nunca" fica em texto comum.
+  it("mostra as datas em <time> mono e o nunca sem <time>", () => {
+    const used: ApiToken = {
+      ...appToken,
+      id: "t2",
+      name: "Outro app",
+      lastUsedAt: new Date("2026-11-08T01:30:00Z"),
+    };
+    const { container } = render(
+      <ApiTokenSettings initialTokens={[appToken, used]} />,
+    );
+
+    const rows = container.querySelectorAll("li");
+    const neverUsed = [...rows].find((row) =>
+      row.textContent?.includes("App de leitura"),
+    )!;
+    const times = neverUsed.querySelectorAll("time");
+    expect(times).toHaveLength(1);
+    expect(times[0]).toHaveTextContent("07/11/2026 14:05");
+    expect(times[0]).toHaveAttribute("dateTime", "2026-11-07T17:05:00.000Z");
+    expect(times[0]).toHaveClass("font-mono");
+    expect(neverUsed).toHaveTextContent("Último uso: nunca");
+
+    const usedRow = [...rows].find((row) =>
+      row.textContent?.includes("Outro app"),
+    )!;
+    const usedTimes = usedRow.querySelectorAll("time");
+    expect(usedTimes).toHaveLength(2);
+    expect(usedTimes[1]).toHaveTextContent("07/11/2026 22:30");
+    expect(usedTimes[1]).toHaveClass("font-mono");
+  });
+
+  // SPEC-95, CA9: o quadro do token gerado tem o fio em --rule e o token em mono.
+  it("o quadro do token gerado usa o fio em --rule e o token em mono", async () => {
+    create.mockResolvedValue({
+      ok: true,
+      data: { token: TOKEN, apiToken: appToken },
+    });
+    render(<ApiTokenSettings initialTokens={[]} />);
+
+    fireEvent.change(screen.getByLabelText("Nome do token"), {
+      target: { value: "App de leitura" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Gerar token" }));
+
+    const box = await screen.findByRole("region", { name: "Token gerado" });
+    expect(box).toHaveClass("border", "border-rule");
+    expect(box).not.toHaveClass("border-primary");
+    expect(within(box).getByTestId("created-token")).toHaveClass("font-mono");
+    expect(within(box).getByRole("button", { name: "Copiar" })).toBeVisible();
+    expect(within(box).getByRole("button", { name: "Fechar" })).toBeVisible();
   });
 
   // CA6: confirmação na própria linha.
