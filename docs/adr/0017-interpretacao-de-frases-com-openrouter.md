@@ -1,6 +1,6 @@
 # ADR 0017: Interpretação de frases com o OpenRouter (F14)
 
-**Status:** proposto · **Data:** 2026-11-10 · **Origem:** issue #74
+**Status:** aceito · **Data:** 2026-11-10 · **Origem:** issue #74
 
 ## Contexto
 

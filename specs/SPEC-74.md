@@ -1,7 +1,7 @@
 # SPEC-74: Linguagem natural na captura rápida
 
 **Issue:** #74 · **PRD:** F14 (item 23 do fatiamento, M7) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-10
+**Status:** aprovada · **Atualizada em:** 2026-11-10
 
 ## Contexto
 
@@ -165,3 +165,4 @@ Esquema JSON pedido ao modelo (`response_format.json_schema`, `strict: true`): o
 
 - 2026-11-10: criação.
 - 2026-11-10: ajuste pedido pelo usuário: o modelo padrão passa a ser `deepseek/deepseek-v4.1-flash-1017`. CAs alterados: CA1 (modelo padrão).
+- 2026-11-10: aprovada.
