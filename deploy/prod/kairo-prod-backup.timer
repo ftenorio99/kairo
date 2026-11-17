@@ -1,0 +1,10 @@
+[Unit]
+Description=Dispara o backup diário do Postgres de produção do kairo às 03:30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 America/Sao_Paulo
+# Se o servidor estava desligado na hora, roda ao voltar.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
