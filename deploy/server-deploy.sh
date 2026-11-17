@@ -60,16 +60,18 @@ case "${1:-}" in
     cd "${DIR}"
 
     echo "==> Carregando ${IMAGE}"
-    LOADED="$(gunzip | docker load)" || die "Não consegui carregar a imagem enviada."
-    # Só <imagem>:<tag> pode chegar. Qualquer outro nome ou imagem sem tag é removido e o deploy para.
-    UNEXPECTED="$(grep '^Loaded image' <<<"${LOADED}" | grep -vFx "Loaded image: ${IMAGE}" || true)"
-    if [[ -n ${UNEXPECTED} ]] || ! grep -qFx "Loaded image: ${IMAGE}" <<<"${LOADED}"; then
-      echo "O envio trouxe imagens além de ${IMAGE}; nada foi trocado:" >&2
-      echo "${UNEXPECTED}" >&2
-      sed -E 's/^Loaded image( ID)?: //' <<<"${UNEXPECTED}" | xargs -r docker rmi >/dev/null 2>&1 || true
-      docker rmi "${IMAGE}" >/dev/null 2>&1 || true
-      exit 1
+    # O envio é gravado num arquivo temporário e conferido antes do docker load: só pode
+    # trazer <imagem>:<tag>. Qualquer outro nome é recusado sem tocar nas imagens do servidor,
+    # inclusive as de outro ambiente (ADR 0019).
+    TARBALL="$(mktemp)"
+    trap 'rm -f "${TARBALL}"' EXIT
+    gunzip >"${TARBALL}" || die "Não consegui ler o envio."
+    MANIFEST="$(tar -xOf "${TARBALL}" manifest.json)" || die "O envio não é uma imagem Docker."
+    if [[ $(grep -o '"RepoTags"' <<<"${MANIFEST}" | wc -l) -ne 1 ]] || ! grep -qF "\"RepoTags\":[\"${IMAGE}\"]" <<<"${MANIFEST}"; then
+      die "O envio precisa trazer só ${IMAGE}; nada foi carregado."
     fi
+    LOADED="$(docker load <"${TARBALL}")" || die "Não consegui carregar a imagem enviada."
+    grep -qFx "Loaded image: ${IMAGE}" <<<"${LOADED}" || die "A imagem carregada não é ${IMAGE}."
 
     echo "==> Migrando e trocando o app"
     # Migrações com a imagem nova. Se falharem, o app anterior continua no ar.
