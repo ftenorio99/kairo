@@ -1,24 +1,32 @@
 #!/usr/bin/env bash
-# Script fixo do servidor para o deploy da homologação (ADR 0007, SPEC-44).
-# O `make homolog-install` o instala em /usr/local/lib/kairo-homolog/deploy, como root.
+# Script fixo do servidor para o deploy de um ambiente do kairo (ADR 0007, SPEC-44, ADR 0019).
+# Serve à homologação e à produção: o `make homolog-install` e o `make prod-install` o instalam
+# em /usr/local/lib/kairo-<ambiente>/deploy, como root, junto com o env.conf daquele ambiente.
 #
 # Comandos:
-#   deploy <tag>  carrega kairo:<tag> (docker save | gzip, pelo stdin), migra e troca o app
+#   deploy <tag>  carrega <imagem>:<tag> (docker save | gzip, pelo stdin), migra e troca o app
 #   version       imprime o sha256 deste script junto com o compose.yaml instalado
 #
-# Como kairo-deploy, ele roda como comando forçado do authorized_keys: aceita só os dois
-# comandos acima, vindos do SSH_ORIGINAL_COMMAND, e se reexecuta com sudo. Como root (deploy
-# manual pela Tailscale), lê os argumentos.
+# Como kairo-deploy (só na homologação), ele roda como comando forçado do authorized_keys: aceita
+# só os dois comandos acima, vindos do SSH_ORIGINAL_COMMAND, e se reexecuta com sudo. Como root
+# (deploy manual pela Tailscale, e a produção), lê os argumentos.
 set -euo pipefail
 
-SELF=/usr/local/lib/kairo-homolog/deploy
-DIR=/opt/kairo-homolog
+# A pasta deste script guarda o env.conf do ambiente: KAIRO_ENV, DIR, IMAGE_NAME e SERVICE.
+LIB="$(dirname "$(readlink -f "$0")")"
+SELF="${LIB}/deploy"
 TAG_RE='^[0-9a-f]{7,12}$'
 
 die() {
   echo "$*" >&2
   exit 1
 }
+
+[[ -f ${LIB}/env.conf ]] || die "Falta ${LIB}/env.conf: rode o make de instalação do ambiente."
+# shellcheck source=/dev/null
+. "${LIB}/env.conf"
+[[ -n ${KAIRO_ENV:-} && -n ${DIR:-} && -n ${IMAGE_NAME:-} && -n ${SERVICE:-} ]] ||
+  die "O env.conf está incompleto: rode o make de instalação do ambiente de novo."
 
 if [[ ${EUID} -ne 0 ]]; then
   set -f
@@ -40,20 +48,20 @@ fi
 case "${1:-}" in
   version)
     [[ $# -eq 1 ]] || die "Uso: version"
-    [[ -f ${DIR}/compose.yaml ]] || die "Falta ${DIR}/compose.yaml: rode make homolog-install."
+    [[ -f ${DIR}/compose.yaml ]] || die "Falta ${DIR}/compose.yaml: rode o make de instalação do ambiente."
     cat "${SELF}" "${DIR}/compose.yaml" | sha256sum | cut -d' ' -f1
     ;;
   deploy)
     [[ $# -eq 2 && $2 =~ ${TAG_RE} ]] || die "Uso: deploy <tag>, com o SHA curto do commit."
     TAG="$2"
-    IMAGE="kairo:${TAG}"
-    [[ -f ${DIR}/.env ]] || die "Falta ${DIR}/.env: crie a partir de deploy/homolog/.env.example (veja o README)."
-    [[ -f ${DIR}/compose.yaml ]] || die "Falta ${DIR}/compose.yaml: rode make homolog-install."
+    IMAGE="${IMAGE_NAME}:${TAG}"
+    [[ -f ${DIR}/.env ]] || die "Falta ${DIR}/.env: crie a partir do .env.example do ambiente (veja o README)."
+    [[ -f ${DIR}/compose.yaml ]] || die "Falta ${DIR}/compose.yaml: rode o make de instalação do ambiente."
     cd "${DIR}"
 
     echo "==> Carregando ${IMAGE}"
     LOADED="$(gunzip | docker load)" || die "Não consegui carregar a imagem enviada."
-    # Só kairo:<tag> pode chegar. Qualquer outro nome ou imagem sem tag é removido e o deploy para.
+    # Só <imagem>:<tag> pode chegar. Qualquer outro nome ou imagem sem tag é removido e o deploy para.
     UNEXPECTED="$(grep '^Loaded image' <<<"${LOADED}" | grep -vFx "Loaded image: ${IMAGE}" || true)"
     if [[ -n ${UNEXPECTED} ]] || ! grep -qFx "Loaded image: ${IMAGE}" <<<"${LOADED}"; then
       echo "O envio trouxe imagens além de ${IMAGE}; nada foi trocado:" >&2
@@ -75,15 +83,16 @@ case "${1:-}" in
       echo "KAIRO_TAG=${TAG}" >>.env
     fi
 
-    if ! docker compose up -d --wait --wait-timeout 60 app </dev/null; then
+    if ! docker compose up -d --wait --wait-timeout 60 "${SERVICE}" </dev/null; then
       echo "O app ${IMAGE} não ficou saudável em 60 s. Últimas linhas do log:" >&2
-      docker compose logs --tail 50 app >&2
+      docker compose logs --tail 50 "${SERVICE}" >&2
       exit 1
     fi
 
-    # Guarda só as duas imagens kairo mais recentes; as em uso não são apagadas.
-    docker images kairo --format '{{.Tag}}' | tail -n +3 | xargs -r -I{} docker rmi "kairo:{}" >/dev/null 2>&1 || true
-    echo "Homologação no ar com ${IMAGE}."
+    # Guarda só as duas imagens do próprio nome mais recentes; as em uso não são apagadas.
+    # Outro ambiente tem outro nome de imagem e não é tocado (ADR 0019).
+    docker images "${IMAGE_NAME}" --format '{{.Tag}}' | tail -n +3 | xargs -r -I{} docker rmi "${IMAGE_NAME}:{}" >/dev/null 2>&1 || true
+    echo "${KAIRO_ENV} no ar com ${IMAGE}."
     ;;
   *) die "Uso: deploy <tag> ou version." ;;
 esac

@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs
+.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs prod-install prod-deploy prod-user-create prod-backup-status prod-backup-verify backup-test
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -63,18 +63,18 @@ export HOMOLOG_HOST HOMOLOG_DIR
 homolog-build:
 	docker buildx build --platform linux/arm64 -t kairo:$$(git rev-parse --short HEAD) --load .
 
-# Publica o commit atual: imagem, migrações e troca do app (scripts/homolog-deploy.sh).
+# Publica o commit atual: imagem, migrações e troca do app (scripts/deploy.sh).
 homolog-deploy:
-	bash scripts/homolog-deploy.sh
+	bash scripts/deploy.sh homolog
 
 # Instala no servidor, como root, o script de deploy, o compose.yaml e o usuário kairo-deploy
-# (deploy/homolog/install.sh). Com HOMOLOG_DEPLOY_PUBKEY=<arquivo .pub>, grava a chave do deploy
+# (deploy/install.sh). Com HOMOLOG_DEPLOY_PUBKEY=<arquivo .pub>, grava a chave do deploy
 # automático. Rode de novo sempre que server-deploy.sh ou compose.yaml mudarem.
 homolog-install:
 	ssh $(HOMOLOG_HOST) 'rm -rf /root/kairo-homolog-install && mkdir -m 700 /root/kairo-homolog-install'
-	scp -q deploy/homolog/install.sh deploy/homolog/server-deploy.sh deploy/homolog/compose.yaml $(HOMOLOG_HOST):/root/kairo-homolog-install/
+	scp -q deploy/install.sh deploy/server-deploy.sh deploy/homolog/compose.yaml $(HOMOLOG_HOST):/root/kairo-homolog-install/
 	$(if $(HOMOLOG_DEPLOY_PUBKEY),scp -q $(HOMOLOG_DEPLOY_PUBKEY) $(HOMOLOG_HOST):/root/kairo-homolog-install/deploy.pub)
-	ssh $(HOMOLOG_HOST) 'bash /root/kairo-homolog-install/install.sh $(if $(HOMOLOG_DEPLOY_PUBKEY),/root/kairo-homolog-install/deploy.pub); status=$$?; rm -rf /root/kairo-homolog-install; exit $$status'
+	ssh $(HOMOLOG_HOST) 'bash /root/kairo-homolog-install/install.sh homolog $(if $(HOMOLOG_DEPLOY_PUBKEY),/root/kairo-homolog-install/deploy.pub); status=$$?; rm -rf /root/kairo-homolog-install; exit $$status'
 
 # Cria o usuário único da homologação ou redefine a senha dele (pede a senha sem mostrar).
 homolog-user-create:
@@ -92,3 +92,38 @@ homolog-logs:
 	log=$$(ssh $(HOMOLOG_HOST) "docker inspect kairo-homolog-app >/dev/null && docker logs --timestamps --since $$since kairo-homolog-app 2>&1") \
 		|| { [ -z "$$log" ] || printf '%s\n' "$$log" | tail -n 5; echo "Não foi possível ler o log do kairo-homolog-app em $(HOMOLOG_HOST)."; exit 1; }; \
 	printf '%s\n' "$$log" | pnpm exec tsx scripts/homolog-logs.ts --since $(SINCE)
+
+# Produção no mesmo servidor, em /opt/kairo-prod, com o mesmo desenho da homologação (ADR 0019).
+# Só sai da máquina do usuário: `make prod-deploy` publica origin/main depois de uma confirmação.
+# Não existe deploy automático nem usuário de deploy para ela.
+PROD_HOST ?= root@n8n
+PROD_DIR ?= /opt/kairo-prod
+export PROD_HOST PROD_DIR
+
+# Instala no servidor, como root, o script de deploy, o compose.yaml de produção, o backup
+# diário e o timer do systemd (deploy/install.sh prod). Idempotente: rode de novo quando
+# deploy/server-deploy.sh, deploy/prod/compose.yaml ou deploy/prod/backup.sh mudarem.
+prod-install:
+	ssh $(PROD_HOST) 'rm -rf /root/kairo-prod-install && mkdir -m 700 /root/kairo-prod-install'
+	scp -q deploy/install.sh deploy/server-deploy.sh deploy/prod/compose.yaml deploy/prod/backup.sh deploy/prod/kairo-prod-backup.service deploy/prod/kairo-prod-backup.timer $(PROD_HOST):/root/kairo-prod-install/
+	ssh $(PROD_HOST) 'bash /root/kairo-prod-install/install.sh prod; status=$$?; rm -rf /root/kairo-prod-install; exit $$status'
+
+# Publica o commit de origin/main em produção, com confirmação (scripts/deploy.sh prod).
+prod-deploy:
+	bash scripts/deploy.sh prod
+
+# Cria o usuário único da produção ou redefine a senha dele (pede a senha sem mostrar).
+prod-user-create:
+	@test -n "$(EMAIL)" || { echo "Informe o e-mail: make prod-user-create EMAIL=<e-mail>"; exit 1; }
+	ssh -t $(PROD_HOST) 'cd $(PROD_DIR) && docker compose run --rm -it -e EMAIL="$(EMAIL)" -e NAME="$(NAME)" app node tools/create-user.mjs'
+
+# Status e teste de restauração do backup da produção, rodados no servidor (scripts em deploy/prod/backup.sh).
+prod-backup-status:
+	ssh $(PROD_HOST) '/usr/local/lib/kairo-prod/backup.sh status'
+
+prod-backup-verify:
+	ssh $(PROD_HOST) '/usr/local/lib/kairo-prod/backup.sh verify'
+
+# Testa o backup.sh contra um Postgres 18 descartável, na máquina local (precisa do Docker).
+backup-test:
+	bash scripts/test-backup.sh
