@@ -1,7 +1,7 @@
 # SPEC-9: Produção com HTTPS público e backup diário
 
 **Issue:** #9 · **PRD:** base (item 4 do fatiamento, M8) · **Classe:** implementacao-complexa · **Tamanho:** G (a triagem estimou mais de G com a imagem e o deploy; o PRD os moveu para a #38, e resta o ambiente de produção, o HTTPS público e o backup)
-**Status:** rascunho · **Atualizada em:** 2026-11-12
+**Status:** aprovada · **Atualizada em:** 2026-11-17
 
 ## Contexto
 
@@ -173,3 +173,4 @@ Não existe deploy automático nem usuário de deploy para produção.
 ## Histórico
 
 - 2026-11-12: criação.
+- 2026-11-17: aprovada pelo usuário (label `spec-aprovada`); início da implementação.

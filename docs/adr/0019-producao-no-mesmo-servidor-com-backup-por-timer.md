@@ -1,6 +1,6 @@
 # ADR 0019: Produção no mesmo servidor, com script de deploy compartilhado e backup por timer do systemd
 
-**Status:** proposto · **Data:** 2026-11-12 · **Origem:** issue #9
+**Status:** aceito · **Data:** 2026-11-12 · **Origem:** issue #9
 
 ## Contexto
 
