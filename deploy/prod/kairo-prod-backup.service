@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup diário do Postgres de produção do kairo (ADR 0019)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Os parâmetros de produção são os padrões do backup.sh. Falha aparece como unidade `failed`.
+ExecStart=/usr/local/lib/kairo-prod/backup.sh run

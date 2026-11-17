@@ -183,7 +183,7 @@ A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no serv
 
 **Deploy manual:** a partir de um commit, em geral o da `main` atualizada, rode `make homolog-deploy`. Se as migrações falharem, o app anterior continua no ar. O banco continua entre os deploys.
 
-**Quando rodar `make homolog-install` de novo:** sempre que `deploy/homolog/server-deploy.sh` ou `deploy/homolog/compose.yaml` mudarem. O deploy, manual ou automático, confere o hash dos dois no servidor e falha com "rode make homolog-install" se estiverem diferentes do commit. O deploy nunca envia esses arquivos: assim, a chave do GitHub não consegue mudar como o container roda.
+**Quando rodar `make homolog-install` de novo:** sempre que `deploy/server-deploy.sh` ou `deploy/homolog/compose.yaml` mudarem. A partir da SPEC-9, o script de deploy serve também à produção (`deploy/server-deploy.sh`, com o `env.conf` de cada ambiente): depois do merge que a trouxe, rode `make homolog-install` da `main` atualizada, senão o deploy da homologação falha pela checagem de hash. O deploy, manual ou automático, confere o hash dos dois no servidor e falha com "rode make homolog-install" se estiverem diferentes do commit. O deploy nunca envia esses arquivos: assim, a chave do GitHub não consegue mudar como o container roda.
 
 **Voltar para a versão anterior:** no servidor, veja as imagens guardadas (as duas mais recentes) com `docker images kairo`, troque a linha `KAIRO_TAG` do `/opt/kairo-homolog/.env` pela tag anterior e rode `docker compose up -d --wait app` em `/opt/kairo-homolog`. Uma migração já aplicada não é desfeita.
 
@@ -210,6 +210,67 @@ A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no serv
 O `event` diz de onde o erro veio (`request.error`, `auth.error` para os erros do Better Auth, ou `db.health`). Os erros do `proxy` (por exemplo, a sessão que não pode ser conferida com o banco fora do ar) aparecem com a rota `/proxy`. A linha nunca traz cabeçalhos, cookies, query string nem corpo da requisição. Numa query que falhou, a SQL continua, mas os valores dos parâmetros saem como `params: <omitidos>`, aqui e na impressão de erros do próprio Next. A stack fica em 20 linhas e a mensagem em 1.000 caracteres. Para ver os erros recentes, rode nesta máquina `make homolog-logs`, que lê o log por SSH (como `root`) e mostra um grupo por linha, com a contagem, a última ocorrência, o evento, a rota e a mensagem, e a primeira linha da stack logo abaixo. Os erros da mesma rota com IDs diferentes caem no mesmo grupo. `SINCE` escolhe o período (`30m`, `6h`, `2d`; o padrão é `24h`). As linhas do próprio Next ficam de fora.
 
 O histórico é curto: o log gira em até 30 MB (3 arquivos de 10 MB) e começa do zero a cada deploy, porque o container é recriado. Por isso, abra a issue de um erro logo que ele aparecer.
+
+### Produção
+
+A produção fica no mesmo servidor `n8n` da homologação, em `/opt/kairo-prod`, com o mesmo desenho: Postgres 18 próprio, imagem arm64 gerada nesta máquina e enviada por SSH, e o Nginx Proxy Manager na frente para o HTTPS (ADR 0019, ADR 0007). O domínio fica em `BETTER_AUTH_URL`, no `.env` do servidor, e no proxy host; o `.fabrica/producao.txt` lista o host para o agente não usá-lo em comando.
+
+Não existe deploy automático de produção nem usuário de deploy: só sai da sua máquina, com `make prod-deploy`, de `origin/main`, depois de confirmar. Se a árvore tiver mudanças ou o `HEAD` não for `origin/main`, o comando recusa antes de gerar imagem ou abrir SSH.
+
+**Pré-requisitos nesta máquina:** o mesmo da homologação (`docker buildx` e SSH para `root@n8n`, pela Tailscale). Para outro destino, passe `PROD_HOST=<usuário>@<host>`.
+
+| Comando                                        | O que faz                                                                                                                                                  |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make prod-deploy`                             | Mostra a tag e o servidor e pede confirmação (`s` ou `sim`). Depois publica a imagem, roda as migrações e só então troca o app. Resposta diferente aborta. |
+| `make prod-install`                            | Instala no servidor, como `root`, o script de deploy, o `compose.yaml`, o `backup.sh` e o timer do backup. Idempotente.                                    |
+| `make prod-user-create EMAIL=<e-mail> [NAME=]` | Cria o usuário da produção ou redefine a senha dele (pede a senha sem mostrar).                                                                            |
+| `make prod-backup-status`                      | Mostra o dump mais recente e a idade dele. Sai com erro se não houver dump ou se o mais recente tiver mais de 26 horas.                                    |
+| `make prod-backup-verify`                      | Restaura o dump mais recente num banco temporário do Postgres de produção, compara tabelas e migrações com o banco vivo e apaga o temporário.              |
+| `make backup-test`                             | Testa o `backup.sh` contra um Postgres 18 descartável nesta máquina (precisa do Docker). Não toca na produção.                                             |
+
+**Backup:** um timer do systemd (`kairo-prod-backup.timer`) roda `backup.sh run` todo dia às 03:30 (horário de São Paulo), com `Persistent=true`: se o servidor estava desligado, roda ao voltar. O dump (`pg_dump -Fc`) fica em `/var/backups/kairo-prod` (`700`, arquivo `600`, de `root`), é conferido com `pg_restore --list` antes de ser aceito e só depois disso os dumps com mais de 30 dias são apagados. Uma falha aparece como unidade `failed` no systemd (`journalctl -u kairo-prod-backup.service`) e em `make prod-backup-status`. O backup guarda só o banco: os segredos do `.env` ficam no seu gerenciador de senhas. O backup está no mesmo servidor (risco aceito no PRD): se o servidor for perdido, ele vai junto.
+
+**Primeira vez no servidor:**
+
+1. Escolha o domínio e crie um registro `A` para o IP do servidor, sem o proxy do Cloudflare (como na homologação). Acrescente o domínio em `.fabrica/producao.txt` (`host <domínio>`) e rode `/fabrica:setup` de novo.
+2. Crie a pasta e o `.env` a partir de [`deploy/prod/.env.example`](deploy/prod/.env.example), com segredos **novos**, diferentes dos da homologação (`openssl rand -hex 24` para o Postgres, `openssl rand -base64 32` para o `BETTER_AUTH_SECRET`), um par VAPID próprio (`make vapid-keys`) e, se for usar a captura com linguagem natural, a chave do OpenRouter:
+
+   ```sh
+   ssh root@n8n
+   mkdir -p /opt/kairo-prod && cd /opt/kairo-prod
+   nano .env && chmod 600 .env
+   ```
+
+3. Na `main` atualizada, rode `make prod-install` e depois `make prod-deploy`. O deploy sobe o Postgres e o app (`kairo-prod-app`), na rede `npm_default`, sem porta no host.
+4. No painel do Nginx Proxy Manager (porta 81 do servidor), crie o proxy host:
+   - **Hosts → Proxy Hosts → Add Proxy Host:** domínio de produção, esquema `http`, destino `kairo-prod-app`, porta `3000`, "Block Common Exploits" ligado e **sem Access List** (o login do app é a proteção; a Access List quebraria o PWA, as notificações e a API de leitura, ADR 0003). Na aba "SSL", peça um certificado Let's Encrypt novo. Depois de salvar, edite o proxy host e ligue "Force SSL", "HTTP/2" e "HSTS Enabled" na aba "SSL": na versão 2.14, essas opções não ficam salvas junto com o certificado.
+   - **Conferir:** `curl -I http://<domínio>` responde `301` para `https://`; `curl -I https://<domínio>/login` responde `200` com `Strict-Transport-Security`; `curl https://<domínio>/api/health` responde `{"status":"ok","database":"ok"}`.
+5. Rode `make prod-user-create EMAIL=<seu e-mail>`.
+6. No servidor, rode `systemctl start kairo-prod-backup.service` para o primeiro backup. Na sua máquina, `make prod-backup-status` deve sair com `0` e `make prod-backup-verify` deve terminar com sucesso. `systemctl list-timers kairo-prod-backup.timer` mostra o próximo disparo.
+
+**Voltar para a versão anterior:** a volta é manual, no servidor, e não passa pelo `make prod-deploy` (que só publica o `HEAD` igual a `origin/main`). Veja as imagens guardadas (as duas mais recentes do nome `kairo-prod`) com `docker images kairo-prod`, troque a linha `KAIRO_TAG` do `/opt/kairo-prod/.env` pela tag anterior e rode `docker compose up -d --wait app` em `/opt/kairo-prod`. Uma migração já aplicada não é desfeita: se a versão antiga não entende o banco atual, restaure um backup anterior à migração (abaixo).
+
+**Restaurar um backup sobre a produção** (procedimento manual, nunca automático): o `verify` prova que o dump restaura, mas trocar o banco vivo é um gesto seu, no servidor, em `/opt/kairo-prod`:
+
+1. Pare o app para ninguém escrever no banco: `docker compose stop app`.
+2. Guarde o estado atual antes de qualquer coisa: `/usr/local/lib/kairo-prod/backup.sh run`.
+3. Escolha o dump em `/var/backups/kairo-prod` (`ls -lt /var/backups/kairo-prod`).
+4. Recrie o banco e restaure o dump:
+
+   ```sh
+   docker exec kairo-prod-db dropdb -U kairo kairo
+   docker exec kairo-prod-db createdb -U kairo kairo
+   docker exec -i kairo-prod-db pg_restore -U kairo -d kairo --no-owner --exit-on-error < /var/backups/kairo-prod/<arquivo>.dump
+   ```
+
+5. Suba o app: `docker compose up -d --wait app`. Se a versão no ar tiver migrações que o dump não tem, rode `docker compose --profile tools run --rm migrate` antes, para aplicá-las.
+6. Confira o app no navegador e rode `make prod-backup-verify` de novo.
+
+**Teste de restauração mensal** (o teste de restauração do PRD): uma vez por mês, rode `make prod-backup-verify` e confira se a contagem de linhas por tabela faz sentido. O comando não altera o banco vivo.
+
+**Log do container:** no servidor, `cd /opt/kairo-prod && docker compose logs --tail 100 -f app`. Os erros em JSON seguem o ADR 0008, e a rotação é de até 3 arquivos de 10 MB por container.
+
+**Segredos:** o `.env` de produção fica só no servidor (`chmod 600`) e no seu gerenciador de senhas. Nada disso entra no repositório.
 
 ### Interface
 

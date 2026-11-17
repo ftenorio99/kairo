@@ -1,0 +1,84 @@
+# Produção do kairo no servidor n8n (Hetzner), em /opt/kairo-prod (ADR 0007, ADR 0019).
+# Instalado pelo make prod-install; os valores vêm do .env ao lado (veja .env.example).
+# Mesmo desenho da homologação, com outro nome de projeto, de containers, de volume e de imagem.
+name: kairo-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://kairo:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/kairo
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET no .env}
+  BETTER_AUTH_URL: ${BETTER_AUTH_URL:?defina BETTER_AUTH_URL no .env}
+  AUTH_IP_HEADER: x-real-ip
+  # Opcionais: sem elas, as notificações ficam desligadas (ADR 0010).
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+  # Opcionais: sem a chave, a captura com linguagem natural (F14) fica desligada.
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+
+services:
+  app:
+    image: kairo-prod:${KAIRO_TAG:?defina KAIRO_TAG no .env}
+    container_name: kairo-prod-app
+    restart: unless-stopped
+    environment: *app-env
+    # Sem `ports`: o app só é alcançável pelo Nginx Proxy Manager, na rede npm_default.
+    networks: [npm_default, internal]
+    mem_limit: 384m
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Roda as migrações com a imagem nova antes de trocar o app; não sobe com `up`.
+  migrate:
+    image: kairo-prod:${KAIRO_TAG:?defina KAIRO_TAG no .env}
+    profiles: [tools]
+    command: ["node", "tools/migrate.mjs"]
+    environment: *app-env
+    networks: [internal]
+    mem_limit: 256m
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    container_name: kairo-prod-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kairo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: kairo
+    volumes:
+      # No Postgres 18 o volume aponta para /var/lib/postgresql, não para .../data.
+      - pgdata:/var/lib/postgresql
+    # Só na rede interna: o banco não é alcançável pelo proxy nem por outros containers.
+    networks: [internal]
+    mem_limit: 256m
+    logging: *logging
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  pgdata:
+    name: kairo-prod-pgdata
+
+networks:
+  internal: {}
+  npm_default:
+    external: true
