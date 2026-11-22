@@ -21,18 +21,15 @@ vi.mock("@/app/actions/events", () => ({ listEvents: vi.fn() }));
 
 const searchParams = Promise.resolve({});
 
-const pages: Array<[string, string, ReactElement]> = [
-  ["visão do dia", "kairo", <Home key="home" searchParams={searchParams} />],
+const pages: Array<[string, string | null, ReactElement]> = [
+  // SPEC-112: nas visões da agenda, o h1 (data/semana/mês) fica dentro do Suspense.
+  ["visão do dia", null, <Home key="home" searchParams={searchParams} />],
   [
     "visão da semana",
-    "kairo",
+    null,
     <WeekPage key="week" searchParams={searchParams} />,
   ],
-  [
-    "visão do mês",
-    "kairo",
-    <MonthPage key="month" searchParams={searchParams} />,
-  ],
+  ["visão do mês", null, <MonthPage key="month" searchParams={searchParams} />],
   ["tarefas", "Tarefas", <TasksPage key="tasks" searchParams={searchParams} />],
   [
     "eventos",
@@ -41,15 +38,25 @@ const pages: Array<[string, string, ReactElement]> = [
   ],
 ];
 
-// SPEC-24, CA2: os atalhos e o "Sair" saem dos cabeçalhos, que ficam só com o h1.
+// SPEC-24, CA2 + SPEC-112: os atalhos e o "Sair" saem dos cabeçalhos; nas telas de agenda o
+// h1 "kairo" saiu do shell estático para o título da visão assumir o h1.
 describe.each(pages)("cabeçalho da tela %s", (_name, title, page) => {
-  it(`mantém o h1 "${title}"`, () => {
-    render(page);
+  it(
+    title ? `mantém o h1 "${title}"` : 'não renderiza o h1 "kairo" no shell',
+    () => {
+      render(page);
 
-    expect(
-      screen.getByRole("heading", { level: 1, name: title }),
-    ).toBeInTheDocument();
-  });
+      if (title) {
+        expect(
+          screen.getByRole("heading", { level: 1, name: title }),
+        ).toBeInTheDocument();
+      } else {
+        expect(
+          screen.queryByRole("heading", { level: 1, name: "kairo" }),
+        ).not.toBeInTheDocument();
+      }
+    },
+  );
 
   it("não tem mais os links soltos nem o botão Sair", () => {
     render(page);

@@ -225,7 +225,7 @@ test("um evento semanal com fim aparece uma vez na lista e na semana certa", asy
 
   await page.goto("/semana?dia=2099-03-25");
   await expect(
-    page.getByRole("heading", { level: 2, name: "23 a 29 de mar. de 2099" }),
+    page.getByRole("heading", { level: 1, name: "23 a 29 de mar. de 2099" }),
   ).toBeVisible();
   await expect(page.getByText(title)).toHaveCount(0);
 });

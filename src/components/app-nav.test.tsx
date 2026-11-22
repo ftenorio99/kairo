@@ -32,9 +32,12 @@ function renderAt(pathname: string) {
 describe("AppNav", () => {
   beforeEach(() => vi.mocked(usePathname).mockReset());
 
-  it("tem os seis links, na ordem, com os endereços, e o botão Sair", () => {
+  it("tem os seis links, na ordem, com os endereços, a marca kairo sem h1 e o botão Sair oculto no celular", () => {
     const nav = renderAt("/");
 
+    expect(within(nav).getByRole("list")).toHaveClass("grid-cols-6");
+    expect(within(nav).getByText("kairo")).toBeInTheDocument();
+    expect(within(nav).queryByRole("heading", { level: 1 })).toBeNull();
     for (const [name, href] of LINKS) {
       expect(within(nav).getByRole("link", { name })).toHaveAttribute(
         "href",
@@ -46,9 +49,9 @@ describe("AppNav", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual(LINKS.map(([name]) => name));
-    expect(
-      within(nav).getByRole("button", { name: "Sair" }),
-    ).toBeInTheDocument();
+    const signOut = within(nav).getByRole("button", { name: "Sair" });
+    expect(signOut).toBeInTheDocument();
+    expect(signOut.closest("li")).toHaveClass("hidden", "md:block");
   });
 
   it.each(LINKS)(

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getApiTokens } from "@/app/actions/api-tokens";
 import { getPushStatus } from "@/app/actions/push";
 import { getReminderSettings } from "@/app/actions/reminders";
+import { SignOutButton } from "@/components/sign-out-button";
 
 import { ApiTokenSettings } from "./api-token-settings";
 import { PushSettings } from "./push-settings";
@@ -67,6 +68,12 @@ export default function SettingsPage() {
         >
           <ApiTokens />
         </Suspense>
+      </section>
+      <section aria-labelledby="conta" className="space-y-3 border-t pt-8">
+        <h2 id="conta" className="text-lg font-bold">
+          Conta
+        </h2>
+        <SignOutButton />
       </section>
     </main>
   );

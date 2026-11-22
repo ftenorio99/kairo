@@ -27,18 +27,35 @@ function link(name: string) {
 }
 
 describe("DayView", () => {
-  it("mostra o título de hoje e a navegação", () => {
+  it("mostra o título de hoje em h1, a navegação temporal e o seletor de visão", () => {
     render(<DayView agenda={agenda()} />);
 
-    expect(
-      screen.getByRole("heading", { name: "Hoje · ter., 10 de nov." }),
-    ).toBeInTheDocument();
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "Hoje · ter., 10 de nov.",
+    });
+    expect(heading).toHaveClass(
+      "text-3xl",
+      "font-extrabold",
+      "tracking-[-0.025em]",
+    );
     expect(link("Dia anterior")).toHaveAttribute("href", "/?dia=2026-11-09");
     expect(link("Hoje")).toHaveAttribute("href", "/");
     expect(link("Próximo dia")).toHaveAttribute("href", "/?dia=2026-11-11");
-    expect(link("Ver semana")).toHaveAttribute(
+
+    const switcher = screen.getByRole("navigation", {
+      name: "Visão da agenda",
+    });
+    expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      within(switcher).getByRole("link", { name: "Semana" }),
+    ).toHaveAttribute("href", "/semana?dia=2026-11-10");
+    expect(within(switcher).getByRole("link", { name: "Mês" })).toHaveAttribute(
       "href",
-      "/semana?dia=2026-11-10",
+      "/mes?dia=2026-11-10",
     );
   });
 

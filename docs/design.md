@@ -186,8 +186,10 @@ Componente `Sheet` (`src/components/ui/sheet.tsx`), sobre o `Drawer` do Base UI.
 Componente `AppNav` (`src/components/app-nav.tsx`): a barra inferior no celular e a barra lateral de 260 px a partir de 768 px.
 
 - Fundo `--background` e fio de 1 px em `--rule` separando a navegação da área central: em cima, no celular, e à direita, no computador.
+- **Marca na barra lateral (computador):** o nome `kairo` em peso 800 com detalhe quadrado em `--brand` fica no topo da sidebar (sem usar `<h1>`), liberando o `<h1>` da página para o título da visão atual em todas as telas.
 - **Item ativo:** fundo `--nav-active` e texto `--nav-active-foreground`, como o filtro selecionado.
-- **Celular:** ícone em cima e rótulo embaixo, com alvos de pelo menos 44 × 44 px, respeitando `safe-area-inset-bottom`.
+- **Celular:** barra inferior em 6 colunas (`Hoje`, `Semana`, `Tarefas`, `Eventos`, `Buscar`, `Ajustes`), ícone em cima e rótulo embaixo, com alvos de pelo menos 44 × 44 px, respeitando `safe-area-inset-bottom`. O botão `Sair` fica na seção `Conta` em `/ajustes` (e continua também na base da barra lateral no computador).
+- **Seletor de visão da agenda:** em `/`, `/semana` e `/mes`, os links `Dia | Semana | Mês` ficam separados da navegação temporal na barra de controles, com a visão ativa marcada em `--nav-active`.
 - **Recolher a barra lateral para 68 px** (ver "Layout e espaçamento") ainda não existe: fica para uma issue própria.
 
 ### Atalhos de teclado
@@ -202,3 +204,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-10: coluna de horário da agenda, destaque de hoje e grade do mês (issue #93, [SPEC-93](../specs/SPEC-93.md)).
 - 2026-11-10: captura rápida sem contorno em repouso, bloco de confirmação e títulos da busca (issue #94).
 - 2026-11-10: navegação com fio em `--rule`, login com os campos base e títulos e fios dos Ajustes (issue #95, [SPEC-95](../specs/SPEC-95.md)).
+- 2026-11-21: barra inferior mobile com 6 itens, marca `kairo` na sidebar, `<h1>` unificado na agenda e seletor `Dia | Semana | Mês` (issue #112, [SPEC-112](../specs/SPEC-112.md)).

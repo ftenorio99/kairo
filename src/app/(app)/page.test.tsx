@@ -25,14 +25,16 @@ function renderHome(dia?: string) {
   return render(<Home searchParams={Promise.resolve(dia ? { dia } : {})} />);
 }
 
-// O conteúdo do dia vem de um Server Component assíncrono dentro do Suspense, que o jsdom
-// não renderiza: ele é testado pelo DayView (agenda/day-view.test.tsx) e pelo e2e.
+// O conteúdo do dia (incluindo o h1 da data, SPEC-112) vem de um Server Component assíncrono
+// dentro do Suspense, que o jsdom não renderiza: ele é testado pelo DayView e pelo e2e.
 describe("página inicial", () => {
-  it("mostra o nome kairo como título principal", () => {
+  it("renderiza o shell da visão do dia sem h1 kairo duplicado", () => {
     renderHome();
 
+    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(screen.getByText("Carregando o dia…")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "kairo" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("heading", { level: 1, name: "kairo" }),
+    ).not.toBeInTheDocument();
   });
 });

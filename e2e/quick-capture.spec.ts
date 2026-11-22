@@ -5,13 +5,17 @@ import { openTask, taskDialog, uniqueTitle } from "./helpers";
 // SPEC-71: captura rápida e caixa de entrada em /tarefas. Desde a #105, o campo só
 // aparece em Hoje e Semana.
 
-const WITH_CAPTURE = [
-  { path: "/", heading: "kairo" },
-  { path: "/semana", heading: "kairo" },
-];
+const WITH_CAPTURE: ReadonlyArray<{ path: string; heading: string | RegExp }> =
+  [
+    { path: "/", heading: /^Hoje · / },
+    { path: "/semana", heading: /\d/ },
+  ];
 
-const WITHOUT_CAPTURE = [
-  { path: "/mes", heading: "kairo" },
+const WITHOUT_CAPTURE: ReadonlyArray<{
+  path: string;
+  heading: string | RegExp;
+}> = [
+  { path: "/mes", heading: / de \d{4}$/ },
   { path: "/tarefas", heading: "Tarefas" },
   { path: "/eventos", heading: "Eventos" },
   { path: "/busca", heading: "Buscar" },

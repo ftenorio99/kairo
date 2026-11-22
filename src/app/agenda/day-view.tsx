@@ -6,7 +6,8 @@ import { formatDayTitle } from "@/lib/agenda/format";
 import type { AgendaItem, DayAgenda } from "@/lib/agenda/types";
 
 import { AgendaList, Progress } from "./agenda-list";
-import { dayHref, weekHref } from "./routes";
+import { AgendaViewSwitcher } from "./agenda-view-switcher";
+import { dayHref } from "./routes";
 
 const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 
@@ -34,23 +35,23 @@ export function DayView({
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">
+        <h1 className="text-3xl font-extrabold tracking-[-0.025em]">
           {formatDayTitle(day.date, today)}
-        </h2>
-        <nav aria-label="Navegar entre dias" className="flex flex-wrap gap-2">
-          <Link href={dayHref(addDays(day.date, -1))} className={NAV_LINK}>
-            Dia anterior
-          </Link>
-          <Link href="/" className={NAV_LINK}>
-            Hoje
-          </Link>
-          <Link href={dayHref(addDays(day.date, 1))} className={NAV_LINK}>
-            Próximo dia
-          </Link>
-          <Link href={weekHref(day.date)} className={NAV_LINK}>
-            Ver semana
-          </Link>
-        </nav>
+        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <nav aria-label="Navegar entre dias" className="flex flex-wrap gap-2">
+            <Link href={dayHref(addDays(day.date, -1))} className={NAV_LINK}>
+              Dia anterior
+            </Link>
+            <Link href="/" className={NAV_LINK}>
+              Hoje
+            </Link>
+            <Link href={dayHref(addDays(day.date, 1))} className={NAV_LINK}>
+              Próximo dia
+            </Link>
+          </nav>
+          <AgendaViewSwitcher active="day" focusDate={day.date} />
+        </div>
         <Progress progress={day.progress} />
       </div>
 

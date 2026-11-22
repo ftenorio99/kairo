@@ -47,9 +47,15 @@ describe("WeekView", () => {
   it("mostra os 7 dias de segunda a domingo, com os cabeçalhos levando ao dia", () => {
     render(<WeekView agenda={week("2026-11-09")} />);
 
-    expect(
-      screen.getByRole("heading", { name: "9 a 15 de nov." }),
-    ).toBeInTheDocument();
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "9 a 15 de nov.",
+    });
+    expect(heading).toHaveClass(
+      "text-3xl",
+      "font-extrabold",
+      "tracking-[-0.025em]",
+    );
     const headings = screen.getAllByRole("heading", { level: 3 });
     expect(headings).toHaveLength(7);
     expect(headings[0]).toHaveTextContent("seg., 9 de nov.");
@@ -66,7 +72,7 @@ describe("WeekView", () => {
     expect(screen.getAllByText("Viagem")).toHaveLength(3);
   });
 
-  it("navega entre semanas e leva ao dia de hoje", () => {
+  it("navega entre semanas e troca de visão preservando hoje", () => {
     render(<WeekView agenda={week("2026-11-09")} />);
 
     expect(link("Semana anterior")).toHaveAttribute(
@@ -78,16 +84,37 @@ describe("WeekView", () => {
       "href",
       "/semana?dia=2026-11-16",
     );
-    expect(link("Ver dia")).toHaveAttribute("href", "/?dia=2026-11-10");
+    const switcher = screen.getByRole("navigation", {
+      name: "Visão da agenda",
+    });
+    expect(
+      within(switcher).getByRole("link", { name: "Semana" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
+      "href",
+      "/?dia=2026-11-10",
+    );
     // SPEC-52, CA6: o mês do dia em foco.
-    expect(link("Ver mês")).toHaveAttribute("href", "/mes?dia=2026-11-10");
+    expect(within(switcher).getByRole("link", { name: "Mês" })).toHaveAttribute(
+      "href",
+      "/mes?dia=2026-11-10",
+    );
   });
 
-  it("numa semana sem hoje, 'Ver dia' leva à segunda e nenhum dia é marcado", () => {
+  it("numa semana sem hoje, 'Dia' e 'Mês' levam à segunda e nenhum dia é marcado", () => {
     render(<WeekView agenda={week("2026-11-16")} />);
 
-    expect(link("Ver dia")).toHaveAttribute("href", "/?dia=2026-11-16");
-    expect(link("Ver mês")).toHaveAttribute("href", "/mes?dia=2026-11-16");
+    const switcher = screen.getByRole("navigation", {
+      name: "Visão da agenda",
+    });
+    expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
+      "href",
+      "/?dia=2026-11-16",
+    );
+    expect(within(switcher).getByRole("link", { name: "Mês" })).toHaveAttribute(
+      "href",
+      "/mes?dia=2026-11-16",
+    );
     expect(screen.queryByText("Hoje")).not.toBeInTheDocument();
   });
 });
