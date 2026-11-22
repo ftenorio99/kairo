@@ -8,11 +8,11 @@ import { createEvent, createTask, openTasks, uniqueTitle } from "./helpers";
 const MOBILE = { width: 360, height: 740 };
 const DESKTOP = { width: 1280, height: 800 };
 
-const SCREENS = [
-  { path: "/", heading: "kairo" },
-  { path: "/semana", heading: "kairo" },
+const SCREENS: ReadonlyArray<{ path: string; heading: string | RegExp }> = [
+  { path: "/", heading: /^Hoje · / },
+  { path: "/semana", heading: /\d/ },
   // O mês dos itens de exemplo (SPEC-52, CA9).
-  { path: "/mes?dia=2099-07-14", heading: "kairo" },
+  { path: "/mes?dia=2099-07-14", heading: "julho de 2099" },
   { path: "/tarefas", heading: "Tarefas" },
   { path: "/eventos", heading: "Eventos" },
   // SPEC-72, CA8: a busca, com resultados dos itens de exemplo.
@@ -139,9 +139,12 @@ test.describe("navegação no celular", () => {
     expect(nav!.width).toBe(MOBILE.width);
     expect(nav!.y + nav!.height).toBeCloseTo(MOBILE.height, 0);
 
-    const items = mainNav(page).locator("a, button");
-    // SPEC-72, CA6: 6 links (com o Buscar) e o Sair.
-    await expect(items).toHaveCount(7);
+    const items = mainNav(page).locator("a:visible, button:visible");
+    // SPEC-112, CA1: 6 links principais no celular, sem o botão Sair na barra inferior.
+    await expect(items).toHaveCount(6);
+    await expect(
+      mainNav(page).getByRole("button", { name: "Sair" }),
+    ).toBeHidden();
     await expect(
       mainNav(page).getByRole("link", { name: "Ajustes" }),
     ).toBeVisible();
@@ -174,11 +177,11 @@ test.describe("navegação no celular", () => {
     await page.goto("/");
 
     for (const [label, path, heading] of [
-      ["Semana", "/semana", "kairo"],
+      ["Semana", "/semana", /\d/],
       ["Tarefas", "/tarefas", "Tarefas"],
       ["Eventos", "/eventos", "Eventos"],
-      ["Hoje", "/", "kairo"],
-    ]) {
+      ["Hoje", "/", /^Hoje · /],
+    ] as const) {
       const link = mainNav(page).getByRole("link", { name: label });
       await link.click();
       await expect(page).toHaveURL(path);
@@ -203,6 +206,10 @@ test.describe("navegação no computador", () => {
 
     const main = await page.getByRole("main").boundingBox();
     expect(main!.x).toBeGreaterThanOrEqual(260);
+    await expect(mainNav(page).getByText("kairo")).toBeVisible();
+    await expect(
+      mainNav(page).getByRole("button", { name: "Sair" }),
+    ).toBeVisible();
   });
 
   test("o aviso sem internet não cobre a barra lateral", async ({

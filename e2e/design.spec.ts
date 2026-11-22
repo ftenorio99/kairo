@@ -182,6 +182,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         "Notificações",
         "Lembretes",
         "Tokens de API",
+        "Conta",
       ]) {
         await expect(page.getByRole("heading", { level: 2, name })).toHaveCSS(
           "font-weight",
@@ -189,13 +190,18 @@ for (const colorScheme of ["light", "dark"] as const) {
         );
       }
 
-      // As seções 2 a 4 têm o fio em --border em cima, a 32 px da anterior.
+      // Espera o conteúdo em Suspense carregar antes de medir a distância entre seções.
+      await expect(
+        page.getByRole("button", { name: "Gerar token" }),
+      ).toBeVisible();
+
+      // As seções 2 a 5 têm o fio em --border em cima, a 32 px da anterior.
       const border =
         colorScheme === "light" ? "rgb(201, 201, 194)" : "rgb(61, 61, 58)";
       const sections = page.locator("main > section");
-      await expect(sections).toHaveCount(4);
+      await expect(sections).toHaveCount(5);
       await expect(sections.nth(0)).toHaveCSS("border-top-width", "0px");
-      for (const index of [1, 2, 3]) {
+      for (const index of [1, 2, 3, 4]) {
         const section = sections.nth(index);
         await expect(section).toHaveCSS("border-top-width", "1px");
         await expect(section).toHaveCSS("border-top-color", border);

@@ -21,9 +21,15 @@ describe("MonthView", () => {
   it("mostra o título, as 7 colunas e as semanas completas do mês", () => {
     render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY)} />);
 
-    expect(
-      screen.getByRole("heading", { level: 2, name: "novembro de 2026" }),
-    ).toBeInTheDocument();
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "novembro de 2026",
+    });
+    expect(heading).toHaveClass(
+      "text-3xl",
+      "font-extrabold",
+      "tracking-[-0.025em]",
+    );
     for (const weekday of [
       "seg.",
       "ter.",
@@ -131,27 +137,44 @@ describe("MonthView", () => {
     expect(empty.querySelectorAll("li")).toHaveLength(0);
   });
 
-  it("navega entre meses e leva à semana de hoje", () => {
+  it("navega entre meses e troca de visão preservando hoje", () => {
     render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY)} />);
 
     expect(link("Mês anterior")).toHaveAttribute("href", "/mes?dia=2026-10-01");
     expect(link("Este mês")).toHaveAttribute("href", "/mes");
     expect(link("Próximo mês")).toHaveAttribute("href", "/mes?dia=2026-12-01");
-    expect(link("Ver semana")).toHaveAttribute(
+
+    const switcher = screen.getByRole("navigation", {
+      name: "Visão da agenda",
+    });
+    expect(within(switcher).getByRole("link", { name: "Mês" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      within(switcher).getByRole("link", { name: "Semana" }),
+    ).toHaveAttribute("href", "/semana?dia=2026-11-10");
+    expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
       "href",
-      "/semana?dia=2026-11-10",
+      "/?dia=2026-11-10",
     );
   });
 
-  it("num mês sem hoje, 'Ver semana' leva à semana do dia 1", () => {
+  it("num mês sem hoje, 'Semana' e 'Dia' levam ao dia 1", () => {
     render(<MonthView agenda={someMonthAgenda("2027-02-10", TODAY)} />);
 
     expect(
-      screen.getByRole("heading", { level: 2, name: "fevereiro de 2027" }),
+      screen.getByRole("heading", { level: 1, name: "fevereiro de 2027" }),
     ).toBeInTheDocument();
-    expect(link("Ver semana")).toHaveAttribute(
+    const switcher = screen.getByRole("navigation", {
+      name: "Visão da agenda",
+    });
+    expect(
+      within(switcher).getByRole("link", { name: "Semana" }),
+    ).toHaveAttribute("href", "/semana?dia=2027-02-01");
+    expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
       "href",
-      "/semana?dia=2027-02-01",
+      "/?dia=2027-02-01",
     );
     expect(
       screen.queryByRole("link", { current: "date" }),

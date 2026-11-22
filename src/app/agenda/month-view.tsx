@@ -10,7 +10,8 @@ import type { AgendaDay, AgendaItem, MonthAgenda } from "@/lib/agenda/types";
 import { addMonths } from "@/lib/agenda/dates";
 import { cn } from "@/lib/utils";
 
-import { dayHref, monthHref, weekHref } from "./routes";
+import { AgendaViewSwitcher } from "./agenda-view-switcher";
+import { dayHref, monthHref } from "./routes";
 
 const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 
@@ -109,23 +110,26 @@ export function MonthView({ agenda }: { agenda: MonthAgenda }) {
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">
+        <h1 className="text-3xl font-extrabold tracking-[-0.025em]">
           {formatMonthTitle(month)}
-        </h2>
-        <nav aria-label="Navegar entre meses" className="flex flex-wrap gap-2">
-          <Link href={monthHref(addMonths(month, -1))} className={NAV_LINK}>
-            Mês anterior
-          </Link>
-          <Link href="/mes" className={NAV_LINK}>
-            Este mês
-          </Link>
-          <Link href={monthHref(addMonths(month, 1))} className={NAV_LINK}>
-            Próximo mês
-          </Link>
-          <Link href={weekHref(focus)} className={NAV_LINK}>
-            Ver semana
-          </Link>
-        </nav>
+        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <nav
+            aria-label="Navegar entre meses"
+            className="flex flex-wrap gap-2"
+          >
+            <Link href={monthHref(addMonths(month, -1))} className={NAV_LINK}>
+              Mês anterior
+            </Link>
+            <Link href="/mes" className={NAV_LINK}>
+              Este mês
+            </Link>
+            <Link href={monthHref(addMonths(month, 1))} className={NAV_LINK}>
+              Próximo mês
+            </Link>
+          </nav>
+          <AgendaViewSwitcher active="month" focusDate={focus} />
+        </div>
       </div>
 
       <div className="space-y-1">

@@ -45,7 +45,7 @@ test("mostra os itens do dia em ordem e atualiza o progresso ao concluir", async
 
   await page.goto(`/?dia=${day}`);
   await expect(
-    page.getByRole("heading", { level: 2, name: "ter., 12 de mai. de 2099" }),
+    page.getByRole("heading", { level: 1, name: "ter., 12 de mai. de 2099" }),
   ).toBeVisible();
 
   const texts = await dayItems(page).allInnerTexts();
@@ -99,7 +99,7 @@ test("um evento de 3 dias aparece em cada um dos 3 dias da semana", async ({
 
   await page.goto("/semana?dia=2099-05-20");
   await expect(
-    page.getByRole("heading", { level: 2, name: "18 a 24 de mai. de 2099" }),
+    page.getByRole("heading", { level: 1, name: "18 a 24 de mai. de 2099" }),
   ).toBeVisible();
   for (const day of [
     "qua., 20 de mai. de 2099",
@@ -139,7 +139,7 @@ test("o mês mostra os itens no dia certo e navega", async ({ page }) => {
 
   await page.goto("/mes?dia=2099-08-20");
   await expect(
-    page.getByRole("heading", { level: 2, name: "agosto de 2099" }),
+    page.getByRole("heading", { level: 1, name: "agosto de 2099" }),
   ).toBeVisible();
   const day = page.getByRole("link", { name: /^qua\., 5 de ago\. de 2099/ });
   await expect(day).toContainText(event);
@@ -149,10 +149,24 @@ test("o mês mostra os itens no dia certo e navega", async ({ page }) => {
   await expect(page).toHaveURL("/?dia=2099-08-05");
   await expect(dayItems(page).filter({ hasText: event })).toBeVisible();
 
+  // SPEC-112, CA5: alternar entre Dia, Semana e Mês pelo seletor preservando a data.
+  const switcher = page.getByRole("navigation", { name: "Visão da agenda" });
+  await expect(switcher.getByRole("link", { name: "Dia" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await switcher.getByRole("link", { name: "Mês" }).click();
+  await expect(page).toHaveURL("/mes?dia=2099-08-05");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Visão da agenda" })
+      .getByRole("link", { name: "Mês" }),
+  ).toHaveAttribute("aria-current", "page");
+
   await page.goto("/mes?dia=2099-08-20");
   await page.getByRole("link", { name: "Próximo mês", exact: true }).click();
   await expect(
-    page.getByRole("heading", { level: 2, name: "setembro de 2099" }),
+    page.getByRole("heading", { level: 1, name: "setembro de 2099" }),
   ).toBeVisible();
 });
 

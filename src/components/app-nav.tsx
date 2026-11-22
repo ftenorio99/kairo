@@ -30,7 +30,13 @@ export function AppNav() {
       aria-label="Principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-background pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-[260px] md:border-t-0 md:border-r md:pb-0"
     >
-      <ul className="grid grid-cols-7 gap-1 p-1 md:flex md:h-full md:flex-col md:p-3">
+      <ul className="grid grid-cols-6 gap-1 p-1 md:flex md:h-full md:flex-col md:p-3">
+        <li className="mb-1 hidden items-center gap-2 border-b border-border px-3 pb-3 md:flex">
+          <span aria-hidden="true" className="size-2 shrink-0 bg-brand" />
+          <span className="text-xl font-extrabold tracking-[-0.025em] text-foreground">
+            kairo
+          </span>
+        </li>
         {NAV_ITEMS.map(({ label, href, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
@@ -46,7 +52,7 @@ export function AppNav() {
             </li>
           );
         })}
-        <li className="md:mt-auto">
+        <li className="hidden md:mt-auto md:block">
           <SignOutButton
             className={cn(ITEM_CLASS, "h-auto border-0 bg-transparent")}
           >

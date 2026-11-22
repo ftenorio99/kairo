@@ -15,12 +15,31 @@ test("entra, vê a página inicial e sai", async ({ page }) => {
   await page.getByRole("button", { name: "Entrar" }).click();
 
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { name: "kairo" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^Hoje · / }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL("/login");
 
   // A sessão encerrada não vale mais: a página inicial volta a levar para o login.
   await page.goto("/");
+  await expect(page).toHaveURL("/login");
+});
+
+// SPEC-112, CA3: no celular, o botão Sair fica na seção Conta em /ajustes.
+test("no celular, sai pela seção Conta em /ajustes", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/login");
+  await page.getByLabel("E-mail").fill(E2E_USER.email);
+  await page.getByLabel("Senha").fill(E2E_USER.password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL("/");
+
+  await page.goto("/ajustes");
+  await page
+    .getByRole("region", { name: "Conta" })
+    .getByRole("button", { name: "Sair" })
+    .click();
   await expect(page).toHaveURL("/login");
 });

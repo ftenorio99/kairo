@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { getDayAgenda } from "@/app/actions/agenda";
 import { getReminderSettings } from "@/app/actions/reminders";
 
-import { AppHeader } from "@/app/agenda/app-header";
 import { DayView } from "@/app/agenda/day-view";
 import { DAY_PARAM } from "@/app/agenda/routes";
 
@@ -13,7 +12,6 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
-      <AppHeader />
       {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
       <Suspense
         fallback={<p className="text-muted-foreground">Carregando o dia…</p>}

@@ -8,7 +8,8 @@ import type { WeekAgenda } from "@/lib/agenda/types";
 import { formatDue } from "@/lib/tasks/format";
 
 import { AgendaList, Progress } from "./agenda-list";
-import { dayHref, monthHref, weekHref } from "./routes";
+import { AgendaViewSwitcher } from "./agenda-view-switcher";
+import { dayHref, weekHref } from "./routes";
 
 const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 
@@ -22,29 +23,26 @@ export function WeekView({ agenda }: { agenda: WeekAgenda }) {
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">
+        <h1 className="text-3xl font-extrabold tracking-[-0.025em]">
           {formatWeekTitle(start, today)}
-        </h2>
-        <nav
-          aria-label="Navegar entre semanas"
-          className="flex flex-wrap gap-2"
-        >
-          <Link href={weekHref(addDays(start, -7))} className={NAV_LINK}>
-            Semana anterior
-          </Link>
-          <Link href="/semana" className={NAV_LINK}>
-            Esta semana
-          </Link>
-          <Link href={weekHref(addDays(start, 7))} className={NAV_LINK}>
-            Próxima semana
-          </Link>
-          <Link href={dayHref(focus)} className={NAV_LINK}>
-            Ver dia
-          </Link>
-          <Link href={monthHref(focus)} className={NAV_LINK}>
-            Ver mês
-          </Link>
-        </nav>
+        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <nav
+            aria-label="Navegar entre semanas"
+            className="flex flex-wrap gap-2"
+          >
+            <Link href={weekHref(addDays(start, -7))} className={NAV_LINK}>
+              Semana anterior
+            </Link>
+            <Link href="/semana" className={NAV_LINK}>
+              Esta semana
+            </Link>
+            <Link href={weekHref(addDays(start, 7))} className={NAV_LINK}>
+              Próxima semana
+            </Link>
+          </nav>
+          <AgendaViewSwitcher active="week" focusDate={focus} />
+        </div>
       </div>
 
       {days.map((day) => {
