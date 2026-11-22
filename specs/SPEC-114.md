@@ -1,7 +1,7 @@
 # SPEC-114: Refinar espaçamento geral, captura rápida, painel de detalhes e visão Semana/Mês
 
 **Issue:** #114 · **PRD:** F4, F6, F8, F13 · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-21
+**Status:** aprovada · **Atualizada em:** 2026-11-21
 
 ## Contexto
 
@@ -106,3 +106,4 @@ nenhum
 ## Histórico
 
 - 2026-11-21: criação.
+- 2026-11-21: aprovada.
