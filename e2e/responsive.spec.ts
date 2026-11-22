@@ -17,6 +17,8 @@ const SCREENS: ReadonlyArray<{ path: string; heading: string | RegExp }> = [
   { path: "/eventos", heading: "Eventos" },
   // SPEC-72, CA8: a busca, com resultados dos itens de exemplo.
   { path: "/busca?q=responsiv", heading: "Buscar" },
+  // SPEC-112, CA7: /ajustes também entra na checagem de rolagem horizontal em 360 px e 1280 px.
+  { path: "/ajustes", heading: "Ajustes" },
 ];
 
 function mainNav(page: Page) {

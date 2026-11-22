@@ -51,6 +51,13 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.goto(path);
         await page.waitForLoadState("networkidle");
         expect(await offenders(page), path).toEqual([]);
+        // SPEC-112, CA4: as visões da agenda têm um único h1 em peso 800 com tracking negativo.
+        if (["/", "/semana", "/mes"].includes(path)) {
+          const h1 = page.getByRole("heading", { level: 1 });
+          await expect(h1).toHaveCount(1);
+          await expect(h1).toHaveCSS("font-weight", "800");
+          await expect(h1).toHaveCSS("letter-spacing", /^-/);
+        }
       }
     });
 
