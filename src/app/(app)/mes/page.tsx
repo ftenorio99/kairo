@@ -19,7 +19,7 @@ export default function MonthPage({
   searchParams: SearchParams;
 }) {
   return (
-    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
+    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 px-4 py-5 md:px-8 md:py-8">
       {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
       <Suspense
         fallback={<p className="text-muted-foreground">Carregando o mês…</p>}

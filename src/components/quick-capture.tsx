@@ -164,7 +164,7 @@ export function QuickCapture() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="mx-auto w-full max-w-[840px] space-y-1 px-4 pt-4"
+      className="mx-auto w-full max-w-[840px] space-y-1 px-4 pt-4 pb-0 md:px-8 md:pt-6"
     >
       <div className="flex gap-2">
         <Input
@@ -184,9 +184,9 @@ export function QuickCapture() {
           }}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          // Sem contorno até receber o cursor, para anotar em sequência (docs/design.md, F13).
-          // O foco e o erro continuam com o contorno do Input.
-          className="h-9 border-transparent"
+          // Sem contorno lateral/superior em repouso, com fio inferior discreto (SPEC-114).
+          // O foco e o erro continuam com o contorno completo do Input.
+          className="h-9 border-transparent border-b-border"
         />
         <Button type="submit" disabled={isPending} className="h-9">
           {interpreting ? "Interpretando…" : "Adicionar"}

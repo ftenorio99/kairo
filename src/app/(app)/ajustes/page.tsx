@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 // por um fio em --border, a cor padrão das bordas (docs/design.md, "Espaçamento"; SPEC-95).
 export default function SettingsPage() {
   return (
-    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-8 p-4">
+    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-8 px-4 py-5 md:px-8 md:py-8">
       <header>
         <h1 className="text-3xl font-extrabold tracking-[-0.025em]">Ajustes</h1>
       </header>

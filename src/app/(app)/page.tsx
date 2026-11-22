@@ -11,7 +11,7 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 // Tela inicial: a visão do dia (F4, SPEC-17). ?dia=AAAA-MM-DD escolhe o dia.
 export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
+    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 px-4 pt-3 pb-5 md:px-8 md:pt-4 md:pb-8">
       {/* A leitura depende da sessão, então fica fora do shell estático (cacheComponents). */}
       <Suspense
         fallback={<p className="text-muted-foreground">Carregando o dia…</p>}

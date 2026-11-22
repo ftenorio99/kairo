@@ -17,7 +17,7 @@ const SCREENS: ReadonlyArray<{ path: string; heading: string | RegExp }> = [
   { path: "/eventos", heading: "Eventos" },
   // SPEC-72, CA8: a busca, com resultados dos itens de exemplo.
   { path: "/busca?q=responsiv", heading: "Buscar" },
-  // SPEC-112, CA7: /ajustes também entra na checagem de rolagem horizontal em 360 px e 1280 px.
+  // SPEC-112, CA7 + SPEC-114, CA2: /ajustes também entra na checagem de padding responsivo e rolagem.
   { path: "/ajustes", heading: "Ajustes" },
 ];
 
@@ -66,6 +66,16 @@ for (const [name, viewport] of [
           page.getByRole("heading", { level: 1, name: screen.heading }),
         ).toBeVisible();
         await expect(mainNav(page)).toBeVisible();
+        // SPEC-114, CA2: padding horizontal de 16 px no celular e 32 px no computador.
+        const expectedPadding = viewport === MOBILE ? "16px" : "32px";
+        await expect(page.getByRole("main")).toHaveCSS(
+          "padding-left",
+          expectedPadding,
+        );
+        await expect(page.getByRole("main")).toHaveCSS(
+          "padding-right",
+          expectedPadding,
+        );
         await expectNoHorizontalScroll(page);
       }
     });
@@ -272,6 +282,9 @@ for (const [name, viewport] of [
         expect(box.y + box.height).toBeCloseTo(viewport.height, 0);
       }
       await expectNoHorizontalScroll(page);
+      // SPEC-114, CA4: botão explícito Fechar no cabeçalho do Sheet.
+      await dialog.getByRole("button", { name: "Fechar" }).click();
+      await expect(dialog).toHaveCount(0);
     });
   });
 }

@@ -47,13 +47,16 @@ export function WeekView({ agenda }: { agenda: WeekAgenda }) {
 
       {days.map((day) => {
         const label = formatDue(day.date, null, today)!;
+        const empty = day.items.length === 0;
         return (
           <section
             key={day.date}
             aria-label={label}
-            // Hoje ganha o fio em --rule à esquerda (SPEC-93, CA4).
+            // Hoje ganha o fio em --rule à esquerda (SPEC-93, CA4). Dias vazios ficam mais
+            // compactos para reduzir a rolagem vertical (SPEC-114, CA5).
             className={cn(
-              "space-y-2 border-t pt-4",
+              "border-t",
+              empty ? "space-y-1 pt-3" : "space-y-2 pt-4",
               day.date === today && "border-l border-l-rule pl-3",
             )}
           >
@@ -69,7 +72,11 @@ export function WeekView({ agenda }: { agenda: WeekAgenda }) {
               )}
             </h3>
             <Progress progress={day.progress} />
-            <AgendaList items={day.items} empty="Nada." />
+            {empty ? (
+              <p className="text-xs text-muted-foreground">Nada.</p>
+            ) : (
+              <AgendaList items={day.items} empty="" />
+            )}
           </section>
         );
       })}

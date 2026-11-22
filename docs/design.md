@@ -159,7 +159,7 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 - Fundo transparente, contorno de 1 px em `--input`, sem sombra interna.
 - **Foco:** contorno em `--ring` e o `outline` de foco.
 - **Erro:** contorno em `--destructive` e a mensagem em texto `--destructive` abaixo do campo.
-- **Captura rápida (F13):** sem contorno visível até receber o cursor, para anotar em sequência sem quebra visual.
+- **Captura rápida (F13):** sem contorno lateral nem superior em repouso, com fio inferior discreto em `--border`, ganhando contorno completo ao receber foco ou erro.
 - **Confirmação da captura (F14):** o bloco que mostra a frase interpretada tem fundo `--card` e fio de 1 px em `--rule`, por ser um elemento de destaque. O tipo vem em peso 500, e a data e a hora em `font-mono`.
 
 ### Cartões de tarefa e itens da agenda
@@ -178,8 +178,8 @@ Componente `Sheet` (`src/components/ui/sheet.tsx`), sobre o `Drawer` do Base UI.
 - **Computador (768 px ou mais):** ancorado à direita, com 380 a 440 px e altura total, e contorno de 1 px em `--rule` à esquerda.
 - **Celular:** folha presa à base, com a largura toda, até 90% da altura, contorno em `--rule` em cima e respeitando `safe-area-inset-bottom`. Arrastar para baixo fecha.
 - Fundo `--popover` e véu `rgba(18, 18, 18, 0.4)`, sem sombra, sem desfoque e sem cantos.
-- Título do painel em peso 700. Ele é o nome acessível do `dialog` ("Editar tarefa", "Nova tarefa", "Editar evento", "Novo evento").
-- Esc, o clique no véu e "Cancelar" fecham sem salvar, e o foco volta ao botão que abriu o painel.
+- Título do painel em peso 700, separado do formulário por fio inferior em `--border`, com botão explícito `Fechar` (`×`) à direita. Ele é o nome acessível do `dialog` ("Editar tarefa", "Nova tarefa", "Editar evento", "Novo evento").
+- Esc, o clique no véu, "Fechar" (`×`) e "Cancelar" fecham sem salvar, e o foco volta ao botão que abriu o painel.
 
 ### Navegação
 
@@ -206,3 +206,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-10: navegação com fio em `--rule`, login com os campos base e títulos e fios dos Ajustes (issue #95, [SPEC-95](../specs/SPEC-95.md)).
 - 2026-11-21: barra inferior mobile com 6 itens, marca `kairo` na sidebar, `<h1>` unificado na agenda e seletor `Dia | Semana | Mês` (issue #112, [SPEC-112](../specs/SPEC-112.md)).
 - 2026-11-21: padronização dos cartões de evento com reveal no hover/foco, agenda responsiva sem coluna vazia em Atrasadas e gerenciamento de listas discreto no `Sheet` (issue #113, [SPEC-113](../specs/SPEC-113.md)).
+- 2026-11-21: padding responsivo das telas no desktop, fio inferior na captura rápida, cabeçalho com botão fechar no `Sheet` e densidade de Semana/Mês (issue #114, [SPEC-114](../specs/SPEC-114.md)).

@@ -51,7 +51,7 @@ function DayCell({
         // Fios só à direita e embaixo de cada célula; a grade tem o de cima e o da esquerda,
         // e nada dobra entre vizinhas (SPEC-93, CA5). Hoje ganha contorno em --rule por
         // dentro, sem mudar o tamanho da célula (CA4).
-        "flex h-full min-h-16 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b p-1 text-left hover:bg-accent md:min-h-24",
+        "flex h-full min-h-16 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b p-1.5 text-left hover:bg-accent md:min-h-28",
         outside && "text-muted-foreground opacity-60",
         isToday && "outline-1 -outline-offset-1 outline-rule outline-solid",
       )}
