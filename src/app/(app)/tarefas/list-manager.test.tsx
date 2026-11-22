@@ -116,6 +116,14 @@ describe("ListManager", () => {
     render(<ListManager lists={[CASA]} />);
     await openPanel();
 
+    for (const label of ["Renomear", "Excluir"]) {
+      const button = screen.getByRole("button", { name: label });
+      expect(button).toHaveAttribute("aria-label", label);
+      expect(button).toHaveAttribute("title", label);
+      expect(button).toHaveTextContent("");
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+
     click("Renomear");
     const field = screen.getByLabelText("Nome da lista");
     expect(field).toHaveValue("Casa");

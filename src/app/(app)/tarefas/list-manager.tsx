@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 
@@ -243,7 +244,9 @@ function ListRow({
             <>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
+                aria-label="Renomear"
+                title="Renomear"
                 onClick={() => {
                   setError(null);
                   setName(list.name);
@@ -251,15 +254,17 @@ function ListRow({
                 }}
                 disabled={isPending}
               >
-                Renomear
+                <Pencil aria-hidden="true" className="size-4" />
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
+                aria-label="Excluir"
+                title="Excluir"
                 onClick={askDelete}
                 disabled={isPending}
               >
-                Excluir
+                <Trash2 aria-hidden="true" className="size-4" />
               </Button>
             </>
           )}

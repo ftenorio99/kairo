@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import { Pencil, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 
 import { EventForm, SAVE_ERROR } from "@/app/(app)/eventos/event-form";
@@ -182,7 +183,9 @@ export function EventAgendaItem({
               <Button
                 ref={editRef}
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
+                aria-label="Editar"
+                title="Editar"
                 onClick={() =>
                   recurring
                     ? setMode({ name: "ask", action: "edit" })
@@ -190,11 +193,13 @@ export function EventAgendaItem({
                 }
                 disabled={isPending}
               >
-                Editar
+                <Pencil aria-hidden="true" className="size-4" />
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
+                aria-label="Excluir"
+                title="Excluir"
                 onClick={() =>
                   setMode(
                     recurring
@@ -204,7 +209,7 @@ export function EventAgendaItem({
                 }
                 disabled={isPending}
               >
-                Excluir
+                <Trash2 aria-hidden="true" className="size-4" />
               </Button>
             </div>
           )}
