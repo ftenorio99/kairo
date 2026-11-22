@@ -1,7 +1,7 @@
 # SPEC-112: Unificar cabeçalhos da agenda, barra de navegação mobile e seletor Dia/Semana/Mês
 
 **Issue:** #112 · **PRD:** F4, F6, F8 · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-21
+**Status:** aprovada · **Atualizada em:** 2026-11-21
 
 ## Contexto
 
@@ -104,3 +104,4 @@ nenhum
 ## Histórico
 
 - 2026-11-21: criação.
+- 2026-11-21: aprovada.
