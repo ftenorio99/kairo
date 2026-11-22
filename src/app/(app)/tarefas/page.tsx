@@ -27,7 +27,7 @@ export default function TasksPage({
   searchParams: SearchParams;
 }) {
   return (
-    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 p-4">
+    <main className="mx-auto w-full max-w-[840px] flex-1 space-y-6 px-4 py-5 md:px-8 md:py-8">
       <header>
         <h1 className="text-3xl font-extrabold tracking-[-0.025em]">Tarefas</h1>
       </header>

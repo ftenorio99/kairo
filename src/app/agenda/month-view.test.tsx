@@ -76,7 +76,7 @@ describe("MonthView", () => {
       "border-l",
     );
     const day = cell("qua., 11 de nov.");
-    expect(day).toHaveClass("border-r", "border-b");
+    expect(day).toHaveClass("border-r", "border-b", "p-1.5", "md:min-h-28");
     expect(day.className).not.toMatch(/(^|\s)border(\s|$)/);
   });
 

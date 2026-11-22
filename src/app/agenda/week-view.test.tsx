@@ -68,7 +68,10 @@ describe("WeekView", () => {
 
     const tuesday = screen.getByRole("region", { name: "ter., 10 de nov." });
     expect(within(tuesday).getByText("Hoje")).toBeInTheDocument();
-    expect(within(tuesday).getByText("Nada.")).toBeInTheDocument();
+    expect(within(tuesday).getByText("Nada.")).toHaveClass(
+      "text-xs",
+      "text-muted-foreground",
+    );
     expect(screen.getAllByText("Viagem")).toHaveLength(3);
   });
 

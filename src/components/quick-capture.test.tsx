@@ -269,16 +269,19 @@ describe("QuickCapture", () => {
 
 // SPEC curta da #94: a captura segue a identidade de folha de dados do docs/design.md.
 describe("QuickCapture no visual de folha de dados", () => {
-  // CA1: sem contorno em repouso; o foco e o erro mantêm o contorno do Input.
-  it("o campo não tem contorno até receber o cursor", () => {
+  // CA1 (SPEC-94 + SPEC-114): sem contorno lateral/superior em repouso, com fio inferior
+  // discreto e padding alinhado ao <main>.
+  it("o campo tem fio inferior discreto em repouso e contorno completo no foco", () => {
     render(<QuickCapture />);
 
     expect(field()).toHaveClass(
       "border-transparent",
+      "border-b-border",
       "focus-visible:border-ring",
       "aria-invalid:border-destructive",
     );
     expect(field()).not.toHaveClass("border-input");
+    expect(field().closest("form")).toHaveClass("px-4", "md:px-8");
   });
 
   // CA2: o bloco de confirmação tem o fio em --rule, e a data e a hora vêm em mono.

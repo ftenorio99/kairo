@@ -2,7 +2,10 @@
 
 import { Drawer } from "@base-ui/react/drawer";
 import { cn } from "cn";
+import { X } from "lucide-react";
 import { useSyncExternalStore, type ReactNode, type RefObject } from "react";
+
+import { Button } from "@/components/ui/button";
 
 // A partir de 768 px (`md`) o painel fica à direita; abaixo, vira folha presa à base.
 const WIDE_QUERY = "(min-width: 768px)";
@@ -62,10 +65,24 @@ export function Sheet({
               "md:[transform:translateX(var(--drawer-swipe-movement-x))] md:data-ending-style:[transform:translateX(100%)] md:data-starting-style:[transform:translateX(100%)]",
             )}
           >
-            <Drawer.Content className="space-y-4 p-4">
-              <Drawer.Title className="text-lg font-bold tracking-tight">
-                {title}
-              </Drawer.Title>
+            <Drawer.Content className="space-y-4 p-4 md:p-6">
+              <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+                <Drawer.Title className="text-lg font-bold tracking-tight">
+                  {title}
+                </Drawer.Title>
+                <Drawer.Close
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Fechar"
+                    />
+                  }
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </Drawer.Close>
+              </div>
               {children}
             </Drawer.Content>
           </Drawer.Popup>
