@@ -1,7 +1,7 @@
 # SPEC-113: Padronizar cartões de evento/agenda e reduzir ruído visual em Tarefas
 
 **Issue:** #113 · **PRD:** F2, F3, F4, F11 · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-21
+**Status:** aprovada · **Atualizada em:** 2026-11-21
 
 ## Contexto
 
@@ -100,3 +100,4 @@ nenhum
 ## Histórico
 
 - 2026-11-21: criação.
+- 2026-11-21: aprovada.
