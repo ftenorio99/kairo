@@ -451,9 +451,20 @@ describe("AgendaItem (SPEC-93)", () => {
       "[@media(hover:hover)]:group-focus-within:opacity-100",
     );
 
+    for (const label of ["Editar", "Excluir"]) {
+      const button = screen.getByRole("button", { name: label });
+      expect(button).toHaveAttribute("aria-label", label);
+      expect(button).toHaveAttribute("title", label);
+      expect(button).toHaveTextContent("");
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+
     click("Excluir");
     const confirmActions = item.querySelector('[data-slot="event-actions"]');
     expect(confirmActions).not.toHaveClass("[@media(hover:hover)]:opacity-0");
+    expect(
+      screen.getByRole("button", { name: "Confirmar exclusão" }),
+    ).toHaveTextContent("Confirmar exclusão");
   });
 
   it("SPEC-113 CA2: tarefa atrasada não renderiza coluna de horário", () => {

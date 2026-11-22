@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import { Pencil, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 
 import { deleteEvent } from "@/app/actions/events";
@@ -109,22 +110,26 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
             <Button
               ref={editRef}
               variant="ghost"
-              size="sm"
+              size="icon-sm"
+              aria-label="Editar"
+              title="Editar"
               onClick={() => {
                 setError(null);
                 setMode("edit");
               }}
               disabled={isPending}
             >
-              Editar
+              <Pencil aria-hidden="true" className="size-4" />
             </Button>
             <Button
               variant="ghost"
-              size="sm"
+              size="icon-sm"
+              aria-label="Excluir"
+              title="Excluir"
               onClick={() => setMode("confirm-delete")}
               disabled={isPending}
             >
-              Excluir
+              <Trash2 aria-hidden="true" className="size-4" />
             </Button>
           </>
         )}

@@ -95,6 +95,14 @@ describe("TaskItem", () => {
     expect(screen.getByText(TASK.title)).toBeInTheDocument();
     expect(screen.getByText("Pelo aplicativo do banco")).toBeInTheDocument();
     expect(screen.getByText("sex., 13 de nov., 09:30")).toBeInTheDocument();
+
+    for (const label of ["Editar", "Excluir"]) {
+      const button = screen.getByRole("button", { name: label });
+      expect(button).toHaveAttribute("aria-label", label);
+      expect(button).toHaveAttribute("title", label);
+      expect(button).toHaveTextContent("");
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
   });
 
   it("conclui uma tarefa aberta pela caixa de seleção", async () => {

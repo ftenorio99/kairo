@@ -78,6 +78,14 @@ describe("EventItem", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Rua A, 10")).toBeInTheDocument();
     expect(screen.getByText("Levar exames")).toBeInTheDocument();
+
+    for (const label of ["Editar", "Excluir"]) {
+      const button = screen.getByRole("button", { name: label });
+      expect(button).toHaveAttribute("aria-label", label);
+      expect(button).toHaveAttribute("title", label);
+      expect(button).toHaveTextContent("");
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
   });
 
   it("'Editar' abre o formulário preenchido e 'Salvar' volta à leitura", async () => {
