@@ -63,7 +63,16 @@ describe("EventItem", () => {
   it("mostra o título, o período, o local e a descrição", () => {
     renderItem();
 
-    expect(screen.getByText("Dentista")).toBeInTheDocument();
+    expect(screen.getByText("Dentista")).toHaveClass("font-medium");
+    expect(screen.getByRole("listitem")).toHaveClass("group");
+    const actions = screen
+      .getByRole("listitem")
+      .querySelector('[data-slot="event-actions"]');
+    expect(actions).toHaveClass(
+      "[@media(hover:hover)]:opacity-0",
+      "[@media(hover:hover)]:group-hover:opacity-100",
+      "[@media(hover:hover)]:group-focus-within:opacity-100",
+    );
     expect(
       screen.getByText("sex., 13 de nov., 09:00–10:00"),
     ).toBeInTheDocument();

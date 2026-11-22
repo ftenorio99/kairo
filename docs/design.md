@@ -168,7 +168,7 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 - Disposição em linha: checkbox, título, chips (data, lista, prioridade); o horário vem antes do título, em `font-mono`.
 - No hover, revela as ações rápidas de excluir e reagendar. Com mouse, as ações aparecem no hover e no foco do teclado dentro do item; em telas de toque, ficam sempre visíveis.
 - **Data de vencimento:** chip com a data e a hora em `font-mono`. Hoje e atrasada usam o chip de data urgente, com o texto "Hoje" ou "Atrasada", para não depender só da cor.
-- **Agenda (dia, semana e atrasadas):** o horário fica numa coluna fixa de 12 caracteres, em `font-mono` com `tabular-nums`, seguida da coluna da caixa (vazia nos eventos) e do conteúdo, para todos os títulos começarem na mesma posição. Um rótulo maior que a coluna quebra dentro dela.
+- **Agenda (dia, semana e atrasadas):** no computador (`768 px` ou mais), o horário fica numa coluna fixa de 12 caracteres, em `font-mono` com `tabular-nums`, seguida da coluna da caixa (vazia nos eventos) e do conteúdo, para todos os títulos começarem na mesma posição. No celular, o horário aparece acima do título para não espremer o texto. Na seção **Atrasadas**, a coluna de horário não é renderizada porque a data já vai no chip "Atrasada". Os cartões de evento seguem o mesmo layout horizontal e reveal de ações no hover/foco/toque dos cartões de tarefa.
 - **Dia de hoje:** na semana, fio de 1 px em `--rule` à esquerda da seção; no mês, contorno de 1 px em `--rule` por dentro da célula e o número em peso 700, sem fundo tingido. A grade do mês tem fios só à direita e embaixo de cada célula, sem fio duplo.
 
 ### Painel de detalhes
@@ -205,3 +205,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-10: captura rápida sem contorno em repouso, bloco de confirmação e títulos da busca (issue #94).
 - 2026-11-10: navegação com fio em `--rule`, login com os campos base e títulos e fios dos Ajustes (issue #95, [SPEC-95](../specs/SPEC-95.md)).
 - 2026-11-21: barra inferior mobile com 6 itens, marca `kairo` na sidebar, `<h1>` unificado na agenda e seletor `Dia | Semana | Mês` (issue #112, [SPEC-112](../specs/SPEC-112.md)).
+- 2026-11-21: padronização dos cartões de evento com reveal no hover/foco, agenda responsiva sem coluna vazia em Atrasadas e gerenciamento de listas discreto no `Sheet` (issue #113, [SPEC-113](../specs/SPEC-113.md)).

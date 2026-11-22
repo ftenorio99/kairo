@@ -52,22 +52,34 @@ describe("orphanMessage", () => {
   });
 });
 
+async function openPanel() {
+  click("Gerenciar listas");
+  return screen.findByRole("dialog", { name: "Gerenciar listas" });
+}
+
 describe("ListManager", () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
 
-  it("fica num details fechado, com a mensagem de vazio sem listas", () => {
+  it("começa fechado num botão discreto e abre o painel com a mensagem de vazio sem listas", async () => {
     render(<ListManager lists={[]} />);
 
-    const details = screen.getByText("Gerenciar listas").closest("details");
-    expect(details).not.toHaveAttribute("open");
+    expect(
+      screen.getByRole("button", { name: "Gerenciar listas" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Gerenciar listas" }),
+    ).not.toBeInTheDocument();
+
+    await openPanel();
     expect(screen.getByText("Nenhuma lista criada.")).toBeInTheDocument();
   });
 
   it("cria uma lista e limpa o campo", async () => {
     create.mockResolvedValue({ ok: true, data: CASA });
     render(<ListManager lists={[]} />);
+    await openPanel();
 
     fireEvent.change(screen.getByLabelText("Nova lista"), {
       target: { value: "Casa" },
@@ -86,6 +98,7 @@ describe("ListManager", () => {
       errors: { name: ["Já existe uma lista com esse nome."] },
     });
     render(<ListManager lists={[CASA]} />);
+    await openPanel();
 
     const field = screen.getByLabelText("Nova lista");
     fireEvent.change(field, { target: { value: "casa" } });
@@ -101,6 +114,7 @@ describe("ListManager", () => {
   it("renomeia no próprio item e volta à leitura", async () => {
     rename.mockResolvedValue({ ok: true, data: { ...CASA, name: "Lar" } });
     render(<ListManager lists={[CASA]} />);
+    await openPanel();
 
     click("Renomear");
     const field = screen.getByLabelText("Nome da lista");
@@ -116,8 +130,9 @@ describe("ListManager", () => {
     );
   });
 
-  it("cancelar a renomeação não chama a action", () => {
+  it("cancelar a renomeação não chama a action", async () => {
     render(<ListManager lists={[CASA]} />);
+    await openPanel();
 
     click("Renomear");
     click("Cancelar");
@@ -130,6 +145,7 @@ describe("ListManager", () => {
     count.mockResolvedValue({ ok: true, data: 2 });
     remove.mockResolvedValue({ ok: true, data: CASA });
     render(<ListManager lists={[CASA]} />);
+    await openPanel();
 
     click("Excluir");
 
@@ -149,6 +165,7 @@ describe("ListManager", () => {
     count.mockResolvedValue({ ok: true, data: 0 });
     remove.mockResolvedValue({ ok: true, data: CASA });
     render(<ListManager lists={[CASA]} activeListId="l1" />);
+    await openPanel();
 
     click("Excluir");
     await screen.findByText("Nenhuma tarefa vai ficar sem lista.");
@@ -160,6 +177,7 @@ describe("ListManager", () => {
   it("cancelar a exclusão não chama deleteList", async () => {
     count.mockResolvedValue({ ok: true, data: 1 });
     render(<ListManager lists={[CASA]} />);
+    await openPanel();
 
     click("Excluir");
     await screen.findByText("1 tarefa vai ficar sem lista.");
@@ -177,6 +195,7 @@ describe("ListManager", () => {
       errors: { id: ["Lista não encontrada."] },
     });
     render(<ListManager lists={[CASA]} />);
+    await openPanel();
 
     click("Excluir");
 
@@ -188,6 +207,7 @@ describe("ListManager", () => {
   it("mostra o erro genérico quando a action lança", async () => {
     count.mockRejectedValue(new Error("rede"));
     render(<ListManager lists={[CASA]} />);
+    await openPanel();
 
     click("Excluir");
 

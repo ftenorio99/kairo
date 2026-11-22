@@ -61,26 +61,37 @@ export function openTask(page: Page, title: string) {
   return openTasks(page).getByRole("listitem").filter({ hasText: title });
 }
 
-// A gestão de listas fica num <details> "Gerenciar listas"; abre se estiver fechado.
+// A gestão de listas abre no painel "Gerenciar listas" (SPEC-113).
 export function listManager(page: Page) {
-  return page.locator("details").filter({
-    has: page.locator("summary", { hasText: "Gerenciar listas" }),
-  });
+  return page.getByRole("dialog", { name: "Gerenciar listas" });
 }
 
-async function openListManager(page: Page) {
+export async function openListManager(page: Page) {
   const manager = listManager(page);
-  if ((await manager.getAttribute("open")) === null) {
-    await manager.locator("summary").click();
+  if ((await manager.count()) === 0) {
+    await page.getByRole("button", { name: "Gerenciar listas" }).click();
+    await expect(manager).toBeVisible();
   }
   return manager;
 }
 
-// Cria uma lista pela gestão de listas e espera ela aparecer no filtro.
+export async function closeListManager(page: Page) {
+  const manager = listManager(page);
+  if ((await manager.count()) > 0) {
+    await page.keyboard.press("Escape");
+    await expect(manager).toHaveCount(0);
+  }
+}
+
+// Cria uma lista pela gestão de listas, fecha o painel e espera ela aparecer no filtro.
 export async function createList(page: Page, name: string) {
   const manager = await openListManager(page);
   await manager.getByLabel("Nova lista").fill(name);
   await manager.getByRole("button", { name: "Criar lista" }).click();
+  await expect(
+    manager.getByRole("listitem").filter({ hasText: name }),
+  ).toBeVisible();
+  await closeListManager(page);
   await expect(listFilterLink(page, name)).toBeVisible();
 }
 

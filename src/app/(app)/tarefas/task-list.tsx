@@ -33,18 +33,22 @@ export function TaskList({
 }: TaskListProps) {
   return (
     <div className="space-y-8">
-      <ListFilter lists={lists} activeListId={activeListId} />
-      <ListManager lists={lists} activeListId={activeListId} />
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ListFilter lists={lists} activeListId={activeListId} />
+          <ListManager lists={lists} activeListId={activeListId} />
+        </div>
 
-      {/* A key recria o formulário ao trocar de filtro, para a lista padrão acompanhar. */}
-      <NewTask
-        key={activeListId ?? String(activeListId)}
-        lists={lists}
-        defaultListId={
-          activeListId === INBOX_PARAM ? null : (activeListId ?? null)
-        }
-        allDayTime={allDayTime}
-      />
+        {/* A key recria o formulário ao trocar de filtro, para a lista padrão acompanhar. */}
+        <NewTask
+          key={activeListId ?? String(activeListId)}
+          lists={lists}
+          defaultListId={
+            activeListId === INBOX_PARAM ? null : (activeListId ?? null)
+          }
+          allDayTime={allDayTime}
+        />
+      </div>
 
       <section aria-label="Tarefas abertas">
         {open.length > 0 ? (

@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Sheet } from "@/components/ui/sheet";
 import type { TaskList } from "@/lib/lists/types";
 import type { ActionResult } from "@/lib/tasks/types";
 
@@ -278,25 +279,38 @@ function ListRow({
   );
 }
 
-// Criar, renomear e excluir listas (F11), recolhido por padrão por ser uma ação rara.
+// Criar, renomear e excluir listas (F11, SPEC-113): botão discreto que abre no painel.
 export function ListManager({ lists, activeListId }: ListManagerProps) {
+  const [open, setOpen] = useState(false);
+
   return (
-    <details className="space-y-3">
-      <summary className="cursor-pointer border-y border-border bg-muted px-3 py-2 font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring">
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => setOpen(true)}
+      >
         Gerenciar listas
-      </summary>
-      <div className="mt-3 space-y-3">
-        <NewListForm />
-        {lists.length > 0 ? (
-          <ul className="space-y-2">
-            {lists.map((list) => (
-              <ListRow key={list.id} list={list} activeListId={activeListId} />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">Nenhuma lista criada.</p>
-        )}
-      </div>
-    </details>
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen} title="Gerenciar listas">
+        <div className="space-y-4">
+          <NewListForm />
+          {lists.length > 0 ? (
+            <ul className="space-y-2">
+              {lists.map((list) => (
+                <ListRow
+                  key={list.id}
+                  list={list}
+                  activeListId={activeListId}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">Nenhuma lista criada.</p>
+          )}
+        </div>
+      </Sheet>
+    </>
   );
 }

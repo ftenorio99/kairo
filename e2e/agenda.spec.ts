@@ -77,6 +77,7 @@ test("uma tarefa aberta de ontem aparece nas atrasadas de hoje e não em outro d
   await page.goto("/");
   const overdue = page.getByRole("region", { name: "Atrasadas" });
   await expect(overdue.getByText(title)).toBeVisible();
+  await expect(overdue.locator('[data-slot="time-cell"]')).toHaveCount(0);
   await expect(
     overdue.getByRole("heading", { name: /^Atrasadas \(\d+\)$/ }),
   ).toBeVisible();
@@ -204,6 +205,16 @@ test.describe("em 360 px de largura", () => {
 
     await page.goto("/?dia=2099-06-02");
     await expect(page.getByText(title)).toBeVisible();
+    // SPEC-113, CA3: em 360 px o horário fica acima do título (mesma coluna, y menor).
+    const row = page
+      .getByRole("region", { name: "Itens do dia" })
+      .getByRole("listitem")
+      .filter({ hasText: title });
+    const timeBox = (await row
+      .locator('[data-slot="time-cell"]')
+      .boundingBox())!;
+    const titleBox = (await row.getByText(title).boundingBox())!;
+    expect(timeBox.y + timeBox.height).toBeLessThanOrEqual(titleBox.y + 1);
     await expectNoHorizontalScroll(page);
 
     await page.goto("/semana?dia=2099-06-02");
