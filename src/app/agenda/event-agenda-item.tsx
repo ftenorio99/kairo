@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { useRef, useState, useTransition } from "react";
 
 import { EventForm, SAVE_ERROR } from "@/app/(app)/eventos/event-form";
@@ -143,18 +144,69 @@ export function EventAgendaItem({
     </Button>
   );
 
+  const hasTime = Boolean(timeLabel);
+  const viewing = mode.name === "view" || mode.name === "edit";
+
   return (
-    <li className={ROW_CLASS}>
+    <li className={cn(ROW_CLASS, "group")}>
       <TimeCell label={timeLabel} />
-      <span aria-hidden="true" />
-      <div className="min-w-0 space-y-2">
-        <div className="space-y-1">
-          <p className="wrap-anywhere">{event.title}</p>
-          {event.location && (
-            <p className="text-sm wrap-anywhere text-muted-foreground">
-              <span className="sr-only">Local: </span>
-              {event.location}
-            </p>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "col-start-1 md:col-start-2 md:row-start-1",
+          hasTime ? "row-start-2" : "row-start-1",
+        )}
+      />
+      <div
+        className={cn(
+          "col-start-2 min-w-0 space-y-2 md:col-start-3 md:row-start-1",
+          hasTime ? "row-start-2" : "row-start-1",
+        )}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="font-medium wrap-anywhere">{event.title}</p>
+            {event.location && (
+              <p className="text-sm wrap-anywhere text-muted-foreground">
+                <span className="sr-only">Local: </span>
+                {event.location}
+              </p>
+            )}
+          </div>
+
+          {viewing && (
+            <div
+              data-slot="event-actions"
+              className="flex shrink-0 flex-wrap justify-end gap-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+            >
+              <Button
+                ref={editRef}
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  recurring
+                    ? setMode({ name: "ask", action: "edit" })
+                    : edit(null)
+                }
+                disabled={isPending}
+              >
+                Editar
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setMode(
+                    recurring
+                      ? { name: "ask", action: "delete" }
+                      : { name: "confirm-delete" },
+                  )
+                }
+                disabled={isPending}
+              >
+                Excluir
+              </Button>
+            </div>
           )}
         </div>
 
@@ -170,7 +222,10 @@ export function EventAgendaItem({
             >
               {mode.action === "edit" ? "Editar qual?" : "Excluir qual?"}
             </p>
-            <div className="flex flex-wrap justify-end gap-2">
+            <div
+              data-slot="event-actions"
+              className="flex flex-wrap justify-end gap-2"
+            >
               {SCOPES.map(({ scope, label }) => (
                 <Button
                   key={scope}
@@ -186,7 +241,10 @@ export function EventAgendaItem({
             </div>
           </div>
         ) : mode.name === "confirm-delete" ? (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div
+            data-slot="event-actions"
+            className="flex flex-wrap justify-end gap-2"
+          >
             <Button
               variant="destructive"
               size="sm"
@@ -198,37 +256,7 @@ export function EventAgendaItem({
             </Button>
             {cancel}
           </div>
-        ) : (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              ref={editRef}
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                recurring
-                  ? setMode({ name: "ask", action: "edit" })
-                  : edit(null)
-              }
-              disabled={isPending}
-            >
-              Editar
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                setMode(
-                  recurring
-                    ? { name: "ask", action: "delete" }
-                    : { name: "confirm-delete" },
-                )
-              }
-              disabled={isPending}
-            >
-              Excluir
-            </Button>
-          </div>
-        )}
+        ) : null}
 
         {error && (
           <p role="alert" className="text-sm text-destructive">

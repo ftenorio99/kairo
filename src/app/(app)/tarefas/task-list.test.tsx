@@ -113,7 +113,10 @@ describe("TaskList e listas", () => {
       "aria-current",
       "page",
     );
-    expect(screen.getByText("Gerenciar listas")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Gerenciar listas" }),
+    ).toBeInTheDocument();
+    expect(nav.parentElement?.parentElement).toHaveClass("space-y-4");
     const section = screen.getByRole("region", { name: "Tarefas abertas" });
     expect(within(section).getByText("Casa")).toBeInTheDocument();
   });

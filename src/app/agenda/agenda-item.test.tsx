@@ -421,7 +421,11 @@ describe("AgendaItem (SPEC-93)", () => {
 
     const [withTime, withoutTime] = screen.getAllByRole("listitem");
     for (const item of [withTime, withoutTime]) {
-      expect(item).toHaveClass("grid", "grid-cols-[12ch_1rem_minmax(0,1fr)]");
+      expect(item).toHaveClass(
+        "grid",
+        "grid-cols-[1rem_minmax(0,1fr)]",
+        "md:grid-cols-[12ch_1rem_minmax(0,1fr)]",
+      );
       const time = item.firstElementChild;
       expect(time).toHaveAttribute("data-slot", "time-cell");
       expect(time).toHaveClass("font-mono", "tabular-nums");
@@ -430,6 +434,46 @@ describe("AgendaItem (SPEC-93)", () => {
     }
     expect(withTime.firstElementChild).toHaveTextContent("09:30");
     expect(withoutTime.firstElementChild).toBeEmptyDOMElement();
+    expect(withoutTime.firstElementChild).toHaveClass("hidden", "md:block");
+  });
+
+  // SPEC-113, CA1 e CA2: reveal de ações no evento editável e ausência de time-cell em Atrasadas.
+  it("SPEC-113 CA1: evento editável usa font-medium, group e revela ações no hover/foco", () => {
+    renderEditable(someEvent());
+
+    const item = screen.getByRole("listitem");
+    expect(item).toHaveClass("group");
+    expect(screen.getByText("Dentista")).toHaveClass("font-medium");
+    const actions = item.querySelector('[data-slot="event-actions"]');
+    expect(actions).toHaveClass(
+      "[@media(hover:hover)]:opacity-0",
+      "[@media(hover:hover)]:group-hover:opacity-100",
+      "[@media(hover:hover)]:group-focus-within:opacity-100",
+    );
+
+    click("Excluir");
+    const confirmActions = item.querySelector('[data-slot="event-actions"]');
+    expect(confirmActions).not.toHaveClass("[@media(hover:hover)]:opacity-0");
+  });
+
+  it("SPEC-113 CA2: tarefa atrasada não renderiza coluna de horário", () => {
+    render(
+      <ul>
+        <AgendaItem
+          item={{
+            kind: "task",
+            key: "overdue:t1",
+            task: someTask({ dueDate: "2026-11-06" }),
+            timeLabel: null,
+          }}
+          overdueToday="2026-11-10"
+        />
+      </ul>,
+    );
+
+    const item = screen.getByRole("listitem");
+    expect(item.querySelector('[data-slot="time-cell"]')).toBeNull();
+    expect(item).toHaveClass("flex");
   });
 
   it("CA2: um rótulo longo quebra dentro da coluna", () => {

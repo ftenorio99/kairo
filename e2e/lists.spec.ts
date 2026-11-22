@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  closeListManager,
   createList,
   createTask,
   listFilterLink,
@@ -59,6 +60,7 @@ test("cria, filtra, renomeia e exclui uma lista sem perder a tarefa", async ({
   // Só um item fica em modo de renomeação por vez.
   await page.getByLabel("Nome da lista").fill(renamed);
   await page.getByRole("button", { name: "Salvar" }).click();
+  await closeListManager(page);
   await expect(listFilterLink(page, renamed)).toBeVisible();
   await expect(listFilterLink(page, list)).toHaveCount(0);
 
@@ -71,6 +73,7 @@ test("cria, filtra, renomeia e exclui uma lista sem perder a tarefa", async ({
   await expect(row).toContainText("1 tarefa vai ficar sem lista.");
   await row.getByRole("button", { name: "Confirmar exclusão" }).click();
   await expect(page).toHaveURL(/\/tarefas$/);
+  await closeListManager(page);
   await expect(listFilterLink(page, renamed)).toHaveCount(0);
 
   // A tarefa continua lá, agora sem lista.
@@ -122,6 +125,11 @@ test.describe("em 360 px de largura", () => {
     );
     await createTask(page, { title: uniqueTitle("Celular") });
 
+    const filterBox = await listFilterLink(page, name).boundingBox();
+    expect(filterBox).not.toBeNull();
+    expect(filterBox!.x).toBeGreaterThanOrEqual(0);
+    expect(filterBox!.x + filterBox!.width).toBeLessThanOrEqual(360);
+
     const row = await managedList(page, name);
     await expectNoHorizontalScroll(page);
 
@@ -129,7 +137,6 @@ test.describe("em 360 px de largura", () => {
       row.getByRole("button", { name: "Renomear" }),
       row.getByRole("button", { name: "Excluir" }),
       page.getByRole("button", { name: "Criar lista" }),
-      listFilterLink(page, name),
     ];
     for (const control of buttons) {
       const box = await control.boundingBox();

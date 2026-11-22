@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { useRef, useState, useTransition } from "react";
 
 import { deleteEvent } from "@/app/actions/events";
@@ -44,10 +45,12 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
     });
   }
 
+  const confirming = mode === "confirm-delete";
+
   return (
-    <li className="space-y-2 border bg-card p-3">
-      <div className="min-w-0 space-y-1">
-        <p className="wrap-anywhere">{event.title}</p>
+    <li className="group flex items-start gap-3 border bg-card p-3">
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="font-medium wrap-anywhere">{event.title}</p>
         <p className="text-sm text-muted-foreground font-mono tabular-nums">
           {formatEventRange(shown, today)}
         </p>
@@ -65,10 +68,23 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
             {event.description}
           </p>
         )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
       </div>
 
-      <div className="flex flex-wrap justify-end gap-2">
-        {mode === "confirm-delete" ? (
+      {/* Com mouse, as ações aparecem no hover e no foco dentro do item; no toque, sempre. */}
+      <div
+        data-slot="event-actions"
+        className={cn(
+          "flex shrink-0 flex-wrap justify-end gap-1",
+          !confirming &&
+            "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100",
+        )}
+      >
+        {confirming ? (
           <>
             <Button
               variant="destructive"
@@ -113,12 +129,6 @@ export function EventItem({ event, today, allDayTime = null }: EventItemProps) {
           </>
         )}
       </div>
-
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
 
       <Sheet
         open={mode === "edit"}

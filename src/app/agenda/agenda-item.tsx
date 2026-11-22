@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { useState, useTransition } from "react";
 
 import { completeTask, reopenTask } from "@/app/actions/tasks";
@@ -53,12 +54,24 @@ export function AgendaItem({
 
   if (item.kind === "event") {
     const { event } = item;
+    const hasTime = item.timeLabel !== null;
     return (
       <li className={ROW_CLASS}>
         <TimeCell label={item.timeLabel} />
-        <span aria-hidden="true" />
-        <div className="min-w-0 space-y-1">
-          <p className="wrap-anywhere">{event.title}</p>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "col-start-1 md:col-start-2 md:row-start-1",
+            hasTime ? "row-start-2" : "row-start-1",
+          )}
+        />
+        <div
+          className={cn(
+            "col-start-2 min-w-0 space-y-1 md:col-start-3 md:row-start-1",
+            hasTime ? "row-start-2" : "row-start-1",
+          )}
+        >
+          <p className="font-medium wrap-anywhere">{event.title}</p>
           {event.location && (
             <p className="text-sm wrap-anywhere text-muted-foreground">
               <span className="sr-only">Local: </span>
@@ -72,17 +85,64 @@ export function AgendaItem({
 
   const { task } = item;
   const completed = task.completedAt !== null;
+
+  // SPEC-113, CA2: nas atrasadas, a data vem no DueChip e não há coluna vazia de 12ch.
+  if (overdueToday) {
+    return (
+      <li className="flex items-start gap-3 border bg-card p-3">
+        <Checkbox
+          className="mt-1"
+          checked={completed}
+          onCheckedChange={(checked) => toggle(task.id, checked)}
+          disabled={isPending}
+          aria-label={`${completed ? "Reabrir" : "Concluir"} ${task.title}`}
+        />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p
+            className={
+              completed
+                ? "wrap-anywhere font-normal line-through opacity-45"
+                : "wrap-anywhere"
+            }
+          >
+            {task.title}
+          </p>
+          <DueChip
+            dueDate={task.dueDate}
+            dueTime={task.dueTime}
+            today={overdueToday}
+            completed={completed}
+          />
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+      </li>
+    );
+  }
+
+  const hasTime = item.timeLabel !== null;
   return (
     <li className={ROW_CLASS}>
       <TimeCell label={item.timeLabel} />
       <Checkbox
-        className="mt-1"
+        className={cn(
+          "col-start-1 mt-1 md:col-start-2 md:row-start-1",
+          hasTime ? "row-start-2" : "row-start-1",
+        )}
         checked={completed}
         onCheckedChange={(checked) => toggle(task.id, checked)}
         disabled={isPending}
         aria-label={`${completed ? "Reabrir" : "Concluir"} ${task.title}`}
       />
-      <div className="min-w-0 space-y-1">
+      <div
+        className={cn(
+          "col-start-2 min-w-0 space-y-1 md:col-start-3 md:row-start-1",
+          hasTime ? "row-start-2" : "row-start-1",
+        )}
+      >
         <p
           className={
             completed
@@ -92,14 +152,6 @@ export function AgendaItem({
         >
           {task.title}
         </p>
-        {overdueToday && (
-          <DueChip
-            dueDate={task.dueDate}
-            dueTime={task.dueTime}
-            today={overdueToday}
-            completed={completed}
-          />
-        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
