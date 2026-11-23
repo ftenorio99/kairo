@@ -13,7 +13,7 @@ import { createApiToken, revokeApiToken } from "@/app/actions/api-tokens";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { ApiToken } from "@/lib/api-tokens/types";
+import type { ApiToken, ApiTokenScope } from "@/lib/api-tokens/types";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 export const ONE_TIME_WARNING =
@@ -28,6 +28,17 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+// Escopos do token (SPEC-121, ADR 0020): rótulo do rádio e texto da linha do token.
+const SCOPE_OPTIONS: { value: ApiTokenScope; label: string }[] = [
+  { value: "read", label: "Leitura" },
+  { value: "read_complete", label: "Leitura e conclusão" },
+];
+
+export const SCOPE_TEXT: Record<ApiTokenScope, string> = {
+  read: "leitura",
+  read_complete: "leitura e conclusão",
+};
 
 // "dd/mm/aaaa HH:mm" no fuso do app.
 export function formatDateTime(date: Date): string {
@@ -100,6 +111,7 @@ export function ApiTokenSettings({ initialTokens }: ApiTokenSettingsProps) {
 function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
   const id = useId();
   const [name, setName] = useState("");
+  const [scope, setScope] = useState<ApiTokenScope>("read");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -108,12 +120,13 @@ function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
     setError(null);
     startTransition(async () => {
       try {
-        const result = await createApiToken({ name });
+        const result = await createApiToken({ name, scope });
         if (!result.ok) {
           setError(firstError(result.errors));
           return;
         }
         setName("");
+        setScope("read");
         onCreated(result.data.token);
       } catch {
         setError(SAVE_ERROR);
@@ -148,6 +161,32 @@ function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
       <Button type="submit" className="mt-6" disabled={isPending}>
         Gerar token
       </Button>
+      {/* Escopo fixo depois da criação; "Leitura" por padrão (SPEC-121). Mesmo padrão do
+          grupo Tema (theme-settings.tsx). */}
+      <fieldset className="basis-full space-y-1" disabled={isPending}>
+        <legend className="text-sm font-medium">Escopo</legend>
+        <div className="flex flex-wrap gap-4">
+          {SCOPE_OPTIONS.map((option) => (
+            <label
+              key={option.value}
+              htmlFor={`${id}-scope-${option.value}`}
+              className="flex min-h-11 items-center gap-2 text-sm"
+            >
+              <input
+                id={`${id}-scope-${option.value}`}
+                type="radio"
+                name={`${id}-scope`}
+                value={option.value}
+                checked={scope === option.value}
+                onChange={() => setScope(option.value)}
+                // Rádio quadrado: o nativo do navegador é redondo.
+                className="size-4 shrink-0 appearance-none border border-input bg-transparent bg-clip-content p-[3px] checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+              />
+              {option.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </form>
   );
 }
@@ -248,7 +287,8 @@ function TokenRow({
           </p>
           <p className="text-sm text-muted-foreground">
             Criado em <TokenDate date={token.createdAt} /> · Último uso:{" "}
-            {token.lastUsedAt ? <TokenDate date={token.lastUsedAt} /> : "nunca"}
+            {token.lastUsedAt ? <TokenDate date={token.lastUsedAt} /> : "nunca"}{" "}
+            · Escopo: {SCOPE_TEXT[token.scope]}
           </p>
         </div>
         {!confirming && (

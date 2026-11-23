@@ -35,6 +35,7 @@ const appToken: ApiToken = {
   id: "t1",
   name: "App de leitura",
   prefix: "kairo_AbCdE",
+  scope: "read",
   // 14:05 em São Paulo (UTC-3).
   createdAt: new Date("2026-11-07T17:05:00Z"),
   lastUsedAt: null,
@@ -80,7 +81,10 @@ describe("ApiTokenSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Gerar token" }));
 
     const box = await screen.findByRole("region", { name: "Token gerado" });
-    expect(create).toHaveBeenCalledWith({ name: "App de leitura" });
+    expect(create).toHaveBeenCalledWith({
+      name: "App de leitura",
+      scope: "read",
+    });
     expect(within(box).getByText(TOKEN)).toBeInTheDocument();
     expect(within(box).getByText(ONE_TIME_WARNING)).toBeInTheDocument();
     expect(screen.getByLabelText("Nome do token")).toHaveValue("");
@@ -133,11 +137,55 @@ describe("ApiTokenSettings", () => {
     expect(app.getByText("kairo_AbCdE…")).toBeInTheDocument();
     // As datas ficam num <time> (SPEC-95): o texto da linha é conferido pelo parágrafo.
     expect(app.getByText(/^Criado em/)).toHaveTextContent(
-      "Criado em 07/11/2026 14:05 · Último uso: nunca",
+      "Criado em 07/11/2026 14:05 · Último uso: nunca · Escopo: leitura",
     );
     expect(tokenRow("Outro app").getByText(/^Criado em/)).toHaveTextContent(
       /Último uso: 07\/11\/2026 22:30/,
     );
+  });
+
+  // SPEC-121, CA3: grupo Escopo com Leitura marcado; o escolhido vai para a action e o
+  // grupo volta para Leitura depois de gerar.
+  it("envia o escopo escolhido e volta o grupo para Leitura", async () => {
+    create.mockResolvedValue({
+      ok: true,
+      data: { token: TOKEN, apiToken: { ...appToken, scope: "read_complete" } },
+    });
+    render(<ApiTokenSettings initialTokens={[]} />);
+
+    const group = screen.getByRole("group", { name: "Escopo" });
+    const read = within(group).getByRole("radio", { name: "Leitura" });
+    const complete = within(group).getByRole("radio", {
+      name: "Leitura e conclusão",
+    });
+    expect(read).toBeChecked();
+    expect(complete).not.toBeChecked();
+
+    fireEvent.change(screen.getByLabelText("Nome do token"), {
+      target: { value: "App de tarefas" },
+    });
+    fireEvent.click(complete);
+    expect(complete).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Gerar token" }));
+
+    await screen.findByRole("region", { name: "Token gerado" });
+    expect(create).toHaveBeenCalledWith({
+      name: "App de tarefas",
+      scope: "read_complete",
+    });
+    expect(read).toBeChecked();
+  });
+
+  it("mostra o escopo leitura e conclusão na linha do token", () => {
+    render(
+      <ApiTokenSettings
+        initialTokens={[{ ...appToken, scope: "read_complete" }]}
+      />,
+    );
+
+    expect(
+      tokenRow("App de leitura").getByText(/^Criado em/),
+    ).toHaveTextContent(/· Escopo: leitura e conclusão$/);
   });
 
   // SPEC-95, CA8: datas em <time> com font-mono; "nunca" fica em texto comum.
