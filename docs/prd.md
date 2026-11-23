@@ -150,7 +150,7 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 - **18.** Tokens de API: gerar, listar e revogar nas configurações (F20) · depende de 3 · #69
 - **19.** Autenticação da API por token, com limite de requisições e último uso, e endpoints de leitura de listas e tarefas, com filtro "alterados desde" (F20) · depende de 7, 16, 18 · #70
 - **27.** Endpoint de eventos com ocorrências expandidas e ocorrências futuras das tarefas recorrentes na API (F20) · depende de 14, 19 · #80
-- **28.** Concluir tarefa pela API, com escopo "leitura e conclusão" no token; numa tarefa recorrente, a conclusão cria a próxima ocorrência (F20) · depende de 16, 19
+- **28.** Concluir tarefa pela API, com escopo "leitura e conclusão" no token; numa tarefa recorrente, a conclusão cria a próxima ocorrência (F20) · depende de 16, 19 · #121
 
 ### M7 · Captura e extras (F13, F14, F15, F16)
 
