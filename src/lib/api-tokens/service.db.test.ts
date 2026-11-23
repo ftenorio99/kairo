@@ -73,9 +73,53 @@ describe("serviço de tokens de API", () => {
       id: expect.any(String),
       name: "App",
       prefix: token.slice(0, 11),
+      scope: "read",
       createdAt: expect.any(Date),
       lastUsedAt: null,
     });
+  });
+
+  // SPEC-121, CA2: sem escopo cria "read"; com "read_complete" grava esse; a lista e o
+  // findActiveApiToken devolvem o escopo.
+  it("grava o escopo pedido, read por padrão, e o devolve na lista", async () => {
+    const { apiToken: reader } = await createApiToken(OWNER, {
+      name: "Leitor",
+    });
+    const { token, apiToken: writer } = await createApiToken(OWNER, {
+      name: "Concluidor",
+      scope: "read_complete",
+    });
+
+    expect(reader.scope).toBe("read");
+    expect(writer.scope).toBe("read_complete");
+    expect((await rawToken(writer.id)).scope).toBe("read_complete");
+    const scopes = Object.fromEntries(
+      (await listApiTokens(OWNER)).map((item) => [item.name, item.scope]),
+    );
+    expect(scopes).toEqual({ Leitor: "read", Concluidor: "read_complete" });
+    expect((await findActiveApiToken(token))?.scope).toBe("read_complete");
+  });
+
+  // SPEC-121, CA1: a coluna tem default "read" (tokens anteriores à migração) e o check
+  // recusa outros valores.
+  it("usa read como default da coluna e recusa escopo fora dos dois", async () => {
+    const [row] = await getDb()
+      .insert(apiToken)
+      .values({
+        userId: OWNER,
+        name: "Antigo",
+        prefix: "kairo_old00",
+        tokenHash: "hash-antigo",
+      })
+      .returning();
+    expect(row.scope).toBe("read");
+
+    await expect(
+      getDb().execute(
+        sql`insert into api_token (user_id, name, prefix, token_hash, scope)
+            values (${OWNER}, 'Errado', 'kairo_bad00', 'hash-errado', 'write')`,
+      ),
+    ).rejects.toThrow();
   });
 
   // CA4: só os ativos do usuário, do mais novo para o mais antigo, sem o hash.
@@ -99,6 +143,7 @@ describe("serviço de tokens de API", () => {
         "lastUsedAt",
         "name",
         "prefix",
+        "scope",
       ]);
     }
   });
@@ -142,6 +187,7 @@ describe("serviço de tokens de API", () => {
       expect(await findActiveApiToken(token)).toEqual({
         id: created.id,
         userId: OWNER,
+        scope: "read",
         lastUsedAt: null,
       });
     });

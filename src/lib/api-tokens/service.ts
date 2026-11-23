@@ -77,9 +77,7 @@ export async function revokeApiToken(
 // Token ativo (não revogado) para a API de leitura (SPEC-70). Recusa sem ir ao banco o que
 // não tem o formato de um token, e não diz o motivo: inexistente, revogado e malformado são
 // todos null.
-export async function findActiveApiToken(
-  token: string,
-): Promise<{
+export async function findActiveApiToken(token: string): Promise<{
   id: string;
   userId: string;
   scope: ApiTokenScope;

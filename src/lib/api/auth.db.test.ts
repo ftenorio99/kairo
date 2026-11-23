@@ -76,8 +76,22 @@ describe("authenticateApiRequest", () => {
       await authenticateApiRequest(
         request({ authorization: `bearer ${token}` }),
       ),
-    ).toEqual({ ok: true, userId: OWNER });
+    ).toEqual({ ok: true, userId: OWNER, scope: "read" });
     expect(await lastUsedAt(created.id)).toBeInstanceOf(Date);
+  });
+
+  // SPEC-121: o resultado traz o escopo do token.
+  it("devolve o escopo read_complete do token", async () => {
+    const { token } = await createApiToken(OWNER, {
+      name: "Concluidor",
+      scope: "read_complete",
+    });
+
+    expect(
+      await authenticateApiRequest(
+        request({ authorization: `Bearer ${token}` }),
+      ),
+    ).toEqual({ ok: true, userId: OWNER, scope: "read_complete" });
   });
 
   it("não grava o último uso de novo na segunda requisição do mesmo minuto", async () => {
