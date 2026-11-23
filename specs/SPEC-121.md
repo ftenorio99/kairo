@@ -1,7 +1,7 @@
 # SPEC-121: Concluir tarefa pela API, com escopo "leitura e conclusão" no token; numa tarefa recorrente, a conclusão cria a próxima ocorrência
 
 **Issue:** #121 · **PRD:** F20 e o requisito não funcional "API (F20)" (item 28 do fatiamento, M6) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-23
+**Status:** aprovada · **Atualizada em:** 2026-11-23
 
 ## Contexto
 
@@ -141,3 +141,4 @@ Um token com escopo "leitura e conclusão" conclui uma tarefa por `POST /api/v1/
 ## Histórico
 
 - 2026-11-23: criação.
+- 2026-11-23: aprovada (label `spec-aprovada`).

@@ -1,6 +1,6 @@
 # ADR 0020: Conclusão de tarefa pela API e escopo do token
 
-**Status:** proposto · **Data:** 2026-11-23 · **Origem:** issue #121
+**Status:** aceito · **Data:** 2026-11-23 · **Origem:** issue #121
 
 ## Contexto
 
