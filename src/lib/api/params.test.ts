@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRange, parseSince } from "./params";
+import { parseDueDate, parseRange, parseSince } from "./params";
 
 function parse(query: string) {
   return parseSince(new URLSearchParams(query));
@@ -72,4 +72,29 @@ describe("parseRange", () => {
     expect(range(query, true)).toEqual({ ok: false });
     expect(range(query, false)).toEqual({ ok: false });
   });
+});
+
+// SPEC-121, CA12: "vencimento" opcional, em AAAA-MM-DD e com data existente.
+describe("parseDueDate", () => {
+  const due = (query: string) => parseDueDate(new URLSearchParams(query));
+
+  it("devolve dueDate nulo sem o parâmetro", () => {
+    expect(due("")).toEqual({ ok: true, dueDate: null });
+  });
+
+  it("aceita uma data AAAA-MM-DD existente", () => {
+    expect(due("vencimento=2026-11-20")).toEqual({
+      ok: true,
+      dueDate: "2026-11-20",
+    });
+  });
+
+  it.each(["2026-02-30", "2026-11-9", "20/11/2026", ""])(
+    "recusa %j",
+    (value) => {
+      expect(due(`vencimento=${encodeURIComponent(value)}`)).toEqual({
+        ok: false,
+      });
+    },
+  );
 });

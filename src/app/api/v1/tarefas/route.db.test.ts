@@ -37,6 +37,20 @@ describe("GET /api/v1/tarefas", () => {
     ({ token } = await createApiToken(OWNER, { name: "App" }));
   });
 
+  // SPEC-121, CA15: os dois escopos leem.
+  it("aceita token read_complete na leitura", async () => {
+    await createTask(OWNER, { title: "Pão" });
+    const { token: completer } = await createApiToken(OWNER, {
+      name: "Concluidor",
+      scope: "read_complete",
+    });
+
+    const response = await get("", completer);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toHaveLength(1);
+  });
+
   // SPEC-70, CA4.
   it("devolve as tarefas do dono do token no envelope, com os 12 campos serializados", async () => {
     const list = await createList(OWNER, { name: "Casa" });
