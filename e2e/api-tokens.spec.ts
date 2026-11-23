@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { uniqueTitle } from "./helpers";
+import { createTask, uniqueTitle } from "./helpers";
 
 // SPEC-69, CA1, CA4, CA5 e CA6: gerar, copiar, ver na lista, não ver de novo e revogar.
 // O banco é dividido entre os testes (ADR 0005), então cada token tem um nome próprio.
@@ -80,4 +80,93 @@ test("recusa nome vazio sem criar token", async ({ page }) => {
   await expect(
     section(page).getByRole("region", { name: "Token gerado" }),
   ).toHaveCount(0);
+});
+
+// SPEC-121, CA3: o grupo Escopo começa em Leitura, o escolhido aparece na linha do token e
+// o grupo volta para Leitura depois de gerar.
+test("gera tokens com escopo leitura e leitura e conclusão", async ({
+  page,
+}) => {
+  const reader = uniqueTitle("Escopo leitura");
+  const completer = uniqueTitle("Escopo conclusão");
+  await page.goto("/ajustes");
+  const scope = section(page).getByRole("group", { name: "Escopo" });
+  const read = scope.getByRole("radio", { name: "Leitura", exact: true });
+  const complete = scope.getByRole("radio", { name: "Leitura e conclusão" });
+  await expect(read).toBeChecked();
+
+  await section(page).getByLabel("Nome do token").fill(completer);
+  await complete.check();
+  await section(page).getByRole("button", { name: "Gerar token" }).click();
+  await expect(tokenRow(page, completer)).toContainText(
+    "Escopo: leitura e conclusão",
+  );
+  await expect(read).toBeChecked();
+
+  await section(page).getByLabel("Nome do token").fill(reader);
+  await section(page).getByRole("button", { name: "Gerar token" }).click();
+  await expect(tokenRow(page, reader)).toContainText("Escopo: leitura");
+  await expect(tokenRow(page, reader)).not.toContainText(
+    "Escopo: leitura e conclusão",
+  );
+});
+
+// SPEC-121, CA16: um token "Leitura e conclusão" conclui pela API, sem o cookie de sessão,
+// e a tarefa aparece concluída na tela depois de recarregar.
+test("conclui uma tarefa pela API com token de leitura e conclusão", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const name = uniqueTitle("App de tarefas");
+  const title = uniqueTitle("Tarefa concluída pela API");
+
+  await page.goto("/ajustes");
+  await section(page).getByLabel("Nome do token").fill(name);
+  await section(page)
+    .getByRole("group", { name: "Escopo" })
+    .getByRole("radio", { name: "Leitura e conclusão" })
+    .check();
+  await section(page).getByRole("button", { name: "Gerar token" }).click();
+  const box = section(page).getByRole("region", { name: "Token gerado" });
+  const token = (await box.getByTestId("created-token").textContent()) ?? "";
+  expect(token).toMatch(/^kairo_[A-Za-z0-9_-]{43}$/);
+
+  await page.goto("/tarefas");
+  await createTask(page, { title });
+  await expect(
+    page.getByRole("checkbox", { name: `Concluir ${title}` }),
+  ).toBeVisible();
+
+  const api = await playwright.request.newContext({ baseURL });
+  const auth = { authorization: `Bearer ${token}` };
+  const listed = await (
+    await api.get("/api/v1/tarefas", { headers: auth })
+  ).json();
+  const item = listed.data.find(
+    (candidate: { title: string }) => candidate.title === title,
+  );
+  expect(item).toBeTruthy();
+
+  const response = await api.post(`/api/v1/tarefas/${item.id}/concluir`, {
+    headers: auth,
+  });
+  expect(response.status()).toBe(200);
+  const body = await response.json();
+  expect(body.data.completedAt).not.toBeNull();
+  expect(body.next).toBeNull();
+  await api.dispose();
+
+  // As concluídas ficam num <details> fechado, fora da região das abertas.
+  await page.reload();
+  await expect(
+    page.getByRole("checkbox", { name: `Concluir ${title}` }),
+  ).toHaveCount(0);
+  const completed = page.locator("details").filter({
+    has: page.locator("summary", { hasText: /^Concluídas \(\d+\)$/ }),
+  });
+  await completed.locator("summary").click();
+  await expect(
+    completed.getByRole("checkbox", { name: `Reabrir ${title}` }),
+  ).toBeVisible();
 });
