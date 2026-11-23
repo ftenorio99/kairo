@@ -18,14 +18,14 @@ O ADR 0016 fez da API `/api/v1` uma API só de leitura ("só `GET`") e o ADR 001
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-|---|---|
-| `PATCH /api/v1/tarefas/{id}` com `{ "completed": true }` | Abre a porta para outras edições, e o PRD limita a escrita a concluir. |
-| `401` para o token sem escopo | O token é válido; falta só a permissão. O `401` levaria o consumidor a achar que o token foi revogado. |
-| `409` para a ocorrência virtual ou para a tarefa já concluída | Um código a mais sem ganho para o consumidor, e a chamada deixaria de ser idempotente. |
-| Escopo como lista de permissões (`text[]`) | Só há duas combinações possíveis no MVP. Uma coluna com dois valores é mais simples de validar e de mostrar. |
-| Escopo editável depois da criação | Um token vazado poderia ganhar a escrita sem que o outro app trocasse de token. Gerar outro token deixa a mudança explícita. |
-| Identificar a ocorrência virtual por um id próprio | As virtuais não têm linha no banco, e o ADR 0016 já as identifica pelo `id` da tarefa mais o `dueDate`. |
+| Alternativa                                                   | Por que não                                                                                                                  |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `PATCH /api/v1/tarefas/{id}` com `{ "completed": true }`      | Abre a porta para outras edições, e o PRD limita a escrita a concluir.                                                       |
+| `401` para o token sem escopo                                 | O token é válido; falta só a permissão. O `401` levaria o consumidor a achar que o token foi revogado.                       |
+| `409` para a ocorrência virtual ou para a tarefa já concluída | Um código a mais sem ganho para o consumidor, e a chamada deixaria de ser idempotente.                                       |
+| Escopo como lista de permissões (`text[]`)                    | Só há duas combinações possíveis no MVP. Uma coluna com dois valores é mais simples de validar e de mostrar.                 |
+| Escopo editável depois da criação                             | Um token vazado poderia ganhar a escrita sem que o outro app trocasse de token. Gerar outro token deixa a mudança explícita. |
+| Identificar a ocorrência virtual por um id próprio            | As virtuais não têm linha no banco, e o ADR 0016 já as identifica pelo `id` da tarefa mais o `dueDate`.                      |
 
 ## Consequências
 

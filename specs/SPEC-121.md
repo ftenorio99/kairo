@@ -14,21 +14,22 @@ Um token com escopo "leitura e conclusão" conclui uma tarefa por `POST /api/v1/
 ## Comportamento esperado
 
 **Ajustes → Tokens de API:**
+
 - O formulário de criação ganha o grupo de rádios "Escopo", com "Leitura" (marcado por padrão) e "Leitura e conclusão". Depois de gerar um token, o grupo volta para "Leitura".
 - Cada linha da lista mostra o escopo do token: `Escopo: leitura` ou `Escopo: leitura e conclusão`, na linha de "Criado em … · Último uso: …".
 - Não há como mudar o escopo de um token existente.
 
 **`POST /api/v1/tarefas/{id}/concluir[?vencimento=AAAA-MM-DD]`**, sem corpo (um corpo enviado é ignorado). A ordem das checagens é esta, e a primeira que falha responde:
 
-| # | Situação | Resposta |
-|---|---|---|
-| 1 | Bearer ausente, inválido ou revogado | `401 unauthorized`, como na SPEC-70 |
-| 2 | 61ª requisição do token no minuto (leituras e escritas somam) | `429 rate_limited`, como na SPEC-70 |
-| 3 | Token com escopo `read` | `403 forbidden`, mensagem "Este token não tem permissão para concluir tarefas." |
-| 4 | `vencimento` presente e fora de `AAAA-MM-DD` ou data inexistente (ex.: `2026-02-30`, vazio) | `400 invalid_request`, mensagem "O parâmetro vencimento precisa ser uma data AAAA-MM-DD." |
-| 5 | Tarefa inexistente, de outro usuário ou excluída; ou `vencimento` presente e diferente do `dueDate` da tarefa (inclusive tarefa sem data) | `404 not_found`, mensagem "Tarefa não encontrada." |
-| 6 | Tarefa aberta | conclui e responde `200` |
-| 7 | Tarefa já concluída | `200` com a tarefa como está e `next: null`, sem criar outra |
+| #   | Situação                                                                                                                                  | Resposta                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 1   | Bearer ausente, inválido ou revogado                                                                                                      | `401 unauthorized`, como na SPEC-70                                                       |
+| 2   | 61ª requisição do token no minuto (leituras e escritas somam)                                                                             | `429 rate_limited`, como na SPEC-70                                                       |
+| 3   | Token com escopo `read`                                                                                                                   | `403 forbidden`, mensagem "Este token não tem permissão para concluir tarefas."           |
+| 4   | `vencimento` presente e fora de `AAAA-MM-DD` ou data inexistente (ex.: `2026-02-30`, vazio)                                               | `400 invalid_request`, mensagem "O parâmetro vencimento precisa ser uma data AAAA-MM-DD." |
+| 5   | Tarefa inexistente, de outro usuário ou excluída; ou `vencimento` presente e diferente do `dueDate` da tarefa (inclusive tarefa sem data) | `404 not_found`, mensagem "Tarefa não encontrada."                                        |
+| 6   | Tarefa aberta                                                                                                                             | conclui e responde `200`                                                                  |
+| 7   | Tarefa já concluída                                                                                                                       | `200` com a tarefa como está e `next: null`, sem criar outra                              |
 
 - O último uso do token é gravado nos casos 3 a 7, como em toda requisição autenticada (SPEC-70, CA9).
 - **Resposta `200`:** `{ "data": <tarefa>, "next": <tarefa ou null>, "syncedAt": "<instante>" }`, com `Cache-Control: no-store`. `data` e `next` têm exatamente os campos de um item de `GET /api/v1/tarefas` sem intervalo (`id`, `title`, `description`, `dueDate`, `dueTime`, `listId`, `repeat`, `repeatUntil`, `completedAt`, `createdAt`, `updatedAt`, `deletedAt`), sem `virtual` e sem lembretes. O `syncedAt` é o instante do banco lido antes da conclusão.
@@ -41,24 +42,24 @@ Um token com escopo "leitura e conclusão" conclui uma tarefa por `POST /api/v1/
 
 ## Critérios de aceite
 
-| ID | Critério | Verificação |
-|---|---|---|
-| CA1 | A migração adiciona `api_token.scope` (`text`, `not null`, `default 'read'`, check `in ('read', 'read_complete')`). Um token que existia antes da migração fica com `read`. | unitário (banco): token inserido sem `scope` lê `read`; insert com `scope = 'write'` falha pelo check |
-| CA2 | `createApiToken` sem escopo cria `read`; com `read_complete` cria `read_complete`; um escopo fora dos dois é recusado pela validação (`createApiTokenInput`) com erro no campo `scope`. `listApiTokens` devolve o `scope` de cada token. | unitário (schema e serviço) |
-| CA3 | Em Ajustes, o grupo "Escopo" aparece com "Leitura" marcado; gerar com "Leitura e conclusão" cria o token com esse escopo, a linha dele mostra `Escopo: leitura e conclusão` e o grupo volta para "Leitura". Um token gerado sem mexer no grupo mostra `Escopo: leitura`. | e2e (`e2e/api-tokens.spec.ts`) |
-| CA4 | Sem Bearer, com token inválido ou revogado, a rota responde `401 unauthorized` com `WWW-Authenticate: Bearer`, e a tarefa não muda. | unitário (banco, rota) |
-| CA5 | Token `read` recebe `403` com `{ "error": "forbidden", "message": "Este token não tem permissão para concluir tarefas." }`, a tarefa continua aberta e o `lastUsedAt` do token é gravado. | unitário (banco, rota) |
-| CA6 | Token `read_complete` numa tarefa simples aberta: `200`, `data.completedAt` preenchido, `next: null`, `Cache-Control: no-store`, `syncedAt` ISO 8601 e as chaves de `data` iguais às de um item de `GET /api/v1/tarefas` sem intervalo. A tarefa aparece concluída no banco. | unitário (banco, rota) |
-| CA7 | Tarefa recorrente semanal com vencimento 2026-11-20, concluída com "hoje" 2026-11-23: `data` tem `repeat: null` e `completedAt` preenchido; `next` é uma tarefa aberta nova com `dueDate` 2026-11-27, mesma regra, título, lista e hora, e os lembretes copiados no banco. | unitário (banco, serviço com `today` fixo) |
-| CA8 | Tarefa recorrente com `repeatUntil` igual ao próprio vencimento: concluída com `next: null` e nenhuma tarefa nova no banco. | unitário (banco, serviço) |
-| CA9 | Tarefa já concluída: `200` com `data.completedAt` igual ao de antes, `next: null` e nenhuma tarefa nova, também quando é a concluída de uma recorrente. | unitário (banco, rota) |
-| CA10 | `404 not_found` ("Tarefa não encontrada.") para id inexistente, tarefa de outro usuário e tarefa excluída; nenhuma linha muda. | unitário (banco, rota) |
-| CA11 | Recorrente aberta com vencimento 2026-11-20: com `?vencimento=2026-11-27` (data de uma virtual) responde `404` e nada muda; com `?vencimento=2026-11-20` conclui normalmente (`200`, `next` preenchido). Tarefa sem data com qualquer `vencimento` responde `404`. | unitário (banco, rota) |
-| CA12 | `vencimento` inválido (`2026-02-30`, `2026-11-9`, `20/11/2026`, vazio) responde `400 invalid_request` com a mensagem do parâmetro, e a tarefa não muda. Com token `read`, o `403` vem antes do `400`. | unitário (banco, rota) |
-| CA13 | A escrita conta no limite do token: depois de 60 requisições (mistura de `GET /api/v1/tarefas` e `POST …/concluir`) no minuto, a próxima `POST` responde `429` com `Retry-After`. | unitário (banco, rota) |
-| CA14 | Duas conclusões simultâneas da mesma recorrente aberta criam uma única tarefa nova; uma resposta tem `next` preenchido e a outra `next: null`. | unitário (banco, `Promise.all` no serviço) |
-| CA15 | Um token `read` continua lendo `GET /api/v1/listas`, `/tarefas` e `/eventos` com `200`, como antes. | unitário (banco): os testes de rota existentes seguem verdes e um caso novo usa token `read_complete` numa leitura |
-| CA16 | Ponta a ponta no app: gerar um token "Leitura e conclusão" em Ajustes, chamar `POST /api/v1/tarefas/{id}/concluir` com ele (`request` do Playwright) e ver a tarefa concluída na tela de Tarefas depois de recarregar. | e2e |
+| ID   | Critério                                                                                                                                                                                                                                                                     | Verificação                                                                                                        |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| CA1  | A migração adiciona `api_token.scope` (`text`, `not null`, `default 'read'`, check `in ('read', 'read_complete')`). Um token que existia antes da migração fica com `read`.                                                                                                  | unitário (banco): token inserido sem `scope` lê `read`; insert com `scope = 'write'` falha pelo check              |
+| CA2  | `createApiToken` sem escopo cria `read`; com `read_complete` cria `read_complete`; um escopo fora dos dois é recusado pela validação (`createApiTokenInput`) com erro no campo `scope`. `listApiTokens` devolve o `scope` de cada token.                                     | unitário (schema e serviço)                                                                                        |
+| CA3  | Em Ajustes, o grupo "Escopo" aparece com "Leitura" marcado; gerar com "Leitura e conclusão" cria o token com esse escopo, a linha dele mostra `Escopo: leitura e conclusão` e o grupo volta para "Leitura". Um token gerado sem mexer no grupo mostra `Escopo: leitura`.     | e2e (`e2e/api-tokens.spec.ts`)                                                                                     |
+| CA4  | Sem Bearer, com token inválido ou revogado, a rota responde `401 unauthorized` com `WWW-Authenticate: Bearer`, e a tarefa não muda.                                                                                                                                          | unitário (banco, rota)                                                                                             |
+| CA5  | Token `read` recebe `403` com `{ "error": "forbidden", "message": "Este token não tem permissão para concluir tarefas." }`, a tarefa continua aberta e o `lastUsedAt` do token é gravado.                                                                                    | unitário (banco, rota)                                                                                             |
+| CA6  | Token `read_complete` numa tarefa simples aberta: `200`, `data.completedAt` preenchido, `next: null`, `Cache-Control: no-store`, `syncedAt` ISO 8601 e as chaves de `data` iguais às de um item de `GET /api/v1/tarefas` sem intervalo. A tarefa aparece concluída no banco. | unitário (banco, rota)                                                                                             |
+| CA7  | Tarefa recorrente semanal com vencimento 2026-11-20, concluída com "hoje" 2026-11-23: `data` tem `repeat: null` e `completedAt` preenchido; `next` é uma tarefa aberta nova com `dueDate` 2026-11-27, mesma regra, título, lista e hora, e os lembretes copiados no banco.   | unitário (banco, serviço com `today` fixo)                                                                         |
+| CA8  | Tarefa recorrente com `repeatUntil` igual ao próprio vencimento: concluída com `next: null` e nenhuma tarefa nova no banco.                                                                                                                                                  | unitário (banco, serviço)                                                                                          |
+| CA9  | Tarefa já concluída: `200` com `data.completedAt` igual ao de antes, `next: null` e nenhuma tarefa nova, também quando é a concluída de uma recorrente.                                                                                                                      | unitário (banco, rota)                                                                                             |
+| CA10 | `404 not_found` ("Tarefa não encontrada.") para id inexistente, tarefa de outro usuário e tarefa excluída; nenhuma linha muda.                                                                                                                                               | unitário (banco, rota)                                                                                             |
+| CA11 | Recorrente aberta com vencimento 2026-11-20: com `?vencimento=2026-11-27` (data de uma virtual) responde `404` e nada muda; com `?vencimento=2026-11-20` conclui normalmente (`200`, `next` preenchido). Tarefa sem data com qualquer `vencimento` responde `404`.           | unitário (banco, rota)                                                                                             |
+| CA12 | `vencimento` inválido (`2026-02-30`, `2026-11-9`, `20/11/2026`, vazio) responde `400 invalid_request` com a mensagem do parâmetro, e a tarefa não muda. Com token `read`, o `403` vem antes do `400`.                                                                        | unitário (banco, rota)                                                                                             |
+| CA13 | A escrita conta no limite do token: depois de 60 requisições (mistura de `GET /api/v1/tarefas` e `POST …/concluir`) no minuto, a próxima `POST` responde `429` com `Retry-After`.                                                                                            | unitário (banco, rota)                                                                                             |
+| CA14 | Duas conclusões simultâneas da mesma recorrente aberta criam uma única tarefa nova; uma resposta tem `next` preenchido e a outra `next: null`.                                                                                                                               | unitário (banco, `Promise.all` no serviço)                                                                         |
+| CA15 | Um token `read` continua lendo `GET /api/v1/listas`, `/tarefas` e `/eventos` com `200`, como antes.                                                                                                                                                                          | unitário (banco): os testes de rota existentes seguem verdes e um caso novo usa token `read_complete` numa leitura |
+| CA16 | Ponta a ponta no app: gerar um token "Leitura e conclusão" em Ajustes, chamar `POST /api/v1/tarefas/{id}/concluir` com ele (`request` do Playwright) e ver a tarefa concluída na tela de Tarefas depois de recarregar.                                                       | e2e                                                                                                                |
 
 ## Fora de escopo
 
@@ -71,6 +72,7 @@ Um token com escopo "leitura e conclusão" conclui uma tarefa por `POST /api/v1/
 ## Desenho técnico
 
 **Arquivos e módulos:**
+
 - `src/db/api-tokens-schema.ts`: coluna `scope` (`text("scope", { enum: ["read", "read_complete"] }).notNull().default("read")`) e `check("api_token_scope_valid", …)`, como o `repeat` em `src/db/events-schema.ts`.
 - `drizzle/0013_api_token_scope.sql` (gerado por `drizzle-kit generate`) e o snapshot em `drizzle/meta/`.
 - `src/lib/api-tokens/types.ts`: `ApiTokenScope = "read" | "read_complete"`; `ApiToken` ganha `scope`.
@@ -92,11 +94,13 @@ Um token com escopo "leitura e conclusão" conclui uma tarefa por `POST /api/v1/
 **Dados:** uma migração, `0013_api_token_scope.sql`: `ALTER TABLE "api_token" ADD COLUMN "scope" text DEFAULT 'read' NOT NULL` e a check `"api_token_scope_valid"`. Os tokens existentes ficam `read` pelo default. Nenhuma mudança em `task`. A migração é verificada só no banco de dev e no de teste.
 
 **Interfaces:**
+
 - `POST /api/v1/tarefas/{id}/concluir?vencimento=AAAA-MM-DD` (opcional) → `200 { data, next, syncedAt }` | `400` | `401` | `403` | `404` | `429`, como em "Comportamento esperado".
 - `createApiTokenInput`: `{ name: string; scope?: "read" | "read_complete" }`.
 - `ApiToken`: `{ id, name, prefix, scope, createdAt, lastUsedAt }`.
 
 **Decisões:**
+
 - Rota `POST /api/v1/tarefas/{id}/concluir`, com autenticação pelo mesmo `authenticateApiRequest` da leitura — o ADR 0016 manda toda rota de `/api/v1` autenticar por token, e o PRD limita a escrita a concluir (recomendação da triagem). Alternativa descartada: `PATCH /api/v1/tarefas/{id}` com `{ completed: true }`, que abre a porta para outras edições.
 - Token sem o escopo recebe `403 forbidden` — o token é válido, só não tem permissão (recomendação da triagem). Alternativa descartada: `401`, que faria o consumidor achar que o token foi revogado.
 - Tarefa inexistente, de outro usuário, excluída ou ocorrência virtual recebem `404 not_found` — o projeto já trata item alheio como inexistente e o PRD proíbe concluir as expandidas (recomendação da triagem). Alternativa descartada: `409` para a virtual, um código a mais sem ganho.
@@ -109,6 +113,7 @@ Um token com escopo "leitura e conclusão" conclui uma tarefa por `POST /api/v1/
 - Repetição de uma conclusão já feita devolve `next: null` — não há vínculo guardado entre a concluída e a próxima. Alternativa descartada: procurar a próxima por título e regra, frágil quando o usuário edita a tarefa.
 
 **Fontes da documentação:**
+
 - next 16.4.6 — `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/route.md` (`params` como Promise e `RouteContext` nos route handlers) e `node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md` (`405` para métodos não exportados).
 - drizzle-orm 0.45.4 — não verificada; segue o padrão de `text` com `enum` e `check` já usado em `src/db/events-schema.ts` e `drizzle/0009_task_recurrence.sql`.
 - zod 4.6.7 — não verificada; `z.enum(...).default(...)` segue o uso de `z.object` já existente em `src/lib/api-tokens/schema.ts`.
