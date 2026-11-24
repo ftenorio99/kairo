@@ -13,6 +13,7 @@ import {
   deleteTask,
   listTasks,
   reopenTask,
+  reorderTask,
   updateTask,
 } from "./tasks";
 
@@ -25,6 +26,7 @@ vi.mock("@/lib/tasks/service", () => ({
   reopenTask: vi.fn(),
   deleteTask: vi.fn(),
   listTasks: vi.fn(),
+  reorderTask: vi.fn(),
 }));
 
 const USER_ID = "u1";
@@ -215,5 +217,44 @@ describe("actions de tarefas", () => {
         expect(refresh).not.toHaveBeenCalled();
       },
     );
+  });
+
+  // SPEC-125, CA15.
+  describe("reorderTask", () => {
+    const input = { id: "t2", targetId: "t1", placement: "before" } as const;
+    const failure = {
+      ok: false,
+      errors: { id: ["Não foi possível salvar a nova ordem."] },
+    };
+
+    it("sem sessão, lança e não chama o serviço", async () => {
+      vi.mocked(requireSession).mockRejectedValue(new Error("Não autenticado"));
+
+      await expect(reorderTask(input)).rejects.toThrow("Não autenticado");
+      expect(service.reorderTask).not.toHaveBeenCalled();
+    });
+
+    it("passa o usuário da sessão e a entrada ao serviço e chama refresh", async () => {
+      vi.mocked(service.reorderTask).mockResolvedValue(true);
+
+      expect(await reorderTask(input)).toEqual({ ok: true, data: null });
+      expect(service.reorderTask).toHaveBeenCalledWith(USER_ID, input);
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+
+    it("a recusa do serviço vira o erro da ordem, sem refresh", async () => {
+      vi.mocked(service.reorderTask).mockResolvedValue(false);
+
+      expect(await reorderTask(input)).toEqual(failure);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("uma entrada inválida não chama o serviço", async () => {
+      expect(
+        await reorderTask({ ...input, placement: "inside" as "before" }),
+      ).toEqual(failure);
+      expect(await reorderTask({ ...input, targetId: "" })).toEqual(failure);
+      expect(service.reorderTask).not.toHaveBeenCalled();
+    });
   });
 });

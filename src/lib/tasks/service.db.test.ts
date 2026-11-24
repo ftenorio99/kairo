@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -19,6 +21,7 @@ import {
   listTasksForApi,
   listTasksInRange,
   reopenTask,
+  reorderTask,
   searchTasks,
   updateTask,
 } from "./service";
@@ -374,8 +377,8 @@ describe("serviço de tarefas", () => {
   });
 
   describe("listTasks", () => {
-    it("ordena as abertas por data (sem data no fim), sem hora antes de com hora, e pela criação", async () => {
-      // Criadas fora de ordem de propósito.
+    it("ordena as abertas por data (sem data no fim) e, no dia, pela posição manual (SPEC-125)", async () => {
+      // Criadas fora de ordem de propósito: cada uma entra no fim do seu grupo.
       await createTask(OWNER, { title: "sem data 1" });
       await createTask(OWNER, {
         title: "dia 11 às 08:00",
@@ -397,10 +400,6 @@ describe("serviço de tarefas", () => {
         dueTime: "09:00",
       });
       await createTask(OWNER, { title: "sem data 2" });
-      await createTask(OWNER, {
-        title: "dia 10 sem hora 2",
-        dueDate: "2026-11-10",
-      });
       const done = await createTask(OWNER, {
         title: "concluída",
         dueDate: "2026-11-01",
@@ -408,10 +407,9 @@ describe("serviço de tarefas", () => {
       await completeTask(OWNER, done.id);
 
       expect(titles(await listTasks(OWNER, { status: "open" }))).toEqual([
-        "dia 10 sem hora 1",
-        "dia 10 sem hora 2",
-        "dia 10 às 09:00",
         "dia 10 às 14:00",
+        "dia 10 sem hora 1",
+        "dia 10 às 09:00",
         "dia 11 às 08:00",
         "sem data 1",
         "sem data 2",
@@ -1191,5 +1189,364 @@ describe("listTasksForApi com intervalo", () => {
     const items = await listTasksForApi(OWNER, null, null);
     expect(items).toHaveLength(1);
     expect(items[0]).not.toHaveProperty("virtual");
+  });
+});
+
+// SPEC-125: ordem manual das tarefas abertas em /tarefas.
+describe("ordem manual", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  const DAY = "2026-12-10";
+
+  async function add(
+    title: string,
+    dueDate: string | null = DAY,
+    extra: { dueTime?: string; listId?: string } = {},
+  ) {
+    return createTask(OWNER, { title, dueDate, ...extra });
+  }
+
+  async function openTitles(input: { listId?: string | null } = {}) {
+    return titles(await listTasks(OWNER, { status: "open", ...input }));
+  }
+
+  async function positions() {
+    const rows = await getDb()
+      .select({ id: task.id, position: task.position })
+      .from(task);
+    return new Map(rows.map((row) => [row.id, row.position]));
+  }
+
+  it("CA1: o preenchimento da migração reproduz a ordem de antes (data, sem hora antes, criação)", async () => {
+    await add("dia 10 às 14:00", DAY, { dueTime: "14:00" });
+    await add("dia 10 sem hora 1");
+    await add("dia 10 às 09:00", DAY, { dueTime: "09:00" });
+    await add("sem data 1", null);
+    await add("dia 10 sem hora 2");
+    await add("dia 11 às 08:00", "2026-12-11", { dueTime: "08:00" });
+    await add("sem data 2", null);
+    const done = await add("concluída");
+    await completeTask(OWNER, done.id);
+    await createTask(OTHER, { title: "de outro", dueDate: DAY });
+
+    // As linhas como ficam logo depois do ADD COLUMN: todas com a posição 0.
+    await getDb().update(task).set({ position: 0 });
+    const migration = readFileSync("drizzle/0014_task_position.sql", "utf8");
+    const backfill = migration
+      .split("--> statement-breakpoint")
+      .map((statement) =>
+        statement
+          .split("\n")
+          .filter((line) => !line.startsWith("--"))
+          .join("\n")
+          .trim(),
+      )
+      .find((statement) => statement.startsWith("UPDATE"));
+    expect(backfill).toBeDefined();
+    await getDb().execute(sql.raw(backfill!));
+
+    expect(await openTitles()).toEqual([
+      "dia 10 sem hora 1",
+      "dia 10 sem hora 2",
+      "dia 10 às 09:00",
+      "dia 10 às 14:00",
+      "dia 11 às 08:00",
+      "sem data 1",
+      "sem data 2",
+    ]);
+    // A concluída fica com 0: só recebe uma posição ao ser reaberta.
+    expect((await rawTask(done.id)).position).toBe(0);
+  });
+
+  it("CA7: dentro do dia, a posição manual passa por cima da hora e fica gravada", async () => {
+    const early = await add("às 08:00", DAY, { dueTime: "08:00" });
+    await add("sem hora");
+    const late = await add("às 15:00", DAY, { dueTime: "15:00" });
+
+    expect(
+      await reorderTask(OWNER, {
+        id: late.id,
+        targetId: early.id,
+        placement: "before",
+      }),
+    ).toBe(true);
+
+    expect(await openTitles()).toEqual(["às 15:00", "às 08:00", "sem hora"]);
+  });
+
+  it("move para depois do alvo e renumera o grupo de 0 a n-1", async () => {
+    const a = await add("A");
+    const b = await add("B");
+    const c = await add("C");
+    const d = await add("D");
+
+    expect(
+      await reorderTask(OWNER, {
+        id: a.id,
+        targetId: c.id,
+        placement: "after",
+      }),
+    ).toBe(true);
+
+    expect(await openTitles()).toEqual(["B", "C", "A", "D"]);
+    const after = await positions();
+    expect([b, c, a, d].map((item) => after.get(item.id))).toEqual([
+      0, 1, 2, 3,
+    ]);
+  });
+
+  it("CA6: recusa alvo de outro grupo, concluído, excluído, de outro usuário, inexistente ou a própria tarefa, sem mudar nada", async () => {
+    const a = await add("A");
+    const b = await add("B");
+    const otherDay = await add("outro dia", "2026-12-11");
+    const noDate = await add("sem data", null);
+    const done = await add("concluída");
+    await completeTask(OWNER, done.id);
+    const removed = await add("excluída");
+    await deleteTask(OWNER, removed.id);
+    const foreign = await createTask(OTHER, {
+      title: "de outro",
+      dueDate: DAY,
+    });
+    const before = await positions();
+
+    for (const targetId of [
+      otherDay.id,
+      noDate.id,
+      done.id,
+      removed.id,
+      foreign.id,
+      "nao-existe",
+    ]) {
+      expect(
+        await reorderTask(OWNER, { id: b.id, targetId, placement: "before" }),
+      ).toBe(false);
+    }
+    expect(
+      await reorderTask(OWNER, {
+        id: b.id,
+        targetId: b.id,
+        placement: "after",
+      }),
+    ).toBe(false);
+    // A tarefa movida também precisa ser do usuário, aberta e não excluída.
+    for (const id of [foreign.id, done.id, removed.id]) {
+      expect(
+        await reorderTask(OWNER, { id, targetId: a.id, placement: "before" }),
+      ).toBe(false);
+    }
+    expect(
+      await reorderTask(OTHER, {
+        id: b.id,
+        targetId: a.id,
+        placement: "before",
+      }),
+    ).toBe(false);
+
+    expect(await positions()).toEqual(before);
+    expect(await openTitles()).toEqual(["A", "B", "outro dia", "sem data"]);
+  });
+
+  it("reordena também o grupo das tarefas sem data", async () => {
+    const first = await add("primeira", null);
+    await add("segunda", null);
+    const third = await add("terceira", null);
+
+    await reorderTask(OWNER, {
+      id: third.id,
+      targetId: first.id,
+      placement: "before",
+    });
+
+    expect(await openTitles()).toEqual(["terceira", "primeira", "segunda"]);
+  });
+
+  it("CA8: com o filtro de lista, a tarefa movida fica junto do alvo também em Todas, e as outras listas mantêm a ordem", async () => {
+    const work = await createList(OWNER, { name: "Trabalho" });
+    const a = await add("A trabalho", DAY, { listId: work.id });
+    await add("x casa");
+    const b = await add("B trabalho", DAY, { listId: work.id });
+    await add("y casa");
+    const c = await add("C trabalho", DAY, { listId: work.id });
+
+    expect(await openTitles({ listId: work.id })).toEqual([
+      "A trabalho",
+      "B trabalho",
+      "C trabalho",
+    ]);
+
+    // Na visão filtrada, C é solta logo depois de A.
+    await reorderTask(OWNER, { id: c.id, targetId: a.id, placement: "after" });
+
+    expect(await openTitles({ listId: work.id })).toEqual([
+      "A trabalho",
+      "C trabalho",
+      "B trabalho",
+    ]);
+    expect(await openTitles()).toEqual([
+      "A trabalho",
+      "C trabalho",
+      "x casa",
+      "B trabalho",
+      "y casa",
+    ]);
+
+    // E B é solta antes de A.
+    await reorderTask(OWNER, { id: b.id, targetId: a.id, placement: "before" });
+    expect(await openTitles()).toEqual([
+      "B trabalho",
+      "A trabalho",
+      "C trabalho",
+      "x casa",
+      "y casa",
+    ]);
+  });
+
+  it("CA9: tarefa nova entra no fim do grupo do vencimento, não importa a hora, inclusive sem data", async () => {
+    const first = await add("primeira", DAY, { dueTime: "15:00" });
+    const second = await add("segunda");
+    await reorderTask(OWNER, {
+      id: second.id,
+      targetId: first.id,
+      placement: "before",
+    });
+    await add("nova às 08:00", DAY, { dueTime: "08:00" });
+    await add("sem data 1", null);
+    await add("sem data 2", null);
+
+    expect(await openTitles()).toEqual([
+      "segunda",
+      "primeira",
+      "nova às 08:00",
+      "sem data 1",
+      "sem data 2",
+    ]);
+  });
+
+  it("CA10: mudar a data põe a tarefa no fim do novo grupo; tirar a data, no fim das sem data", async () => {
+    const moving = await add("muda", "2026-12-09");
+    await add("A");
+    await add("B");
+    await add("sem data", null);
+
+    await updateTask(OWNER, moving.id, { dueDate: DAY });
+    expect(await openTitles()).toEqual(["A", "B", "muda", "sem data"]);
+
+    await updateTask(OWNER, moving.id, { dueDate: null });
+    expect(await openTitles()).toEqual(["A", "B", "sem data", "muda"]);
+  });
+
+  it("CA10: editar hora, título, lista, repetição ou lembretes, ou salvar a mesma data, mantém a posição", async () => {
+    const list = await createList(OWNER, { name: "Casa" });
+    const a = await add("A", DAY, { dueTime: "09:00" });
+    await add("B");
+    await add("C");
+    const expected = ["A", "B", "C"];
+
+    await updateTask(OWNER, a.id, { dueDate: DAY, dueTime: "23:00" });
+    expect(await openTitles()).toEqual(expected);
+    await updateTask(OWNER, a.id, { title: "A" });
+    await updateTask(OWNER, a.id, { listId: list.id });
+    await updateTask(OWNER, a.id, {
+      dueDate: DAY,
+      repeat: "weekly",
+      repeatUntil: null,
+    });
+    await updateTask(OWNER, a.id, {
+      dueDate: DAY,
+      dueTime: "23:00",
+      reminders: [30],
+    });
+    expect(await openTitles()).toEqual(expected);
+  });
+
+  it("CA11: a próxima de uma série recorrente entra no fim do grupo da nova data", async () => {
+    const next = "2026-12-17";
+    await add("já na data", next);
+    const weekly = await createTask(OWNER, {
+      title: "semanal",
+      dueDate: DAY,
+      repeat: "weekly",
+    });
+    await add("também na data", next);
+
+    const result = await completeTaskWithNext(OWNER, weekly.id, DAY);
+    expect(result?.next?.dueDate).toBe(next);
+
+    expect(await openTitles()).toEqual([
+      "já na data",
+      "também na data",
+      "semanal",
+    ]);
+  });
+
+  it("CA11: reabrir uma tarefa a põe no fim do grupo; reabrir uma aberta não a move", async () => {
+    const a = await add("A");
+    const b = await add("B");
+    await add("C");
+
+    await completeTask(OWNER, a.id);
+    await reopenTask(OWNER, a.id);
+    expect(await openTitles()).toEqual(["B", "C", "A"]);
+
+    await reopenTask(OWNER, b.id);
+    expect(await openTitles()).toEqual(["B", "C", "A"]);
+  });
+
+  it("concluir ou excluir uma tarefa não muda a ordem das outras", async () => {
+    const a = await add("A");
+    await add("B");
+    const c = await add("C");
+    await add("D");
+
+    await completeTask(OWNER, a.id);
+    await deleteTask(OWNER, c.id);
+
+    expect(await openTitles()).toEqual(["B", "D"]);
+  });
+
+  it("CA14: agenda, atrasadas, busca e API mantêm a ordem por hora depois de uma reordenação", async () => {
+    const early = await add("tarefa 08:00", DAY, { dueTime: "08:00" });
+    const late = await add("tarefa 15:00", DAY, { dueTime: "15:00" });
+    await reorderTask(OWNER, {
+      id: late.id,
+      targetId: early.id,
+      placement: "before",
+    });
+    expect(await openTitles()).toEqual(["tarefa 15:00", "tarefa 08:00"]);
+
+    const byTime = ["tarefa 08:00", "tarefa 15:00"];
+    expect(titles(await listTasksInRange(OWNER, DAY, DAY))).toEqual(byTime);
+    expect(titles(await listOverdueTasks(OWNER, "2026-12-11"))).toEqual(byTime);
+    expect(titles((await searchTasks(OWNER, "tarefa")).open)).toEqual(byTime);
+    // A API ordena por updatedAt e id e não expõe a posição.
+    const api = await listTasksForApi(OWNER, null);
+    expect(api.map((item) => item.id)).toEqual([early.id, late.id]);
+    expect(api[0]).not.toHaveProperty("position");
+  });
+
+  it("CA15: reordenar não muda o updatedAt de nenhuma tarefa", async () => {
+    const a = await add("A");
+    const b = await add("B");
+    const c = await add("C");
+    const before = await Promise.all(
+      [a, b, c].map(async (item) => (await rawTask(item.id)).updatedAt),
+    );
+
+    await reorderTask(OWNER, { id: c.id, targetId: a.id, placement: "before" });
+
+    const after = await Promise.all(
+      [a, b, c].map(async (item) => (await rawTask(item.id)).updatedAt),
+    );
+    expect(after).toEqual(before);
+    expect(await openTitles()).toEqual(["C", "A", "B"]);
   });
 });

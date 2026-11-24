@@ -207,10 +207,21 @@ export const listTasksInput = z
   })
   .default({ status: "open" });
 
+// Reordenação manual em /tarefas (SPEC-125): a tarefa `id` vai para antes ou depois de
+// `targetId`, do mesmo grupo de vencimento. O grupo é conferido no serviço.
+export const REORDER_ERROR = "Não foi possível salvar a nova ordem.";
+
+export const reorderTaskInput = z.object({
+  id: taskId,
+  targetId: taskId,
+  placement: z.enum(["before", "after"], { error: "Posição inválida." }),
+});
+
 export type CreateTaskInput = z.output<typeof createTaskInput>;
 export type UpdateTaskInput = z.output<typeof updateTaskInput>;
 export type TaskStatus = z.output<typeof taskStatus>;
 export type ListTasksInput = z.output<typeof listTasksInput>;
+export type ReorderTaskInput = z.output<typeof reorderTaskInput>;
 
 export function fieldErrors(error: z.ZodError): Record<string, string[]> {
   return z.flattenError(error).fieldErrors as Record<string, string[]>;

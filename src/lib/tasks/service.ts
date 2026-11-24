@@ -32,6 +32,7 @@ import type { ReminderValue } from "@/lib/reminders/types";
 import type {
   CreateTaskInput,
   ListTasksInput,
+  ReorderTaskInput,
   TaskStatus,
   UpdateTaskInput,
 } from "./schema";
@@ -39,7 +40,8 @@ import { todayInSaoPaulo } from "./format";
 import type { Task } from "./types";
 
 // Camada de serviço das tarefas: recebe o userId e não conhece sessão (docs/adr/0004-padrao-de-dados-e-mutacoes.md).
-// Toda consulta filtra pelo dono e pelas não excluídas; toda escrita renova updated_at.
+// Toda consulta filtra pelo dono e pelas não excluídas; toda escrita renova updated_at,
+// menos a reordenação manual (reorderTask).
 // As funções que buscam uma tarefa devolvem null quando ela não existe, é de outro usuário ou foi excluída.
 // Uma lista que não é do usuário, ou foi excluída, faz a criação e a edição lançarem ListNotFoundError.
 
@@ -91,7 +93,7 @@ async function withReminders(db: Executor, rows: TaskRow[]): Promise<Task[]> {
   return rows.map((row) => toTask(row, reminders.get(row.id) ?? []));
 }
 
-// Mudanças que não mexem no vencimento nem nos lembretes (concluir, reabrir, excluir).
+// Mudanças que não mexem no vencimento, nos lembretes nem na posição (excluir).
 async function updateActive(
   userId: string,
   id: string,
@@ -102,6 +104,30 @@ async function updateActive(
   if (!row) return null;
   const [updated] = await withReminders(db, [row]);
   return updated;
+}
+
+// Abertas e não excluídas do usuário no grupo de vencimento `dueDate` (SPEC-125): a mesma
+// data, ou todas as sem data quando `dueDate` é null.
+function openInGroup(userId: string, dueDate: string | null) {
+  return and(
+    eq(task.userId, userId),
+    isNull(task.deletedAt),
+    isNull(task.completedAt),
+    sql`${task.dueDate} is not distinct from ${dueDate}`,
+  );
+}
+
+// Posição de quem entra no grupo (tarefa nova, data nova, reaberta): o fim do grupo.
+async function endOfGroup(
+  db: Executor,
+  userId: string,
+  dueDate: string | null,
+): Promise<number> {
+  const [{ next }] = await db
+    .select({ next: sql<number>`coalesce(max(${task.position}), -1) + 1` })
+    .from(task)
+    .where(openInGroup(userId, dueDate));
+  return Number(next);
 }
 
 // Grava os lembretes pedidos ou, sem pedido, mantém só os que ainda combinam com o
@@ -132,13 +158,15 @@ export async function createTask(
   await assertOwnList(userId, input.listId);
 
   return getDb().transaction(async (tx) => {
+    const dueDate = input.dueDate ?? null;
     const [row] = await tx
       .insert(task)
       .values({
         userId,
+        position: await endOfGroup(tx, userId, dueDate),
         title: input.title,
         description: input.description ?? null,
-        dueDate: input.dueDate ?? null,
+        dueDate,
         dueTime: input.dueTime ?? null,
         listId: input.listId ?? null,
         // A regra parte do vencimento (SPEC-51): o Até só existe com uma repetição.
@@ -173,15 +201,22 @@ export async function listTasks(
           : eq(task.listId, listId),
   );
 
-  return selectTasks(owned, status);
+  return selectTasks(owned, status, "manual");
 }
 
-// Tarefas abertas ou concluídas que atendem a `where`, nas ordens de /tarefas: as abertas
-// por data, hora (sem hora antes) e criação; as concluídas pela conclusão mais recente.
+// Tarefas abertas ou concluídas que atendem a `where`. As concluídas saem pela conclusão
+// mais recente. As abertas saem por data (sem data no fim) e, dentro dela, na ordem manual
+// de /tarefas (`"manual"`, SPEC-125: posição e criação) ou na ordem por hora da busca
+// (`"due"`: sem hora antes, depois a criação).
 async function selectTasks(
   where: SQL | undefined,
   status: TaskStatus,
+  order: "manual" | "due",
 ): Promise<Task[]> {
+  const withinDay =
+    order === "manual"
+      ? [asc(task.position), asc(task.createdAt)]
+      : [sql`${task.dueTime} asc nulls first`, asc(task.createdAt)];
   const rows =
     status === "completed"
       ? await getDb()
@@ -193,11 +228,7 @@ async function selectTasks(
           .select()
           .from(task)
           .where(and(where, isNull(task.completedAt)))
-          .orderBy(
-            sql`${task.dueDate} asc nulls last`,
-            sql`${task.dueTime} asc nulls first`,
-            asc(task.createdAt),
-          );
+          .orderBy(sql`${task.dueDate} asc nulls last`, ...withinDay);
 
   return withReminders(getDb(), rows);
 }
@@ -214,8 +245,8 @@ export async function searchTasks(
     or(matches(task.title, query), matches(task.description, query)),
   );
   const [open, completed] = await Promise.all([
-    selectTasks(where, "open"),
-    selectTasks(where, "completed"),
+    selectTasks(where, "open", "due"),
+    selectTasks(where, "completed", "due"),
   ]);
   return { open, completed };
 }
@@ -301,6 +332,18 @@ export async function updateTask(
   }
 
   return getDb().transaction(async (tx) => {
+    // Mudar a data leva a tarefa para o fim do grupo da nova data (SPEC-125); a mesma data
+    // de antes mantém a posição. A trava evita que outra escrita mude a data no meio.
+    if (input.dueDate !== undefined) {
+      const [current] = await tx
+        .select({ dueDate: task.dueDate })
+        .from(task)
+        .where(activeTask(userId, id))
+        .for("update");
+      if (current && current.dueDate !== input.dueDate) {
+        values.position = await endOfGroup(tx, userId, input.dueDate);
+      }
+    }
     const row = await updateRow(tx, userId, id, values);
     if (!row) return null;
     const reminders = await saveReminders(tx, userId, row, input.reminders);
@@ -369,6 +412,8 @@ export function completeTaskWithNext(
         .insert(task)
         .values({
           userId,
+          // A próxima da série entra no fim do grupo da nova data (SPEC-125).
+          position: await endOfGroup(tx, userId, nextDue),
           title: row.title,
           description: row.description,
           listId: row.listId,
@@ -401,8 +446,68 @@ export async function completeTask(
   return result?.task ?? null;
 }
 
-export function reopenTask(userId: string, id: string) {
-  return updateActive(userId, id, { completedAt: null });
+// Reabrir uma concluída a põe no fim do grupo do seu vencimento (SPEC-125); reabrir uma
+// tarefa já aberta só renova updated_at, como antes.
+export function reopenTask(userId: string, id: string): Promise<Task | null> {
+  return getDb().transaction(async (tx) => {
+    const [current] = await tx
+      .select({ dueDate: task.dueDate, completedAt: task.completedAt })
+      .from(task)
+      .where(activeTask(userId, id))
+      .for("update");
+    if (!current) return null;
+    const values: PgUpdateSetSource<typeof task> = { completedAt: null };
+    if (current.completedAt) {
+      values.position = await endOfGroup(tx, userId, current.dueDate);
+    }
+    const row = await updateRow(tx, userId, id, values);
+    if (!row) return null;
+    const [reopened] = await withReminders(tx, [row]);
+    return reopened;
+  });
+}
+
+// Ordem manual de /tarefas (SPEC-125): põe a tarefa `id` antes ou depois de `targetId`,
+// que precisa ser do mesmo grupo (abertas e não excluídas do usuário com o mesmo
+// vencimento), e renumera o grupo de 0 a n-1. Devolve false, sem escrever nada, se uma das
+// duas não está no grupo (outro grupo, concluída, excluída, de outro usuário, inexistente)
+// ou se são a mesma. Não renova updated_at, uma exceção ao ADR 0004: a posição não sai na
+// API, e renovar marcaria o grupo inteiro como alterado na sincronização (ADR 0016).
+export function reorderTask(
+  userId: string,
+  { id, targetId, placement }: ReorderTaskInput,
+): Promise<boolean> {
+  if (id === targetId) return Promise.resolve(false);
+
+  return getDb().transaction(async (tx) => {
+    const [moving] = await tx
+      .select({ dueDate: task.dueDate })
+      .from(task)
+      .where(and(activeTask(userId, id), isNull(task.completedAt)));
+    if (!moving) return false;
+
+    // Trava o grupo inteiro: dois arrastos simultâneos no mesmo dia são feitos um depois do outro.
+    const group = await tx
+      .select({ id: task.id, position: task.position })
+      .from(task)
+      .where(openInGroup(userId, moving.dueDate))
+      .orderBy(asc(task.position), asc(task.createdAt))
+      .for("update");
+
+    const ids = group.map((row) => row.id);
+    if (!ids.includes(id) || !ids.includes(targetId)) return false;
+
+    const order = ids.filter((rowId) => rowId !== id);
+    const at = order.indexOf(targetId) + (placement === "after" ? 1 : 0);
+    order.splice(at, 0, id);
+
+    const current = new Map(group.map((row) => [row.id, row.position]));
+    for (const [position, rowId] of order.entries()) {
+      if (current.get(rowId) === position) continue;
+      await tx.update(task).set({ position }).where(eq(task.id, rowId));
+    }
+    return true;
+  });
 }
 
 export function deleteTask(userId: string, id: string) {
