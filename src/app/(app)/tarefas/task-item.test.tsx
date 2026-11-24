@@ -17,7 +17,7 @@ import type { TaskList } from "@/lib/lists/types";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
 import { SAVE_ERROR } from "./task-form";
-import { TaskItem } from "./task-item";
+import { DragHandle, TaskItem } from "./task-item";
 
 vi.mock("@/app/actions/tasks", () => ({
   createTask: vi.fn(),
@@ -361,8 +361,8 @@ describe("TaskItem e listas", () => {
   });
 });
 
-// SPEC-125, CA5: a alça vem só com as ligações do arrasto, que a lista passa às tarefas
-// que podem ser reordenadas.
+// SPEC-125, CA5: a alça vem só quando a lista a passa, às tarefas que podem ser
+// reordenadas.
 describe("TaskItem e a alça de reordenar", () => {
   it("sem as ligações do arrasto, não mostra a alça", () => {
     renderItem();
@@ -378,7 +378,8 @@ describe("TaskItem e a alça de reordenar", () => {
         <TaskItem
           task={TASK}
           today={TODAY}
-          sortable={{ ref, handleRef, isDragging: false }}
+          ref={ref}
+          handle={<DragHandle title={TASK.title} handleRef={handleRef} />}
         />
       </ul>,
     );

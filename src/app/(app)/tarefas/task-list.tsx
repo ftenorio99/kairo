@@ -15,7 +15,7 @@ import { INBOX_PARAM, ListFilter } from "./list-filter";
 import { ListManager } from "./list-manager";
 import { groupKey, groupSizes, moveWithinGroup } from "./reorder";
 import { TaskForm } from "./task-form";
-import { TaskItem } from "./task-item";
+import { DragHandle, TaskItem } from "./task-item";
 
 type DragEndEvent = Parameters<DragDropEventHandlers["onDragEnd"]>[0];
 
@@ -187,7 +187,14 @@ function SortableTaskItem({
     type: key,
     accept: key,
   });
-  return <TaskItem {...props} sortable={{ ref, handleRef, isDragging }} />;
+  return (
+    <TaskItem
+      {...props}
+      ref={ref}
+      isDragging={isDragging}
+      handle={<DragHandle title={props.task.title} handleRef={handleRef} />}
+    />
+  );
 }
 
 // Criação (SPEC-92, CA6): a linha cria só com o título, como antes; "Mais detalhes" abre o

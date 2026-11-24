@@ -2,7 +2,13 @@
 
 import { cn } from "cn";
 import { GripVertical, Pencil, Trash2 } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import {
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { completeTask, deleteTask, reopenTask } from "@/app/actions/tasks";
 import { Button } from "@/components/ui/button";
@@ -17,21 +23,40 @@ import { SAVE_ERROR, TaskForm } from "./task-form";
 
 type Mode = "view" | "edit" | "confirm-delete";
 
-// Ligações do arrasto (SPEC-125), passadas só às tarefas que podem ser reordenadas: o
-// item inteiro é o elemento que se move, e a alça é o único ponto que inicia o arrasto.
-export type TaskSortable = {
-  ref: (element: Element | null) => void;
-  handleRef: (element: Element | null) => void;
-  isDragging: boolean;
-};
-
 type TaskItemProps = {
   task: Task;
   today: string;
   lists?: TaskList[];
   allDayTime?: string | null;
-  sortable?: TaskSortable;
+  // Arrasto (SPEC-125), só nas tarefas que podem ser reordenadas: o item inteiro é o
+  // elemento que se move, e a alça (DragHandle) é o único ponto que inicia o arrasto.
+  ref?: Ref<HTMLLIElement>;
+  handle?: ReactNode;
+  isDragging?: boolean;
 };
+
+// Alça de reordenar (SPEC-125), à esquerda do checkbox. Alvo de toque de 44×44 px, com as
+// margens negativas mantendo a altura do item. touch-none: no celular, segurar a alça
+// arrasta; o resto do cartão rola a página.
+export function DragHandle({
+  title,
+  handleRef,
+}: {
+  title: string;
+  handleRef: Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={handleRef}
+      type="button"
+      aria-label={`Reordenar ${title}`}
+      title="Arrastar para reordenar"
+      className="-my-2.5 -mr-2 -ml-3 flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring active:cursor-grabbing"
+    >
+      <GripVertical aria-hidden="true" className="size-4" />
+    </button>
+  );
+}
 
 function firstError(errors: Record<string, string[]>) {
   return errors.id?.[0] ?? Object.values(errors)[0]?.[0] ?? SAVE_ERROR;
@@ -42,7 +67,9 @@ export function TaskItem({
   today,
   lists = [],
   allDayTime = null,
-  sortable,
+  ref,
+  handle,
+  isDragging = false,
 }: TaskItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
@@ -72,25 +99,13 @@ export function TaskItem({
 
   return (
     <li
-      ref={sortable?.ref}
+      ref={ref}
       className={cn(
         "group flex items-start gap-3 border bg-card p-3",
-        sortable?.isDragging && "relative z-10 shadow-md",
+        isDragging && "relative z-10 shadow-md",
       )}
     >
-      {sortable && (
-        // Alvo de toque de 44×44 px, com as margens negativas mantendo a altura do item.
-        // touch-none: no celular, segurar a alça arrasta; o resto do cartão rola a página.
-        <button
-          ref={sortable.handleRef}
-          type="button"
-          aria-label={`Reordenar ${task.title}`}
-          title="Arrastar para reordenar"
-          className="-my-2.5 -mr-2 -ml-3 flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring active:cursor-grabbing"
-        >
-          <GripVertical aria-hidden="true" className="size-4" />
-        </button>
-      )}
+      {handle}
       <Checkbox
         className="mt-1"
         checked={completed}
