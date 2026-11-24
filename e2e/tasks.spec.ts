@@ -211,6 +211,39 @@ test.describe("reordenar arrastando", () => {
     await page.reload();
     await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([b, a, c]);
   });
+
+  // SPEC-128, CA7: a ordem manual aparece no dia, na semana e na busca.
+  test("a nova ordem aparece no dia, na semana e na busca", async ({
+    page,
+  }) => {
+    const day = "2099-07-20";
+    const [a, b, c] = await createGroup(page, "Ordem global", day);
+    // Posição relativa dos títulos no texto da página.
+    const order = async () => {
+      const text = await page.locator("main").innerText();
+      return [a, b, c].sort((x, y) => text.indexOf(x) - text.indexOf(y));
+    };
+
+    // Arrasta a última para o topo pelo teclado.
+    const save = saved(page);
+    await handle(page, c).focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Space");
+    await save;
+    await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([c, a, b]);
+
+    for (const url of [
+      `/?dia=${day}`,
+      `/semana?dia=${day}`,
+      `/busca?q=${encodeURIComponent("Ordem global")}`,
+    ]) {
+      await page.goto(url);
+      await expect(page.getByText(a).first()).toBeVisible();
+      expect(await order()).toEqual([c, a, b]);
+    }
+  });
 });
 
 // SPEC-92, CA3 e CA5: o painel fecha com Esc sem gravar e, ao salvar, grava e fecha; nos

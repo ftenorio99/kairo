@@ -52,10 +52,10 @@ test("mostra os itens do dia em ordem e atualiza o progresso ao concluir", async
   const position = (title: string) =>
     texts.findIndex((text) => text.includes(title));
   expect(
-    [allDayEvent, untimedTask, timedEvent, timedTask].map(position),
+    [allDayEvent, timedTask, untimedTask, timedEvent].map(position),
   ).toEqual([0, 1, 2, 3]);
   await expect(dayItems(page).nth(0)).toContainText("Dia inteiro");
-  await expect(dayItems(page).nth(2)).toContainText("09:00–10:00");
+  await expect(dayItems(page).nth(3)).toContainText("09:00–10:00");
 
   await expect(page.getByText("0 de 2 tarefas concluídas")).toBeVisible();
   await page.getByRole("checkbox", { name: `Concluir ${untimedTask}` }).click();

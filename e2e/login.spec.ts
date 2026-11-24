@@ -43,3 +43,15 @@ test("no celular, sai pela seção Conta em /ajustes", async ({ page }) => {
     .click();
   await expect(page).toHaveURL("/login");
 });
+
+// SPEC-128, CA8: sem sessão, o dia, a semana e a busca levam ao login.
+test("sem sessão, dia, semana e busca levam ao login", async ({ page }) => {
+  for (const url of [
+    "/?dia=2099-07-20",
+    "/semana?dia=2099-07-20",
+    "/busca?q=teste",
+  ]) {
+    await page.goto(url);
+    await expect(page).toHaveURL("/login");
+  }
+});
