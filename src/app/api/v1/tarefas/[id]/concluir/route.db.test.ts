@@ -232,6 +232,7 @@ describe("POST /api/v1/tarefas/{id}/concluir", () => {
         title: "Pão",
         dueDate: "2026-11-20",
       });
+      const before = await rawTask(open.id);
 
       const response = await post(
         open.id,
@@ -244,7 +245,7 @@ describe("POST /api/v1/tarefas/{id}/concluir", () => {
         error: "invalid_request",
         message: "O parâmetro vencimento precisa ser uma data AAAA-MM-DD.",
       });
-      expect((await rawTask(open.id)).completedAt).toBeNull();
+      expect(await rawTask(open.id)).toEqual(before);
     },
   );
 

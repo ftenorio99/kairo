@@ -158,11 +158,9 @@ function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
           </p>
         )}
       </div>
-      <Button type="submit" className="mt-6" disabled={isPending}>
-        Gerar token
-      </Button>
       {/* Escopo fixo depois da criação; "Leitura" por padrão (SPEC-121). Mesmo padrão do
-          grupo Tema (theme-settings.tsx). */}
+          grupo Tema (theme-settings.tsx). Vem antes do botão para a ordem de tabulação
+          seguir a de leitura. */}
       <fieldset className="basis-full space-y-1" disabled={isPending}>
         <legend className="text-sm font-medium">Escopo</legend>
         <div className="flex flex-wrap gap-4">
@@ -187,6 +185,9 @@ function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
           ))}
         </div>
       </fieldset>
+      <Button type="submit" className="mt-6" disabled={isPending}>
+        Gerar token
+      </Button>
     </form>
   );
 }
