@@ -39,7 +39,7 @@ Em `/tarefas`, a pessoa arrasta uma tarefa aberta para outra posição entre as 
 | Tarefa reaberta                                                                                       | fim do grupo do seu vencimento             |
 | Tarefa concluída ou excluída                                                                          | sai do grupo; as outras não mudam de ordem |
 
-**Onde a ordem manual não vale:** a agenda (hoje, semana, mês), as atrasadas da agenda, a busca e a API de leitura continuam exatamente na ordem atual.
+**Onde a ordem manual não vale (substituído pela SPEC-128, que a aplica na agenda, nas atrasadas e na busca; a API segue como está):** a agenda (hoje, semana, mês), as atrasadas da agenda, a busca e a API de leitura continuam exatamente na ordem atual.
 
 ## Critérios de aceite
 
@@ -58,7 +58,7 @@ Em `/tarefas`, a pessoa arrasta uma tarefa aberta para outra posição entre as 
 | CA11 | Concluir uma tarefa recorrente põe a próxima da série no fim do grupo da nova data; reabrir uma tarefa a põe no fim do grupo do seu vencimento.                                                                                                                                                     | unitário (serviço)                                           |
 | CA12 | Se a action de reordenar devolver erro ou lançar exceção, a lista volta à ordem anterior e aparece `Não foi possível salvar a nova ordem.` com `role="alert"`.                                                                                                                                      | unitário (componente)                                        |
 | CA13 | Soltar a tarefa na mesma posição de onde saiu não chama a action.                                                                                                                                                                                                                                   | unitário (componente)                                        |
-| CA14 | A agenda (`listTasksInRange`, `listOverdueTasks`), a busca (`searchTasks`) e a API de leitura mantêm a ordem atual mesmo depois de uma reordenação manual que contrarie a hora.                                                                                                                     | unitário (serviço)                                           |
+| CA14 | _(substituído pela SPEC-128)_ A agenda (`listTasksInRange`, `listOverdueTasks`), a busca (`searchTasks`) e a API de leitura mantêm a ordem atual mesmo depois de uma reordenação manual que contrarie a hora.                                                                                       | unitário (serviço)                                           |
 | CA15 | Reordenar não muda o `updatedAt` de nenhuma tarefa, e a action de reordenar exige sessão e só mexe nas tarefas do usuário logado.                                                                                                                                                                   | unitário (serviço e action)                                  |
 
 ## Fora de escopo
@@ -141,3 +141,4 @@ Em `/tarefas`, a pessoa arrasta uma tarefa aberta para outra posição entre as 
 
 - 2026-11-24: criação.
 - 2026-11-24: aprovada.
+- 2026-11-24: CA14 e "Onde a ordem manual não vale" substituídos pela SPEC-128.
