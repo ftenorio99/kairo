@@ -4,17 +4,16 @@ import type { Task } from "@/lib/tasks/types";
 import { daysBetween } from "./dates";
 import type { AgendaDay, AgendaItem } from "./types";
 
-// Ordem dentro do dia (SPEC-17): eventos sem hora, tarefas sem hora e depois os itens com
-// hora, por horário. No mesmo horário, eventos antes de tarefas; o resto, pela criação.
+// Ordem dentro do dia (SPEC-17, SPEC-128): eventos sem hora, tarefas na ordem em que o serviço
+// as entrega (ordem manual; a hora não ordena) e eventos com hora, por horário.
 const UNTIMED_EVENT = 0;
-const UNTIMED_TASK = 1;
+const TASK = 1;
 const TIMED = 2;
 
 type Sortable = {
   item: AgendaItem;
   group: number;
   time: string;
-  kindOrder: number;
   createdAt: number;
 };
 
@@ -43,32 +42,28 @@ function eventEntry(event: CalendarEvent, day: string): Sortable {
     event.allDay ||
     !event.startTime ||
     (day !== event.startDate && day !== event.endDate);
-  if (untimed)
-    return { item, group: UNTIMED_EVENT, time: "", kindOrder: 0, createdAt };
+  if (untimed) return { item, group: UNTIMED_EVENT, time: "", createdAt };
 
   // No último dia de um evento que começou antes, o horário do dia conta como 00:00.
   const time = day === event.startDate ? event.startTime! : "00:00";
-  return { item, group: TIMED, time, kindOrder: 0, createdAt };
+  return { item, group: TIMED, time, createdAt };
 }
 
-function taskEntry(task: Task, day: string): Sortable {
+function taskEntry(task: Task, day: string, index: number): Sortable {
   const item: AgendaItem = {
     kind: "task",
     key: `task:${task.id}:${day}`,
     task,
     timeLabel: task.dueTime,
   };
-  const createdAt = task.createdAt.getTime();
-  return task.dueTime
-    ? { item, group: TIMED, time: task.dueTime, kindOrder: 1, createdAt }
-    : { item, group: UNTIMED_TASK, time: "", kindOrder: 1, createdAt };
+  // O índice na lista do serviço mantém a ordem manual.
+  return { item, group: TASK, time: "", createdAt: index };
 }
 
 function compare(a: Sortable, b: Sortable) {
   return (
     a.group - b.group ||
     a.time.localeCompare(b.time) ||
-    a.kindOrder - b.kindOrder ||
     a.createdAt - b.createdAt
   );
 }
@@ -88,7 +83,7 @@ export function buildDays(
         .map((event) => eventEntry(event, date)),
       ...tasks
         .filter((task) => task.dueDate === date)
-        .map((task) => taskEntry(task, date)),
+        .map((task, index) => taskEntry(task, date, index)),
     ].sort(compare);
 
     const dayTasks = tasks.filter((task) => task.dueDate === date);

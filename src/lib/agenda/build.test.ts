@@ -73,38 +73,58 @@ function labels(items: AgendaItem[]) {
 }
 
 describe("buildDays", () => {
-  it("ordena: eventos sem hora, tarefas sem hora, depois por horário", () => {
+  it("CA4: eventos sem hora, tarefas na ordem recebida e eventos com hora", () => {
     const [day] = buildDays(
       DAY,
       DAY,
       [
         event("Reunião 14h", [DAY, "14:00"], [DAY, "15:00"]),
+        event("Madrugada 6h", [DAY, "06:00"], [DAY, "07:00"]),
         event("Feriado", [DAY, null], [DAY, null]),
+        event("Três dias", ["2026-11-09", "10:00"], ["2026-11-11", "12:00"]),
       ],
       [
-        task("Tarefa 9h", DAY, "09:00"),
+        task("Tarefa 22h", DAY, "22:00"),
+        task("Tarefa 7h", DAY, "07:00"),
         task("Tarefa sem hora", DAY),
-        task("Tarefa 14h", DAY, "14:00"),
       ],
     );
 
+    // A hora da tarefa não muda a posição: a das 22:00 vem antes da das 07:00.
     expect(labels(day.items)).toEqual([
       ["Feriado", "Dia inteiro"],
+      ["Três dias", "o dia todo"],
+      ["Tarefa 22h", "22:00"],
+      ["Tarefa 7h", "07:00"],
       ["Tarefa sem hora", null],
-      ["Tarefa 9h", "09:00"],
+      ["Madrugada 6h", "06:00–07:00"],
       ["Reunião 14h", "14:00–15:00"],
-      ["Tarefa 14h", "14:00"],
     ]);
   });
 
-  it("no mesmo grupo e horário, desempata pela criação", () => {
+  it("CA5: mantém as concluídas, recebidas depois das abertas, depois delas", () => {
     const [day] = buildDays(
       DAY,
       DAY,
       [],
-      [task("Primeira", DAY), task("Segunda", DAY)],
+      [
+        task("Aberta", DAY, "20:00"),
+        task("Concluída recente", DAY, "08:00", true),
+        task("Concluída antiga", DAY, null, true),
+      ],
     );
-    expect(day.items.map(titleOf)).toEqual(["Primeira", "Segunda"]);
+    expect(day.items.map(titleOf)).toEqual([
+      "Aberta",
+      "Concluída recente",
+      "Concluída antiga",
+    ]);
+  });
+
+  it("mantém a ordem recebida, sem desempatar pela criação", () => {
+    const first = task("Primeira", DAY);
+    const second = task("Segunda", DAY);
+    const [day] = buildDays(DAY, DAY, [], [second, first]);
+    expect(day.items.map(titleOf)).toEqual(["Segunda", "Primeira"]);
   });
 
   it("repete um evento com hora de 3 dias, com o rótulo e a ordem de cada dia", () => {
@@ -133,8 +153,8 @@ describe("buildDays", () => {
       ["Sem hora no meio", null],
     ]);
     expect(labels(days[2].items)).toEqual([
-      ["Congresso", "até as 02:00"],
       ["Cedo no último", "00:30"],
+      ["Congresso", "até as 02:00"],
     ]);
     // A key do evento muda a cada dia, para a lista do React não repetir chaves.
     const keys = days.flatMap((day) =>

@@ -201,22 +201,16 @@ export async function listTasks(
           : eq(task.listId, listId),
   );
 
-  return selectTasks(owned, status, "manual");
+  return selectTasks(owned, status);
 }
 
 // Tarefas abertas ou concluídas que atendem a `where`. As concluídas saem pela conclusão
 // mais recente. As abertas saem por data (sem data no fim) e, dentro dela, na ordem manual
-// de /tarefas (`"manual"`, SPEC-125: posição e criação) ou na ordem por hora da busca
-// (`"due"`: sem hora antes, depois a criação).
+// de /tarefas: posição e criação (SPEC-125; vale também na busca, SPEC-128).
 async function selectTasks(
   where: SQL | undefined,
   status: TaskStatus,
-  order: "manual" | "due",
 ): Promise<Task[]> {
-  const withinDay =
-    order === "manual"
-      ? [asc(task.position), asc(task.createdAt)]
-      : [sql`${task.dueTime} asc nulls first`, asc(task.createdAt)];
   const rows =
     status === "completed"
       ? await getDb()
@@ -228,7 +222,11 @@ async function selectTasks(
           .select()
           .from(task)
           .where(and(where, isNull(task.completedAt)))
-          .orderBy(sql`${task.dueDate} asc nulls last`, ...withinDay);
+          .orderBy(
+            sql`${task.dueDate} asc nulls last`,
+            asc(task.position),
+            asc(task.createdAt),
+          );
 
   return withReminders(getDb(), rows);
 }
@@ -245,13 +243,15 @@ export async function searchTasks(
     or(matches(task.title, query), matches(task.description, query)),
   );
   const [open, completed] = await Promise.all([
-    selectTasks(where, "open", "due"),
-    selectTasks(where, "completed", "due"),
+    selectTasks(where, "open"),
+    selectTasks(where, "completed"),
   ]);
   return { open, completed };
 }
 
 // Tarefas abertas e concluídas com vencimento entre `from` e `to`, inclusive (agenda, SPEC-17).
+// Em cada dia, as abertas vêm pela ordem manual e depois as concluídas, a mais recente
+// primeiro; a hora não ordena (SPEC-128).
 export async function listTasksInRange(
   userId: string,
   from: string,
@@ -269,13 +269,16 @@ export async function listTasksInRange(
     )
     .orderBy(
       asc(task.dueDate),
-      sql`${task.dueTime} asc nulls first`,
+      sql`${task.completedAt} is not null`,
+      sql`case when ${task.completedAt} is null then ${task.position} end asc`,
+      desc(task.completedAt),
       asc(task.createdAt),
     );
   return withReminders(getDb(), rows);
 }
 
-// Abertas que venceram antes de `today`: por vencimento, as sem hora antes, depois a criação.
+// Abertas que venceram antes de `today`: por vencimento e, no mesmo dia, pela ordem manual
+// (SPEC-128).
 export async function listOverdueTasks(
   userId: string,
   today: string,
@@ -291,11 +294,7 @@ export async function listOverdueTasks(
         lt(task.dueDate, today),
       ),
     )
-    .orderBy(
-      asc(task.dueDate),
-      sql`${task.dueTime} asc nulls first`,
-      asc(task.createdAt),
-    );
+    .orderBy(asc(task.dueDate), asc(task.position), asc(task.createdAt));
   return withReminders(getDb(), rows);
 }
 

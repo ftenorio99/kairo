@@ -861,7 +861,7 @@ describe("consultas da agenda", () => {
   });
 
   describe("listOverdueTasks", () => {
-    it("devolve as abertas vencidas antes de hoje, por vencimento, sem hora antes", async () => {
+    it("devolve as abertas vencidas antes de hoje, por vencimento e, no mesmo dia, pela ordem manual", async () => {
       await add("Anteontem 10h", "2026-11-08", "10:00");
       await add("Anteontem sem hora", "2026-11-08");
       await add("Ontem", "2026-11-09");
@@ -875,9 +875,10 @@ describe("consultas da agenda", () => {
 
       const result = await listOverdueTasks(OWNER, "2026-11-10");
 
+      // A hora não ordena (SPEC-128): vale a posição, e a tarefa nova entra no fim do dia.
       expect(titles(result)).toEqual([
-        "Anteontem sem hora",
         "Anteontem 10h",
+        "Anteontem sem hora",
         "Ontem",
       ]);
     });
@@ -1513,21 +1514,102 @@ describe("ordem manual", () => {
     expect(await openTitles()).toEqual(["B", "D"]);
   });
 
-  it("CA14: agenda, atrasadas, busca e API mantêm a ordem por hora depois de uma reordenação", async () => {
+  // SPEC-128: a ordem manual vale na agenda, nas atrasadas e na busca, dentro do mesmo dia.
+  async function dragBefore(id: string, targetId: string) {
+    await reorderTask(OWNER, { id, targetId, placement: "before" });
+  }
+
+  it("SPEC-128 CA1: listTasksInRange usa a ordem manual no dia, com as concluídas no fim", async () => {
     const early = await add("tarefa 08:00", DAY, { dueTime: "08:00" });
     const late = await add("tarefa 15:00", DAY, { dueTime: "15:00" });
-    await reorderTask(OWNER, {
-      id: late.id,
-      targetId: early.id,
-      placement: "before",
-    });
-    expect(await openTitles()).toEqual(["tarefa 15:00", "tarefa 08:00"]);
+    const done = await add("concluída");
+    await add("outro dia", "2026-12-11");
+    await completeTask(OWNER, done.id);
+    await dragBefore(late.id, early.id);
 
-    const byTime = ["tarefa 08:00", "tarefa 15:00"];
-    expect(titles(await listTasksInRange(OWNER, DAY, DAY))).toEqual(byTime);
-    expect(titles(await listOverdueTasks(OWNER, "2026-12-11"))).toEqual(byTime);
-    expect(titles((await searchTasks(OWNER, "tarefa")).open)).toEqual(byTime);
-    // A API ordena por updatedAt e id e não expõe a posição.
+    expect(titles(await listTasksInRange(OWNER, DAY, "2026-12-11"))).toEqual([
+      "tarefa 15:00",
+      "tarefa 08:00",
+      "concluída",
+      "outro dia",
+    ]);
+  });
+
+  it("SPEC-128 CA2: listOverdueTasks ordena por vencimento e reordenar muda só o dia", async () => {
+    const a = await add("A", "2026-12-08");
+    const b = await add("B", "2026-12-08");
+    await add("C", "2026-12-09");
+    await add("D", "2026-12-09");
+    expect(titles(await listOverdueTasks(OWNER, DAY))).toEqual([
+      "A",
+      "B",
+      "C",
+      "D",
+    ]);
+
+    await dragBefore(b.id, a.id);
+
+    expect(titles(await listOverdueTasks(OWNER, DAY))).toEqual([
+      "B",
+      "A",
+      "C",
+      "D",
+    ]);
+  });
+
+  it("SPEC-128 CA3: a busca ordena por vencimento e pela ordem manual; concluídas pela conclusão", async () => {
+    await add("busca sem data", null);
+    const first = await add("busca primeira");
+    const second = await add("busca segunda");
+    await add("busca outro dia", "2026-12-09");
+    const doneA = await add("busca concluída A");
+    const doneB = await add("busca concluída B");
+    await completeTask(OWNER, doneA.id);
+    await completeTask(OWNER, doneB.id);
+    await dragBefore(second.id, first.id);
+
+    const result = await searchTasks(OWNER, "busca");
+
+    expect(titles(result.open)).toEqual([
+      "busca outro dia",
+      "busca segunda",
+      "busca primeira",
+      "busca sem data",
+    ]);
+    expect(titles(result.completed)).toEqual([
+      "busca concluída B",
+      "busca concluída A",
+    ]);
+  });
+
+  it("SPEC-128 CA5: concluídas ficam abaixo das abertas, a mais recente primeiro; reabrir põe no fim das abertas", async () => {
+    const open = await add("aberta");
+    const doneA = await add("concluída A");
+    const doneB = await add("concluída B");
+    await completeTask(OWNER, doneA.id);
+    await completeTask(OWNER, doneB.id);
+
+    expect(titles(await listTasksInRange(OWNER, DAY, DAY))).toEqual([
+      "aberta",
+      "concluída B",
+      "concluída A",
+    ]);
+
+    await reopenTask(OWNER, doneA.id);
+
+    expect(open.title).toBe("aberta");
+    expect(titles(await listTasksInRange(OWNER, DAY, DAY))).toEqual([
+      "aberta",
+      "concluída A",
+      "concluída B",
+    ]);
+  });
+
+  it("SPEC-128 CA6: a API mantém a ordem por updatedAt e id e não expõe a posição", async () => {
+    const early = await add("tarefa 08:00", DAY, { dueTime: "08:00" });
+    const late = await add("tarefa 15:00", DAY, { dueTime: "15:00" });
+    await dragBefore(late.id, early.id);
+
     const api = await listTasksForApi(OWNER, null);
     expect(api.map((item) => item.id)).toEqual([early.id, late.id]);
     expect(api[0]).not.toHaveProperty("position");

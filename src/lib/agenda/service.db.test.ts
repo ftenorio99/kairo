@@ -288,7 +288,8 @@ describe("serviço da agenda", () => {
       expect(agenda.days.at(-1)!.date).toBe("2026-12-06");
       for (const date of ["2026-10-31", "2026-11-01", "2026-11-02"])
         expect(itemsOf(agenda, date)).toContain("Viagem");
-      expect(itemsOf(agenda, "2026-11-13")).toEqual(["Feita", "Aberta"]);
+      // As abertas antes das concluídas (SPEC-128).
+      expect(itemsOf(agenda, "2026-11-13")).toEqual(["Aberta", "Feita"]);
       // A atrasada fica no dia do vencimento, sem a seção de atrasadas.
       expect(itemsOf(agenda, "2026-11-03")).toEqual(["Atrasada"]);
       // A série semanal de quarta aparece em cada semana da grade.
