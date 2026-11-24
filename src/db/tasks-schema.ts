@@ -3,6 +3,7 @@ import {
   check,
   date,
   index,
+  integer,
   pgTable,
   text,
   time,
@@ -37,6 +38,9 @@ export const task = pgTable(
     repeat: text("repeat", { enum: ["daily", "weekly", "monthly", "yearly"] }),
     repeatUntil: date("repeat_until", { mode: "string" }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    // Ordem manual dentro do grupo de vencimento em /tarefas (SPEC-125): só vale entre as
+    // abertas e não excluídas do usuário com a mesma due_date (ou todas sem data).
+    position: integer("position").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

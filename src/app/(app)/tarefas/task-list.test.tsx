@@ -5,9 +5,12 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { SortableDraggable } from "@dnd-kit/dom/sortable";
+import type { DragDropEventHandlers } from "@dnd-kit/react";
+import { act, type ComponentProps } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createTask } from "@/app/actions/tasks";
+import { createTask, reorderTask } from "@/app/actions/tasks";
 
 import type { Task } from "@/lib/tasks/types";
 
@@ -26,7 +29,24 @@ vi.mock("@/app/actions/tasks", () => ({
   completeTask: vi.fn(),
   reopenTask: vi.fn(),
   deleteTask: vi.fn(),
+  reorderTask: vi.fn(),
 }));
+
+// O provider de verdade, guardando o onDragEnd para os testes simularem o fim do arrasto.
+type DragEnd = DragDropEventHandlers["onDragEnd"];
+const drag = vi.hoisted(() => ({ end: undefined as DragEnd | undefined }));
+vi.mock("@dnd-kit/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@dnd-kit/react")>();
+  return {
+    ...actual,
+    DragDropProvider: (
+      props: ComponentProps<typeof actual.DragDropProvider>,
+    ) => {
+      drag.end = props.onDragEnd;
+      return <actual.DragDropProvider {...props} />;
+    },
+  };
+});
 
 const TODAY = "2026-10-30";
 
@@ -190,4 +210,187 @@ describe("TaskList e listas", () => {
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+});
+
+// SPEC-125: ordem manual das abertas.
+describe("TaskList e reordenação", () => {
+  const DAY = "2026-11-10";
+  const reorder = vi.mocked(reorderTask);
+
+  function dated(id: string, title: string, dueDate: string | null = DAY) {
+    return { ...task(id, title), dueDate };
+  }
+
+  const OPEN = [dated("a", "Alfa"), dated("b", "Beta"), dated("c", "Gama")];
+
+  function openTitles() {
+    const section = screen.getByRole("region", { name: "Tarefas abertas" });
+    return within(section)
+      .getAllByRole("listitem")
+      .map(
+        (item) =>
+          within(item).getByText(/^(Alfa|Beta|Gama|Delta)$/).textContent,
+      );
+  }
+
+  // Fim de arrasto como o dnd-kit entrega: a origem com o índice e o grupo finais.
+  function dropAt(
+    id: string,
+    index: number,
+    {
+      group = DAY,
+      initialGroup = group,
+      target = true,
+      canceled = false,
+    }: {
+      group?: string;
+      initialGroup?: string;
+      target?: boolean;
+      canceled?: boolean;
+    } = {},
+  ) {
+    const source = Object.defineProperties(
+      Object.create(SortableDraggable.prototype),
+      {
+        id: { value: id },
+        index: { value: index },
+        group: { value: group },
+        initialGroup: { value: initialGroup },
+      },
+    );
+    const event = {
+      operation: { source, target: target ? source : null },
+      canceled,
+    } as unknown as Parameters<DragEnd>[0];
+    act(() => drag.end!(event, {} as Parameters<DragEnd>[1]));
+  }
+
+  // Salvamento em andamento, para ver a ordem otimista. O teste termina a promessa no fim:
+  // o React junta as ações assíncronas pendentes, e uma que nunca termina seguraria a
+  // ordem otimista dos testes seguintes.
+  function pendingSave() {
+    let resolve!: () => void;
+    reorder.mockReturnValue(
+      new Promise((done) => {
+        resolve = () => done({ ok: true, data: null });
+      }),
+    );
+    return { finish: () => act(async () => resolve()) };
+  }
+
+  beforeEach(() => {
+    reorder.mockReset();
+  });
+
+  it("CA5: a alça aparece só nas abertas cujo grupo visível tem 2 ou mais", () => {
+    render(
+      <TaskList
+        open={[...OPEN, dated("d", "Delta", null)]}
+        completed={[{ ...dated("x", "Feita"), completedAt: new Date() }]}
+        today={TODAY}
+      />,
+    );
+
+    for (const title of ["Alfa", "Beta", "Gama"]) {
+      expect(
+        screen.getByRole("button", { name: `Reordenar ${title}` }),
+      ).toBeInTheDocument();
+    }
+    // Delta está sozinha no grupo sem data; a concluída nunca tem alça.
+    expect(
+      screen.queryByRole("button", { name: "Reordenar Delta" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Reordenar Feita", hidden: true }),
+    ).toBeNull();
+  });
+
+  it("CA5: com uma tarefa só no grupo visível (filtro de lista), não há alça", () => {
+    render(
+      <TaskList
+        open={[dated("a", "Alfa"), dated("b", "Beta", "2026-11-11")]}
+        completed={[]}
+        today={TODAY}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: /^Reordenar/ })).toBeNull();
+  });
+
+  it("ao soltar numa posição nova, mostra a ordem nova e salva relativo à vizinha", async () => {
+    const save = pendingSave();
+    render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+
+    dropAt("c", 0);
+
+    expect(reorder).toHaveBeenCalledWith({
+      id: "c",
+      targetId: "a",
+      placement: "before",
+    });
+    expect(openTitles()).toEqual(["Gama", "Alfa", "Beta"]);
+    await save.finish();
+  });
+
+  it("descendo, salva como depois da tarefa que ficou logo acima", async () => {
+    const save = pendingSave();
+    render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+
+    dropAt("a", 1);
+
+    expect(reorder).toHaveBeenCalledWith({
+      id: "a",
+      targetId: "b",
+      placement: "after",
+    });
+    expect(openTitles()).toEqual(["Beta", "Alfa", "Gama"]);
+    await save.finish();
+  });
+
+  it("CA13: soltar na mesma posição não chama a action", () => {
+    render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+
+    dropAt("b", 1);
+
+    expect(reorder).not.toHaveBeenCalled();
+    expect(openTitles()).toEqual(["Alfa", "Beta", "Gama"]);
+  });
+
+  it("CA6: soltar em outro grupo, fora da lista ou cancelar com Esc não salva nem muda a ordem", () => {
+    render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+
+    dropAt("a", 2, { group: "2026-11-11", initialGroup: DAY });
+    dropAt("a", 2, { target: false });
+    dropAt("a", 2, { canceled: true });
+
+    expect(reorder).not.toHaveBeenCalled();
+    expect(openTitles()).toEqual(["Alfa", "Beta", "Gama"]);
+  });
+
+  it.each([
+    [
+      "devolve erro",
+      () =>
+        reorder.mockResolvedValue({
+          ok: false,
+          errors: { id: ["Não foi possível salvar a nova ordem."] },
+        }),
+    ],
+    ["lança exceção", () => reorder.mockRejectedValue(new Error("rede"))],
+  ])(
+    "CA12: se a action %s, a ordem volta e aparece o alerta",
+    async (_name, setup) => {
+      setup();
+      render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+
+      dropAt("c", 0);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Não foi possível salvar a nova ordem.",
+      );
+      await waitFor(() =>
+        expect(openTitles()).toEqual(["Alfa", "Beta", "Gama"]),
+      );
+    },
+  );
 });

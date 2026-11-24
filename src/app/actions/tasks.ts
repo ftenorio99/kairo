@@ -9,6 +9,8 @@ import {
   createTaskInput,
   fieldErrors,
   listTasksInput,
+  REORDER_ERROR,
+  reorderTaskInput,
   taskId,
   updateTaskInput,
 } from "@/lib/tasks/schema";
@@ -100,6 +102,20 @@ export async function reopenTask(id: string) {
 
 export async function deleteTask(id: string) {
   return changeTask(id, service.deleteTask);
+}
+
+// Ordem manual de /tarefas (SPEC-125). O serviço recusa um alvo fora do grupo da tarefa.
+export async function reorderTask(
+  input: z.input<typeof reorderTaskInput>,
+): Promise<ActionResult<null>> {
+  const session = await requireSession();
+  const parsed = reorderTaskInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: { id: [REORDER_ERROR] } };
+
+  const moved = await service.reorderTask(session.user.id, parsed.data);
+  if (!moved) return { ok: false, errors: { id: [REORDER_ERROR] } };
+  refresh();
+  return { ok: true, data: null };
 }
 
 export async function listTasks(

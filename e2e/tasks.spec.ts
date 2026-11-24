@@ -108,9 +108,7 @@ test("concluir uma tarefa recorrente cria a próxima da série", async ({
   await expect(completedItem).not.toContainText("Repete");
 });
 
-test("ordena as abertas por data e hora, com as sem data no fim", async ({
-  page,
-}) => {
+test("ordena as abertas por data, com as sem data no fim", async ({ page }) => {
   // Datas em 2099, para o resultado não depender do dia em que o teste roda.
   const a = uniqueTitle("Ordem A sem data");
   const b = uniqueTitle("Ordem B dia 2 sem hora");
@@ -129,6 +127,90 @@ test("ordena as abertas por data e hora, com as sem data no fim", async ({
   const order = [a, b, c, d].sort((x, y) => position(x) - position(y));
 
   expect(order).toEqual([d, b, c, a]);
+});
+
+// SPEC-125: ordem manual das abertas, dentro do mesmo vencimento.
+test.describe("reordenar arrastando", () => {
+  // Ordem relativa das tarefas indicadas na região das abertas.
+  async function relativeOrder(page: Page, titles: string[]) {
+    const texts = await openTasks(page).getByRole("listitem").allInnerTexts();
+    const position = (title: string) =>
+      texts.findIndex((text) => text.includes(title));
+    return [...titles].sort((x, y) => position(x) - position(y));
+  }
+
+  function handle(page: Page, title: string) {
+    return page.getByRole("button", { name: `Reordenar ${title}` });
+  }
+
+  // A Server Action de reordenar é um POST para /tarefas.
+  function saved(page: Page) {
+    return page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname === "/tarefas",
+    );
+  }
+
+  async function createGroup(page: Page, prefix: string, dueDate: string) {
+    const titles = ["1", "2", "3"].map((n) => uniqueTitle(`${prefix} ${n}`));
+    for (const title of titles) await createTask(page, { title, dueDate });
+    return titles;
+  }
+
+  // CA2.
+  test("com o mouse, pela alça, e a ordem continua ao recarregar", async ({
+    page,
+  }) => {
+    // Data distante e própria, para o grupo ter só estas três tarefas.
+    const [a, b, c] = await createGroup(page, "Mouse", "2099-06-15");
+    await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([a, b, c]);
+
+    // As caixas são medidas na janela: o grupo precisa estar visível antes.
+    await handle(page, c).scrollIntoViewIfNeeded();
+    const from = await handle(page, c).boundingBox();
+    const to = await openTask(page, a).boundingBox();
+    const save = saved(page);
+    await page.mouse.move(
+      from!.x + from!.width / 2,
+      from!.y + from!.height / 2,
+    );
+    await page.mouse.down();
+    // Passos intermediários: o arrasto só começa depois de alguns pixels.
+    await page.mouse.move(from!.x + from!.width / 2, to!.y + 4, { steps: 20 });
+    await page.mouse.up();
+    await save;
+
+    await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([c, a, b]);
+    await page.reload();
+    await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([c, a, b]);
+  });
+
+  // CA3.
+  test("com o teclado, e Esc cancela sem salvar", async ({ page }) => {
+    const [a, b, c] = await createGroup(page, "Teclado", "2099-06-16");
+
+    const save = saved(page);
+    await handle(page, a).focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Space");
+    await save;
+    await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([b, a, c]);
+
+    await page.reload();
+    await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([b, a, c]);
+
+    // Esc durante o movimento devolve a tarefa ao lugar, e nada é salvo.
+    await handle(page, a).focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([b, a, c]);
+
+    await page.reload();
+    await expect.poll(() => relativeOrder(page, [a, b, c])).toEqual([b, a, c]);
+  });
 });
 
 // SPEC-92, CA3 e CA5: o painel fecha com Esc sem gravar e, ao salvar, grava e fecha; nos
