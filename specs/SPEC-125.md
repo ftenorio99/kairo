@@ -1,7 +1,7 @@
 # SPEC-125: Reordenar tarefas arrastando
 
 **Issue:** #125 · **PRD:** F24 · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-24
+**Status:** aprovada · **Atualizada em:** 2026-11-24
 
 ## Contexto
 A F24 do PRD (desejável, marco M9, item 29 do fatiamento) pede mudar a ordem das tarefas arrastando. Hoje as tarefas abertas de `/tarefas` saem sempre na ordem por vencimento, hora (sem hora antes) e criação (`selectTasks` em `src/lib/tasks/service.ts`), e a pessoa não consegue dizer qual tarefa do dia vem primeiro. O usuário respondeu na issue que segue as recomendações da triagem: a data continua mandando, a ordem manual vale só em `/tarefas`, e tarefa nova ou com data nova entra no fim do grupo.
@@ -125,3 +125,4 @@ Em `/tarefas`, a pessoa arrasta uma tarefa aberta para outra posição entre as 
 
 ## Histórico
 - 2026-11-24: criação.
+- 2026-11-24: aprovada.
