@@ -1,7 +1,7 @@
 # SPEC-128: Aplica a ordem manual das tarefas nas outras telas
 
 **Issue:** #128 · **PRD:** F24 · **Fonte do escopo:** — · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-24
+**Status:** aprovada · **Atualizada em:** 2026-11-24
 
 ## Contexto
 
@@ -124,3 +124,4 @@ nenhum
 ## Histórico
 
 - 2026-11-24: criação.
+- 2026-11-24: aprovada.
