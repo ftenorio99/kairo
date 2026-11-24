@@ -165,7 +165,7 @@ Itens de 1 a 2 dias de trabalho humano, agrupados por marco e em ordem de depend
 
 ### M9 · Reordenação (F24)
 
-- **29.** Reordenar tarefas arrastando (F24) · depende de 7
+- **29.** Reordenar tarefas arrastando (F24) · depende de 7 · #125
 
 ## Histórico
 
