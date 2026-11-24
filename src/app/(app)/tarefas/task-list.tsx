@@ -1,15 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
+import { DragDropProvider, type DragDropEventHandlers } from "@dnd-kit/react";
+import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { useOptimistic, useState, useTransition } from "react";
 
+import { reorderTask } from "@/app/actions/tasks";
 import { Sheet } from "@/components/ui/sheet";
 import type { TaskList as List } from "@/lib/lists/types";
+import { REORDER_ERROR } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
 
 import { INBOX_PARAM, ListFilter } from "./list-filter";
 import { ListManager } from "./list-manager";
+import { groupKey, groupSizes, moveWithinGroup } from "./reorder";
 import { TaskForm } from "./task-form";
 import { TaskItem } from "./task-item";
+
+type DragEndEvent = Parameters<DragDropEventHandlers["onDragEnd"]>[0];
+
+// Mouse: arrasta ao mover o ponteiro com o botão apertado. Toque: depois de segurar a alça
+// por 250 ms (SPEC-125, CA4). O teclado usa o KeyboardSensor padrão.
+const sensors: NonNullable<
+  React.ComponentProps<typeof DragDropProvider>["sensors"]
+> = (defaults) => [
+  ...defaults.filter((sensor) => sensor !== PointerSensor),
+  PointerSensor.configure({
+    activationConstraints(event) {
+      if (event.pointerType === "touch") {
+        return [
+          new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 }),
+        ];
+      }
+      return [new PointerActivationConstraints.Distance({ value: 5 })];
+    },
+  }),
+];
 
 type TaskListProps = {
   open: Task[];
@@ -31,6 +57,40 @@ export function TaskList({
   activeListId,
   allDayTime = null,
 }: TaskListProps) {
+  // Ordem manual (SPEC-125): a lista já aparece na ordem nova enquanto o servidor salva;
+  // se o salvamento falhar, a transição termina e a ordem recebida volta sozinha.
+  const [shownOpen, showOpen] = useOptimistic(open);
+  const [reorderError, setReorderError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+  // Recria a lista quando o arrasto termina fora dela, desfazendo a ordem que o dnd-kit
+  // já tinha mostrado durante o movimento.
+  const [dropRound, setDropRound] = useState(0);
+  const sizes = groupSizes(shownOpen);
+
+  function handleDragEnd({ operation, canceled }: DragEndEvent) {
+    // Esc devolve a tarefa ao lugar; o próprio dnd-kit desfaz o movimento.
+    if (canceled) return;
+    const { source, target } = operation;
+    if (!isSortable(source)) return;
+    if (!target || source.group !== source.initialGroup) {
+      setDropRound((round) => round + 1);
+      return;
+    }
+    const move = moveWithinGroup(shownOpen, String(source.id), source.index);
+    if (!move) return;
+
+    setReorderError(null);
+    startTransition(async () => {
+      showOpen(move.tasks);
+      try {
+        const result = await reorderTask(move.input);
+        if (!result.ok) setReorderError(REORDER_ERROR);
+      } catch {
+        setReorderError(REORDER_ERROR);
+      }
+    });
+  }
+
   return (
     <div className="space-y-8">
       <div className="space-y-4">
@@ -50,19 +110,36 @@ export function TaskList({
         />
       </div>
 
-      <section aria-label="Tarefas abertas">
-        {open.length > 0 ? (
-          <ul className="space-y-2">
-            {open.map((task) => (
-              <TaskItem
-                key={task.id}
-                task={task}
-                today={today}
-                lists={lists}
-                allDayTime={allDayTime}
-              />
-            ))}
-          </ul>
+      <section aria-label="Tarefas abertas" className="space-y-2">
+        {reorderError && (
+          <p role="alert" className="text-sm text-destructive">
+            {reorderError}
+          </p>
+        )}
+        {shownOpen.length > 0 ? (
+          <DragDropProvider sensors={sensors} onDragEnd={handleDragEnd}>
+            <ul key={dropRound} className="space-y-2">
+              {shownOpen.map((task, index) => {
+                const props = {
+                  task,
+                  today,
+                  lists,
+                  allDayTime,
+                };
+                // A alça só aparece quando há com quem trocar de lugar na tela.
+                if ((sizes.get(groupKey(task)) ?? 0) < 2) {
+                  return <TaskItem key={task.id} {...props} />;
+                }
+                return (
+                  <SortableTaskItem
+                    key={task.id}
+                    index={indexInGroup(shownOpen, index)}
+                    {...props}
+                  />
+                );
+              })}
+            </ul>
+          </DragDropProvider>
         ) : (
           <p className="text-muted-foreground">Nenhuma tarefa aberta.</p>
         )}
@@ -88,6 +165,29 @@ export function TaskList({
       )}
     </div>
   );
+}
+
+// Posição da tarefa `index` entre as do seu grupo, que é o índice do dnd-kit.
+function indexInGroup(tasks: Task[], index: number) {
+  const key = groupKey(tasks[index]);
+  return tasks.slice(0, index).filter((task) => groupKey(task) === key).length;
+}
+
+// Tarefa aberta que pode ser arrastada: o grupo (e o tipo aceito) é o vencimento, então
+// ela não entra entre as tarefas de outro dia.
+function SortableTaskItem({
+  index,
+  ...props
+}: React.ComponentProps<typeof TaskItem> & { index: number }) {
+  const key = groupKey(props.task);
+  const { ref, handleRef, isDragging } = useSortable({
+    id: props.task.id,
+    index,
+    group: key,
+    type: key,
+    accept: key,
+  });
+  return <TaskItem {...props} sortable={{ ref, handleRef, isDragging }} />;
 }
 
 // Criação (SPEC-92, CA6): a linha cria só com o título, como antes; "Mais detalhes" abre o

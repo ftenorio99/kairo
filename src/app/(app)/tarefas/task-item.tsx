@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Pencil, Trash2 } from "lucide-react";
+import { GripVertical, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 
 import { completeTask, deleteTask, reopenTask } from "@/app/actions/tasks";
@@ -17,11 +17,20 @@ import { SAVE_ERROR, TaskForm } from "./task-form";
 
 type Mode = "view" | "edit" | "confirm-delete";
 
+// Ligações do arrasto (SPEC-125), passadas só às tarefas que podem ser reordenadas: o
+// item inteiro é o elemento que se move, e a alça é o único ponto que inicia o arrasto.
+export type TaskSortable = {
+  ref: (element: Element | null) => void;
+  handleRef: (element: Element | null) => void;
+  isDragging: boolean;
+};
+
 type TaskItemProps = {
   task: Task;
   today: string;
   lists?: TaskList[];
   allDayTime?: string | null;
+  sortable?: TaskSortable;
 };
 
 function firstError(errors: Record<string, string[]>) {
@@ -33,6 +42,7 @@ export function TaskItem({
   today,
   lists = [],
   allDayTime = null,
+  sortable,
 }: TaskItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +71,26 @@ export function TaskItem({
   const confirming = mode === "confirm-delete";
 
   return (
-    <li className="group flex items-start gap-3 border bg-card p-3">
+    <li
+      ref={sortable?.ref}
+      className={cn(
+        "group flex items-start gap-3 border bg-card p-3",
+        sortable?.isDragging && "relative z-10 shadow-md",
+      )}
+    >
+      {sortable && (
+        // Alvo de toque de 44×44 px, com as margens negativas mantendo a altura do item.
+        // touch-none: no celular, segurar a alça arrasta; o resto do cartão rola a página.
+        <button
+          ref={sortable.handleRef}
+          type="button"
+          aria-label={`Reordenar ${task.title}`}
+          title="Arrastar para reordenar"
+          className="-my-2.5 -mr-2 -ml-3 flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring active:cursor-grabbing"
+        >
+          <GripVertical aria-hidden="true" className="size-4" />
+        </button>
+      )}
       <Checkbox
         className="mt-1"
         checked={completed}
