@@ -6,8 +6,8 @@ import { authenticateApiRequest } from "./auth";
 import { parseRange, parseSince, type DateRange } from "./params";
 import { apiOk, invalidRange, invalidSince } from "./responses";
 
-// Instante do banco, no mesmo relógio do updated_at.
-async function databaseNow(): Promise<Date> {
+// Instante do banco, no mesmo relógio do updated_at. Também usado pela escrita (SPEC-121).
+export async function databaseNow(): Promise<Date> {
   const [row] = await getDb().execute<{ now: Date | string }>(
     sql`select clock_timestamp() as now`,
   );

@@ -9,6 +9,8 @@ import { resetAuthTables } from "@/test/db";
 
 import {
   completeTask,
+  completeTaskForApi,
+  completeTaskWithNext,
   createTask,
   deleteTask,
   getTask,
@@ -654,6 +656,173 @@ describe("serviço de tarefas", () => {
         sql`select count(*)::int as count from task where user_id = ${OTHER}`,
       );
       expect(rows[0].count).toBe(0);
+    });
+  });
+
+  // SPEC-121: a conclusão com a próxima da série, usada pela API.
+  describe("completeTaskWithNext", () => {
+    const TODAY = "2026-11-23";
+
+    async function taskCount() {
+      const rows = await getDb()
+        .select()
+        .from(task)
+        .where(eq(task.userId, OWNER));
+      return rows.length;
+    }
+
+    it("CA7: devolve a concluída sem regra e a próxima com a data seguinte e os lembretes", async () => {
+      const list = await createList(OWNER, { name: "Casa" });
+      // 20/11/2026 é sexta-feira.
+      const weekly = await createTask(OWNER, {
+        title: "Feira",
+        description: "Frutas",
+        dueDate: "2026-11-20",
+        dueTime: "08:30",
+        listId: list.id,
+        repeat: "weekly",
+        reminders: [60],
+      });
+
+      const result = await completeTaskWithNext(OWNER, weekly.id, TODAY);
+
+      expect(result?.task).toMatchObject({
+        id: weekly.id,
+        repeat: null,
+        repeatUntil: null,
+      });
+      expect(result?.task.completedAt).toBeInstanceOf(Date);
+      expect(result?.next).toMatchObject({
+        title: "Feira",
+        description: "Frutas",
+        dueDate: "2026-11-27",
+        dueTime: "08:30",
+        listId: list.id,
+        repeat: "weekly",
+        completedAt: null,
+        reminders: [60],
+      });
+      expect(result?.next?.id).not.toBe(weekly.id);
+      const stored = await getTask(OWNER, result!.next!.id);
+      expect(stored?.reminders).toEqual([60]);
+    });
+
+    it("CA8: no fim do repeatUntil conclui sem próxima e sem tarefa nova", async () => {
+      const weekly = await createTask(OWNER, {
+        title: "Curso",
+        dueDate: "2026-11-20",
+        repeat: "weekly",
+        repeatUntil: "2026-11-20",
+      });
+
+      const result = await completeTaskWithNext(OWNER, weekly.id, TODAY);
+
+      expect(result?.task.completedAt).toBeInstanceOf(Date);
+      expect(result?.next).toBeNull();
+      expect(await taskCount()).toBe(1);
+    });
+
+    it("tarefa simples volta com next null", async () => {
+      const plain = await createTask(OWNER, { title: "Pão" });
+
+      const result = await completeTaskWithNext(OWNER, plain.id, TODAY);
+
+      expect(result?.task.completedAt).toBeInstanceOf(Date);
+      expect(result?.next).toBeNull();
+    });
+
+    it("CA9: concluir de novo mantém o completedAt e devolve next null", async () => {
+      const daily = await createTask(OWNER, {
+        title: "Ler",
+        dueDate: "2026-11-20",
+        repeat: "daily",
+      });
+      const first = await completeTaskWithNext(OWNER, daily.id, TODAY);
+
+      const again = await completeTaskWithNext(OWNER, daily.id, TODAY);
+
+      expect(again?.task.completedAt).toEqual(first?.task.completedAt);
+      expect(again?.next).toBeNull();
+      expect(await taskCount()).toBe(2);
+    });
+
+    it("CA11: com dueDate diferente do vencimento devolve null e não muda nada", async () => {
+      const weekly = await createTask(OWNER, {
+        title: "Feira",
+        dueDate: "2026-11-20",
+        repeat: "weekly",
+      });
+      const undated = await createTask(OWNER, { title: "Sem data" });
+      const before = await rawTask(weekly.id);
+
+      expect(
+        await completeTaskWithNext(OWNER, weekly.id, TODAY, "2026-11-27"),
+      ).toBeNull();
+      expect(
+        await completeTaskWithNext(OWNER, undated.id, TODAY, "2026-11-20"),
+      ).toBeNull();
+      expect(await rawTask(weekly.id)).toEqual(before);
+      expect((await rawTask(undated.id)).completedAt).toBeNull();
+      expect(await taskCount()).toBe(2);
+
+      const done = await completeTaskWithNext(
+        OWNER,
+        weekly.id,
+        TODAY,
+        "2026-11-20",
+      );
+      expect(done?.next?.dueDate).toBe("2026-11-27");
+    });
+
+    it("CA14: duas conclusões simultâneas criam uma próxima só", async () => {
+      const weekly = await createTask(OWNER, {
+        title: "Feira",
+        dueDate: "2026-11-20",
+        repeat: "weekly",
+      });
+
+      const results = await Promise.all([
+        completeTaskWithNext(OWNER, weekly.id, TODAY),
+        completeTaskWithNext(OWNER, weekly.id, TODAY),
+      ]);
+
+      const nexts = results.map((item) => item?.next ?? null);
+      expect(nexts.filter((item) => item !== null)).toHaveLength(1);
+      expect(nexts.filter((item) => item === null)).toHaveLength(1);
+      expect(await taskCount()).toBe(2);
+    });
+
+    it("completeTaskForApi devolve os campos da API, sem lembretes", async () => {
+      const weekly = await createTask(OWNER, {
+        title: "Feira",
+        dueDate: "2026-11-20",
+        repeat: "weekly",
+        reminders: [60],
+      });
+
+      const result = await completeTaskForApi(OWNER, weekly.id, null, TODAY);
+
+      const keys = [
+        "completedAt",
+        "createdAt",
+        "deletedAt",
+        "description",
+        "dueDate",
+        "dueTime",
+        "id",
+        "listId",
+        "repeat",
+        "repeatUntil",
+        "title",
+        "updatedAt",
+      ];
+      expect(Object.keys(result!.data).sort()).toEqual(keys);
+      expect(Object.keys(result!.next!).sort()).toEqual(keys);
+      expect(result?.data.deletedAt).toBeNull();
+      expect(result?.next?.dueDate).toBe("2026-11-27");
+      expect(
+        await completeTaskForApi(OTHER, weekly.id, null, TODAY),
+      ).toBeNull();
     });
   });
 });

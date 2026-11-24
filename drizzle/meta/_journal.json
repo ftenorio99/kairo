@@ -92,6 +92,13 @@
       "when": 1794274285909,
       "tag": "0012_ai_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795433667740,
+      "tag": "0013_api_token_scope",
+      "breakpoints": true
     }
   ]
 }

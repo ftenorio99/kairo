@@ -311,32 +311,47 @@ export async function updateTask(
 // Concluir de novo mantém a data da primeira conclusão. Numa tarefa recorrente (F10,
 // SPEC-51, ADR 0014), a regra sai da concluída e vai para a próxima tarefa da série, criada
 // com a próxima data e os mesmos campos e lembretes. `today` é "AAAA-MM-DD" em
-// America/Sao_Paulo.
-export function completeTask(
+// America/Sao_Paulo. Com `dueDate` (SPEC-121), só conclui se o vencimento da tarefa for esse:
+// a API usa isso para recusar as ocorrências virtuais, que têm o id da tarefa aberta.
+// Devolve a tarefa e a próxima da série, ou next null quando não nasceu outra (tarefa
+// simples, fim da regra ou conclusão repetida).
+export function completeTaskWithNext(
   userId: string,
   id: string,
   today: string = todayInSaoPaulo(),
-): Promise<Task | null> {
+  dueDate?: string,
+): Promise<{ task: Task; next: Task | null } | null> {
+  const target =
+    dueDate === undefined
+      ? activeTask(userId, id)
+      : and(activeTask(userId, id), eq(task.dueDate, dueDate));
+
   return getDb().transaction(async (tx) => {
     // O update trava a linha até o fim da transação: uma conclusão simultânea espera,
-    // encontra completed_at preenchido e não cria outra tarefa (CA4).
+    // encontra completed_at preenchido e não cria outra tarefa (SPEC-51, CA4).
     const [row] = await tx
       .update(task)
       .set({ completedAt: sql`now()`, updatedAt: sql`now()` })
-      .where(and(activeTask(userId, id), isNull(task.completedAt)))
+      .where(and(target, isNull(task.completedAt)))
       .returning();
 
     // Já concluída (ou inexistente): só renova updated_at, como antes, sem criar tarefa.
     if (!row) {
-      const current = await updateRow(tx, userId, id, {});
+      const [current] = await tx
+        .update(task)
+        .set({ updatedAt: sql`now()` })
+        .where(target)
+        .returning();
       if (!current) return null;
       const [unchanged] = await withReminders(tx, [current]);
-      return unchanged;
+      return { task: unchanged, next: null };
     }
 
     const reminders =
       (await loadReminders(tx, "task", [row.id])).get(row.id) ?? [];
-    if (!row.repeat || !row.dueDate) return toTask(row, reminders);
+    if (!row.repeat || !row.dueDate) {
+      return { task: toTask(row, reminders), next: null };
+    }
 
     const completed = await updateRow(tx, userId, row.id, {
       repeat: null,
@@ -348,8 +363,9 @@ export function completeTask(
       row.dueDate,
       today,
     );
+    let next: Task | null = null;
     if (nextDue) {
-      const [next] = await tx
+      const [nextRow] = await tx
         .insert(task)
         .values({
           userId,
@@ -362,16 +378,27 @@ export function completeTask(
           repeatUntil: row.repeatUntil,
         })
         .returning();
-      await setItemReminders(
+      const nextReminders = await setItemReminders(
         tx,
         userId,
-        { kind: "task", id: next.id },
+        { kind: "task", id: nextRow.id },
         reminders,
       );
+      next = toTask(nextRow, nextReminders);
     }
 
-    return toTask(completed ?? row, reminders);
+    return { task: toTask(completed ?? row, reminders), next };
   });
+}
+
+// Conclusão pelas telas: o mesmo efeito, devolvendo só a tarefa concluída.
+export async function completeTask(
+  userId: string,
+  id: string,
+  today: string = todayInSaoPaulo(),
+): Promise<Task | null> {
+  const result = await completeTaskWithNext(userId, id, today);
+  return result?.task ?? null;
 }
 
 export function reopenTask(userId: string, id: string) {
@@ -380,6 +407,48 @@ export function reopenTask(userId: string, id: string) {
 
 export function deleteTask(userId: string, id: string) {
   return updateActive(userId, id, { deletedAt: sql`now()` });
+}
+
+// Item da API (ADR 0016): os campos da tarefa, sem os lembretes, mais deletedAt.
+function toApiTask(item: Task, deletedAt: Date | null): ApiTask {
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    dueDate: item.dueDate,
+    dueTime: item.dueTime,
+    listId: item.listId,
+    repeat: item.repeat,
+    repeatUntil: item.repeatUntil,
+    completedAt: item.completedAt,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    deletedAt,
+  };
+}
+
+// Conclusão pela API (SPEC-121, ADR 0020): o efeito do checkbox do app, com a concluída e a
+// próxima da série no formato da API. `dueDate` (o parâmetro vencimento) restringe a
+// conclusão à tarefa com esse vencimento. null quando a tarefa não existe, é de outro
+// usuário, foi excluída ou tem outro vencimento. Só tarefas não excluídas são concluídas,
+// então o deletedAt é sempre null.
+export async function completeTaskForApi(
+  userId: string,
+  id: string,
+  dueDate: string | null,
+  today: string = todayInSaoPaulo(),
+): Promise<{ data: ApiTask; next: ApiTask | null } | null> {
+  const result = await completeTaskWithNext(
+    userId,
+    id,
+    today,
+    dueDate ?? undefined,
+  );
+  if (!result) return null;
+  return {
+    data: toApiTask(result.task, null),
+    next: result.next ? toApiTask(result.next, null) : null,
+  };
 }
 
 // Tarefas para a API de leitura (SPEC-70, ADR 0016), abertas e concluídas, sem lembretes.
@@ -411,23 +480,7 @@ export async function listTasksForApi(
       ),
     )
     .orderBy(asc(task.updatedAt), asc(task.id));
-  const items = rows.map((row): ApiTask => {
-    const item = toTask(row);
-    return {
-      id: item.id,
-      title: item.title,
-      description: item.description,
-      dueDate: item.dueDate,
-      dueTime: item.dueTime,
-      listId: item.listId,
-      repeat: item.repeat,
-      repeatUntil: item.repeatUntil,
-      completedAt: item.completedAt,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-      deletedAt: row.deletedAt,
-    };
-  });
+  const items = rows.map((row) => toApiTask(toTask(row), row.deletedAt));
   if (!range) return items;
   return [
     ...items.map((item) => ({ ...item, virtual: false })),

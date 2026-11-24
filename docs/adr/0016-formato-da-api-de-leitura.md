@@ -1,6 +1,6 @@
 # ADR 0016: Formato da API de leitura (F20)
 
-**Status:** aceito · **Data:** 2026-11-08 · **Origem:** issue #70 · **Atualizado em:** 2026-11-09 (issue #80, eventos e ocorrências)
+**Status:** aceito · **Data:** 2026-11-08 · **Origem:** issue #70 · **Atualizado em:** 2026-11-09 (issue #80, eventos e ocorrências); 2026-11-23 (issue #121, conclusão: ver ADR 0020)
 
 ## Contexto
 
@@ -10,7 +10,7 @@ A F20 do PRD é uma API REST só de leitura, em JSON, para outro aplicativo do u
 
 - **Caminho e versão:** as rotas ficam em `/api/v1/<recurso>`, com o recurso em português como as telas (`/api/v1/listas`, `/api/v1/tarefas`). Uma mudança incompatível vira `/api/v2`, sem tirar a `v1` do ar no mesmo PR.
 - **Autenticação:** o proxy deixa `/api/v1/*` fora do matcher, como já faz com `/api/auth` e `/api/health`. Cada route handler exige um Bearer válido e não aceita sessão por cookie. O token é procurado por `hashApiToken` entre os não revogados.
-- **Métodos:** só `GET`. Os outros métodos recebem o `405` do Next.
+- **Métodos:** só `GET`, com uma exceção: `POST /api/v1/tarefas/{id}/concluir`, para tokens com escopo `read_complete` ([ADR 0020](0020-conclusao-de-tarefa-pela-api-e-escopo-do-token.md)). Os outros métodos recebem o `405` do Next.
 - **Resposta de sucesso:** `200` com `{ "data": [...], "syncedAt": "<instante>" }` e `Cache-Control: no-store`. O `syncedAt` é o instante do servidor tirado antes da consulta. O outro app o usa como `desde` da próxima chamada, sem depender do relógio dele.
 - **Campos:** os mesmos nomes, em camelCase, dos tipos das telas (`Task`, `TaskList`), sem os lembretes, mais `deletedAt`. Datas e horas locais (America/Sao_Paulo) saem como texto, `AAAA-MM-DD` e `HH:MM`, como no ADR 0004. Instantes saem em ISO 8601 UTC com milissegundos (`2026-11-08T13:44:50.123Z`). Campo sem valor sai como `null` e nunca é omitido.
 - **"Alterados desde":** o parâmetro `desde` recebe um instante ISO 8601 com fuso (`Z` ou `±HH:MM`). Com ele, a resposta traz os itens com `updated_at > desde`, inclusive os excluídos, que vêm com `deletedAt` preenchido. Sem ele, traz só os itens ativos.

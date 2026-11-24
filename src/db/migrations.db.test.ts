@@ -23,11 +23,11 @@ async function countMigrations() {
 
 describe("migrações", () => {
   it("registram cada migração uma única vez", async () => {
-    expect(await countMigrations()).toBe(13);
+    expect(await countMigrations()).toBe(14);
 
     await migrate(getDb(), { migrationsFolder });
 
-    expect(await countMigrations()).toBe(13);
+    expect(await countMigrations()).toBe(14);
   });
 });
 
@@ -137,6 +137,7 @@ describe("tabela dos tokens de API", () => {
       "last_used_at",
       "name",
       "prefix",
+      "scope",
       "token_hash",
       "updated_at",
       "user_id",

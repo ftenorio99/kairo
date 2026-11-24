@@ -27,6 +27,7 @@ const someToken: ApiToken = {
   id: "t1",
   name: "App",
   prefix: "kairo_aaaaa",
+  scope: "read",
   createdAt: new Date(),
   lastUsedAt: null,
 };
@@ -80,8 +81,30 @@ describe("actions de tokens de API", () => {
 
     expect(service.createApiToken).toHaveBeenCalledWith(USER_ID, {
       name: "App",
+      scope: "read",
     });
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  // SPEC-121, CA2: o escopo validado chega ao serviço; um escopo inválido não cria token.
+  it("createApiToken repassa o escopo read_complete ao serviço", async () => {
+    await createApiToken({ name: "App", scope: "read_complete" });
+
+    expect(service.createApiToken).toHaveBeenCalledWith(USER_ID, {
+      name: "App",
+      scope: "read_complete",
+    });
+  });
+
+  it("createApiToken recusa escopo inválido no campo scope", async () => {
+    const result = await createApiToken({
+      name: "App",
+      scope: "write" as "read",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(Object.keys(result.errors)).toEqual(["scope"]);
+    expect(service.createApiToken).not.toHaveBeenCalled();
   });
 
   // CA3: nome inválido não cria token.

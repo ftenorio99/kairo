@@ -1,4 +1,5 @@
-import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { user } from "./auth-schema";
 
@@ -17,6 +18,11 @@ export const apiToken = pgTable(
     name: text("name").notNull(),
     prefix: text("prefix").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
+    // Escopo escolhido na criação e fixo depois (SPEC-121, ADR 0020): "read" só lê;
+    // "read_complete" também conclui tarefas. Os tokens anteriores ficam "read" pelo default.
+    scope: text("scope", { enum: ["read", "read_complete"] })
+      .notNull()
+      .default("read"),
     // Nulo até a #70 registrar o primeiro uso.
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -27,5 +33,11 @@ export const apiToken = pgTable(
       .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [index("api_token_user_id_idx").on(table.userId)],
+  (table) => [
+    index("api_token_user_id_idx").on(table.userId),
+    check(
+      "api_token_scope_valid",
+      sql`${table.scope} in ('read', 'read_complete')`,
+    ),
+  ],
 );

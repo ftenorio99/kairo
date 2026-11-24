@@ -19,6 +19,7 @@ test("salva o horário dos Ajustes e usa os lembretes em eventos e tarefas", asy
 }) => {
   // Ajustes: horário do lembrete "no dia anterior".
   await page.goto("/ajustes");
+  await page.waitForLoadState("networkidle");
   const settings = page.getByRole("region", { name: "Lembretes" });
   await settings.getByLabel(ALL_DAY_LABEL).fill("20:00");
   await settings.getByRole("button", { name: "Salvar" }).click();

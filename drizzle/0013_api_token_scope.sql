@@ -1,0 +1,2 @@
+ALTER TABLE "api_token" ADD COLUMN "scope" text DEFAULT 'read' NOT NULL;--> statement-breakpoint
+ALTER TABLE "api_token" ADD CONSTRAINT "api_token_scope_valid" CHECK ("api_token"."scope" in ('read', 'read_complete'));

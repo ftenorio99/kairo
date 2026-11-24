@@ -3,12 +3,14 @@ import {
   findActiveApiToken,
   touchApiTokenLastUsed,
 } from "@/lib/api-tokens/service";
+import type { ApiTokenScope } from "@/lib/api-tokens/types";
 
 import { API_RATE_LIMIT, apiRateLimiter } from "./rate-limit";
 import { rateLimited, unauthorized } from "./responses";
 
 export type ApiAuthResult =
-  { ok: true; userId: string } | { ok: false; response: Response };
+  | { ok: true; userId: string; scope: ApiTokenScope }
+  | { ok: false; response: Response };
 
 // "Bearer <token>", sem diferença de maiúsculas no esquema.
 const BEARER = /^bearer +(\S+) *$/i;
@@ -39,5 +41,5 @@ export async function authenticateApiRequest(
     await touchApiTokenLastUsed(token.id);
   }
 
-  return { ok: true, userId: token.userId };
+  return { ok: true, userId: token.userId, scope: token.scope };
 }

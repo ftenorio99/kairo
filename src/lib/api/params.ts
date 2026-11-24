@@ -49,3 +49,15 @@ export function parseRange(
   if (days < 0 || days > MAX_RANGE_DAYS) return { ok: false };
   return { ok: true, range: { from: from!, to: to! } };
 }
+
+// Parâmetro "vencimento" da conclusão pela API (SPEC-121, ADR 0020): opcional, em
+// AAAA-MM-DD, com a mesma validação de data do intervalo. Vazio ou data inexistente recusa.
+export type DueDateResult =
+  { ok: true; dueDate: string | null } | { ok: false };
+
+export function parseDueDate(searchParams: URLSearchParams): DueDateResult {
+  const raw = searchParams.get("vencimento");
+  if (raw === null) return { ok: true, dueDate: null };
+  if (!dateSchema.safeParse(raw).success) return { ok: false };
+  return { ok: true, dueDate: raw };
+}

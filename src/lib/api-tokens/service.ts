@@ -10,7 +10,7 @@ import {
   isApiTokenFormat,
   tokenPrefix,
 } from "./token";
-import type { ApiToken, CreatedApiToken } from "./types";
+import type { ApiToken, ApiTokenScope, CreatedApiToken } from "./types";
 
 // Camada de serviço dos tokens de API: recebe o userId e não conhece sessão (ADR 0004).
 // Toda consulta filtra pelo dono e pelos não revogados (deleted_at nulo).
@@ -22,6 +22,7 @@ function toApiToken(row: ApiTokenRow): ApiToken {
     id: row.id,
     name: row.name,
     prefix: row.prefix,
+    scope: row.scope,
     createdAt: row.createdAt,
     lastUsedAt: row.lastUsedAt,
   };
@@ -29,7 +30,7 @@ function toApiToken(row: ApiTokenRow): ApiToken {
 
 export async function createApiToken(
   userId: string,
-  input: CreateApiTokenInput,
+  input: { name: CreateApiTokenInput["name"]; scope?: ApiTokenScope },
 ): Promise<CreatedApiToken> {
   const token = generateApiToken();
   const [row] = await getDb()
@@ -37,6 +38,7 @@ export async function createApiToken(
     .values({
       userId,
       name: input.name,
+      scope: input.scope ?? "read",
       prefix: tokenPrefix(token),
       tokenHash: hashApiToken(token),
     })
@@ -75,14 +77,18 @@ export async function revokeApiToken(
 // Token ativo (não revogado) para a API de leitura (SPEC-70). Recusa sem ir ao banco o que
 // não tem o formato de um token, e não diz o motivo: inexistente, revogado e malformado são
 // todos null.
-export async function findActiveApiToken(
-  token: string,
-): Promise<{ id: string; userId: string; lastUsedAt: Date | null } | null> {
+export async function findActiveApiToken(token: string): Promise<{
+  id: string;
+  userId: string;
+  scope: ApiTokenScope;
+  lastUsedAt: Date | null;
+} | null> {
   if (!isApiTokenFormat(token)) return null;
   const [row] = await getDb()
     .select({
       id: apiToken.id,
       userId: apiToken.userId,
+      scope: apiToken.scope,
       lastUsedAt: apiToken.lastUsedAt,
     })
     .from(apiToken)
