@@ -2,10 +2,11 @@
 # rodam comando que cite estes padrões, e o /fabrica:setup bloqueia na rede os
 # hosts das linhas "host". Formato: "host <domínio>" ou "texto <literal>".
 #
-# Produção é a #9. O domínio ainda não foi decidido (docs/prd.md, "Perguntas em
-# aberto"). Quando decidir, acrescente "host <domínio de produção>" e rode o
-# /fabrica:setup de novo. Não use o domínio pai da homologação: a comparação é
-# por trecho e bloquearia a homologação também.
+# Produção é a #9, no ar em kairo.blackboxinovacao.com.br. Ao trocar o domínio,
+# atualize a linha "host" e rode o /fabrica:setup de novo. Não use o domínio pai
+# da homologação: a comparação é por trecho e bloquearia a homologação também.
+
+host kairo.blackboxinovacao.com.br
 
 # Diretório e containers da produção no servidor, pela convenção da ADR 0007
 # (/opt/kairo-<ambiente>). Ajuste se a #9 escolher outro nome.
