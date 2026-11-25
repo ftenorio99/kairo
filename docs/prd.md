@@ -103,7 +103,6 @@ Um usuário: o próprio autor do projeto. Usa o celular Android ao longo do dia 
 
 - Método de login de F1 (senha, passkey ou link mágico por e-mail): decidir na spec de F1.
 - Provedor, modelo e teto de custo da IA de F14 (preferência pelo OpenRouter da fábrica).
-- Domínio ou subdomínio de produção.
 - Adotar backup externo depois do MVP?
 - Qual é o aplicativo que vai consumir a API de F20 e de quais campos ele precisa? Define o formato final das respostas na spec de F20.
 

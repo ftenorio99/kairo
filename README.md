@@ -232,7 +232,7 @@ Não existe deploy automático de produção nem usuário de deploy: só sai da 
 
 **Primeira vez no servidor:**
 
-1. Escolha o domínio e crie um registro `A` para o IP do servidor, sem o proxy do Cloudflare (como na homologação). Acrescente o domínio em `.fabrica/producao.txt` (`host <domínio>`) e rode `/fabrica:setup` de novo.
+1. Crie um registro `A` de `kairo.blackboxinovacao.com.br` para o IP do servidor, sem o proxy do Cloudflare (como na homologação). O host já está em `.fabrica/producao.txt`; depois do merge, rode `/fabrica:setup` para a fábrica bloquear esse host.
 2. Crie a pasta e o `.env` a partir de [`deploy/prod/.env.example`](deploy/prod/.env.example), com segredos **novos**, diferentes dos da homologação (`openssl rand -hex 24` para o Postgres, `openssl rand -base64 32` para o `BETTER_AUTH_SECRET`), um par VAPID próprio (`make vapid-keys`) e, se for usar a captura com linguagem natural, a chave do OpenRouter:
 
    ```sh
