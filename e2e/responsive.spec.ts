@@ -152,8 +152,8 @@ test.describe("navegação no celular", () => {
     expect(nav!.y + nav!.height).toBeCloseTo(MOBILE.height, 0);
 
     const items = mainNav(page).locator("a:visible, button:visible");
-    // SPEC-112, CA1: 6 links principais no celular, sem o botão Sair na barra inferior.
-    await expect(items).toHaveCount(6);
+    // SPEC-112, CA1 (revisado pela #131): 7 links principais no celular, incluindo Mês, sem o botão Sair na barra inferior.
+    await expect(items).toHaveCount(7);
     await expect(
       mainNav(page).getByRole("button", { name: "Sair" }),
     ).toBeHidden();
