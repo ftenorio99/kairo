@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs prod-install prod-deploy prod-user-create prod-backup-status prod-backup-verify backup-test
+.PHONY: install dev lint format test e2e screenshots db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs prod-install prod-deploy prod-user-create prod-backup-status prod-backup-verify backup-test
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -28,6 +28,11 @@ test: db-up
 e2e: db-up
 	pnpm exec playwright install chromium
 	pnpm e2e
+
+# Captura as telas descritas nas specs para o PR (ADR 0020).
+screenshots: db-up
+	pnpm exec playwright install chromium
+	pnpm exec playwright test -c playwright.telas.config.ts
 
 # Sobe o Postgres e só sai quando o healthcheck passar. Repetir com o banco de pé não dá erro.
 db-up:
