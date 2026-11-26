@@ -190,6 +190,7 @@ test.describe("navegação no celular", () => {
 
     for (const [label, path, heading] of [
       ["Semana", "/semana", /\d/],
+      ["Mês", "/mes", /de \d{4}$/i],
       ["Tarefas", "/tarefas", "Tarefas"],
       ["Eventos", "/eventos", "Eventos"],
       ["Hoje", "/", /^Hoje · /],
@@ -222,6 +223,8 @@ test.describe("navegação no computador", () => {
     await expect(
       mainNav(page).getByRole("button", { name: "Sair" }),
     ).toBeVisible();
+    const linkTexts = await mainNav(page).getByRole("link").allInnerTexts();
+    expect(linkTexts.slice(0, 3)).toEqual(["Hoje", "Semana", "Mês"]);
   });
 
   test("o aviso sem internet não cobre a barra lateral", async ({
