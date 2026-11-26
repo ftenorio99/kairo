@@ -23,6 +23,7 @@ import {
   reopenTask,
   reorderTask,
   searchTasks,
+  sortTasksByDueTime,
   updateTask,
 } from "./service";
 import { todayInSaoPaulo } from "./format";
@@ -1630,5 +1631,125 @@ describe("ordem manual", () => {
     );
     expect(after).toEqual(before);
     expect(await openTitles()).toEqual(["C", "A", "B"]);
+  });
+});
+
+describe("ordenar por data e hora", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  const DAY = "2026-12-10";
+
+  async function add(
+    title: string,
+    dueDate: string | null = DAY,
+    extra: { dueTime?: string } = {},
+  ) {
+    return createTask(OWNER, { title, dueDate, ...extra });
+  }
+
+  async function openTitles() {
+    return titles(await listTasks(OWNER, { status: "open" }));
+  }
+
+  it("CA5: ordena cada dia pela hora (00:00 primeiro), com as sem hora no fim e a ordem manual nos empates", async () => {
+    await add("15:00", DAY, { dueTime: "15:00" });
+    await add("sem hora 1");
+    await add("08:00", DAY, { dueTime: "08:00" });
+    await add("sem hora 2");
+    await add("00:00", DAY, { dueTime: "00:00" });
+    await add("08:00 de novo", DAY, { dueTime: "08:00" });
+    await add("dia 11 às 09:00", "2026-12-11", { dueTime: "09:00" });
+    await add("dia 11 sem hora", "2026-12-11");
+    await add("sem data", null);
+
+    expect(await sortTasksByDueTime(OWNER)).toBeGreaterThan(0);
+
+    expect(await openTitles()).toEqual([
+      "00:00",
+      "08:00",
+      "08:00 de novo",
+      "15:00",
+      "sem hora 1",
+      "sem hora 2",
+      "dia 11 às 09:00",
+      "dia 11 sem hora",
+      "sem data",
+    ]);
+  });
+
+  it("CA6: ordena atrasadas e todas as listas, sem mudar sem data, concluídas, excluídas nem outro usuário", async () => {
+    const listA = await createList(OWNER, { name: "Lista A" });
+    const overdueLate = await add("atrasada 15:00", "2020-01-01", {
+      dueTime: "15:00",
+    });
+    await createTask(OWNER, {
+      title: "atrasada 08:00 na lista",
+      dueDate: "2020-01-01",
+      dueTime: "08:00",
+      listId: listA.id,
+    });
+    const noDate1 = await add("sem data 1", null);
+    const noDate2 = await add("sem data 2", null);
+    const done = await add("concluída 07:00", DAY, { dueTime: "07:00" });
+    await completeTask(OWNER, done.id);
+    const gone = await add("excluída 06:00", DAY, { dueTime: "06:00" });
+    await deleteTask(OWNER, gone.id);
+    const other = await createTask(OTHER, {
+      title: "de outro 06:00",
+      dueDate: DAY,
+      dueTime: "06:00",
+    });
+    const unchangedIds = [noDate1.id, noDate2.id, done.id, gone.id, other.id];
+    const positionsOf = async () =>
+      Promise.all(unchangedIds.map(async (id) => (await rawTask(id)).position));
+    const before = await positionsOf();
+
+    await sortTasksByDueTime(OWNER);
+
+    expect(await openTitles()).toEqual([
+      "atrasada 08:00 na lista",
+      "atrasada 15:00",
+      "sem data 1",
+      "sem data 2",
+    ]);
+    expect((await rawTask(overdueLate.id)).position).toBe(1);
+    expect(await positionsOf()).toEqual(before);
+  });
+
+  it("CA7: não muda updated_at, grava só as que mudam e devolve 0 na segunda chamada", async () => {
+    const t1 = await add("15:00", DAY, { dueTime: "15:00" });
+    const t2 = await add("08:00", DAY, { dueTime: "08:00" });
+    const t3 = await add("20:00", DAY, { dueTime: "20:00" });
+    const beforeUpdated = await Promise.all(
+      [t1, t2, t3].map(async (item) => (await rawTask(item.id)).updatedAt),
+    );
+
+    // Só t1 e t2 mudam de posição (t3 continua na posição 2).
+    expect(await sortTasksByDueTime(OWNER)).toBe(2);
+    expect(await sortTasksByDueTime(OWNER)).toBe(0);
+
+    const afterUpdated = await Promise.all(
+      [t1, t2, t3].map(async (item) => (await rawTask(item.id)).updatedAt),
+    );
+    expect(afterUpdated).toEqual(beforeUpdated);
+    expect(await openTitles()).toEqual(["08:00", "15:00", "20:00"]);
+  });
+
+  it("CA8: depois de ordenar, uma tarefa nova no mesmo dia entra no fim do dia", async () => {
+    await add("15:00", DAY, { dueTime: "15:00" });
+    await add("08:00", DAY, { dueTime: "08:00" });
+    await sortTasksByDueTime(OWNER);
+
+    await add("nova 06:00", DAY, { dueTime: "06:00" });
+
+    expect(await openTitles()).toEqual(["08:00", "15:00", "nova 06:00"]);
   });
 });

@@ -210,6 +210,7 @@ export const listTasksInput = z
 // Reordenação manual em /tarefas (SPEC-125): a tarefa `id` vai para antes ou depois de
 // `targetId`, do mesmo grupo de vencimento. O grupo é conferido no serviço.
 export const REORDER_ERROR = "Não foi possível salvar a nova ordem.";
+export const SORT_ERROR = "Não foi possível ordenar as tarefas.";
 
 export const reorderTaskInput = z.object({
   id: taskId,

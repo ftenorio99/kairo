@@ -509,6 +509,63 @@ export function reorderTask(
   });
 }
 
+// Hora em "HH:MM:SS" (ou null): a mais cedo primeiro e a sem hora por último.
+function compareDueTime(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? -1 : 1;
+}
+
+// Botão "Ordenar por data/hora" de /tarefas: dentro de cada vencimento, as abertas
+// vão da hora mais cedo para a mais tarde, e as sem hora ficam no fim, na ordem manual atual.
+// Grava a posição de cada grupo de 0 a n-1, só nas tarefas que mudam, sem renovar updated_at
+// (como a reordenação manual). Devolve quantas posições mudaram.
+export function sortTasksByDueTime(userId: string): Promise<number> {
+  return getDb().transaction(async (tx) => {
+    const rows = await tx
+      .select({
+        id: task.id,
+        dueDate: task.dueDate,
+        dueTime: task.dueTime,
+        position: task.position,
+      })
+      .from(task)
+      .where(
+        and(
+          eq(task.userId, userId),
+          isNull(task.deletedAt),
+          isNull(task.completedAt),
+          isNotNull(task.dueDate),
+        ),
+      )
+      .orderBy(asc(task.dueDate), asc(task.position), asc(task.createdAt))
+      .for("update");
+
+    const groups = new Map<string, typeof rows>();
+    for (const row of rows) {
+      if (!row.dueDate) continue;
+      const group = groups.get(row.dueDate) ?? [];
+      group.push(row);
+      groups.set(row.dueDate, group);
+    }
+
+    let changed = 0;
+    for (const group of groups.values()) {
+      // O sort é estável: entre horas iguais (ou ausentes), vale a ordem manual atual.
+      const sorted = [...group].sort((a, b) =>
+        compareDueTime(a.dueTime, b.dueTime),
+      );
+      for (const [position, row] of sorted.entries()) {
+        if (row.position === position) continue;
+        await tx.update(task).set({ position }).where(eq(task.id, row.id));
+        changed += 1;
+      }
+    }
+    return changed;
+  });
+}
+
 export function deleteTask(userId: string, id: string) {
   return updateActive(userId, id, { deletedAt: sql`now()` });
 }

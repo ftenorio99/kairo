@@ -3,12 +3,14 @@
 import { PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { DragDropProvider, type DragDropEventHandlers } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { ArrowDownWideNarrow } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
 
-import { reorderTask } from "@/app/actions/tasks";
+import { reorderTask, sortTasksByDueTime } from "@/app/actions/tasks";
+import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { TaskList as List } from "@/lib/lists/types";
-import { REORDER_ERROR } from "@/lib/tasks/schema";
+import { REORDER_ERROR, SORT_ERROR } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
 
 import { INBOX_PARAM, ListFilter } from "./list-filter";
@@ -60,8 +62,8 @@ export function TaskList({
   // Ordem manual (SPEC-125): a lista já aparece na ordem nova enquanto o servidor salva;
   // se o salvamento falhar, a transição termina e a ordem recebida volta sozinha.
   const [shownOpen, showOpen] = useOptimistic(open);
-  const [reorderError, setReorderError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
   // Recria a lista quando o arrasto termina fora dela, desfazendo a ordem que o dnd-kit
   // já tinha mostrado durante o movimento.
   const [dropRound, setDropRound] = useState(0);
@@ -79,14 +81,27 @@ export function TaskList({
     const move = moveWithinGroup(shownOpen, String(source.id), source.index);
     if (!move) return;
 
-    setReorderError(null);
+    setOrderError(null);
     startTransition(async () => {
       showOpen(move.tasks);
       try {
         const result = await reorderTask(move.input);
-        if (!result.ok) setReorderError(REORDER_ERROR);
+        if (!result.ok) setOrderError(REORDER_ERROR);
       } catch {
-        setReorderError(REORDER_ERROR);
+        setOrderError(REORDER_ERROR);
+      }
+    });
+  }
+
+  // Ordena por data e hora no servidor; a action atualiza a lista quando termina.
+  function handleSortByDueTime() {
+    setOrderError(null);
+    startTransition(async () => {
+      try {
+        const result = await sortTasksByDueTime();
+        if (!result.ok) setOrderError(SORT_ERROR);
+      } catch {
+        setOrderError(SORT_ERROR);
       }
     });
   }
@@ -96,7 +111,19 @@ export function TaskList({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ListFilter lists={lists} activeListId={activeListId} />
-          <ListManager lists={lists} activeListId={activeListId} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isPending}
+              onClick={handleSortByDueTime}
+            >
+              <ArrowDownWideNarrow aria-hidden />
+              Ordenar por data/hora
+            </Button>
+            <ListManager lists={lists} activeListId={activeListId} />
+          </div>
         </div>
 
         {/* A key recria o formulário ao trocar de filtro, para a lista padrão acompanhar. */}
@@ -111,9 +138,9 @@ export function TaskList({
       </div>
 
       <section aria-label="Tarefas abertas" className="space-y-2">
-        {reorderError && (
+        {orderError && (
           <p role="alert" className="text-sm text-destructive">
-            {reorderError}
+            {orderError}
           </p>
         )}
         {shownOpen.length > 0 ? (

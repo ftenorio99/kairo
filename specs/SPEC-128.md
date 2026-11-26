@@ -13,7 +13,7 @@ Dentro de um mesmo dia, as tarefas abertas aparecem na mesma ordem relativa de `
 
 ## Comportamento esperado
 
-**Regra comum (ordem manual):** as tarefas abertas saem por vencimento e, dentro do mesmo vencimento, pela posição manual e depois pela criação. É a mesma ordem de `/tarefas` na SPEC-125. A hora deixa de ordenar tarefas em toda a aplicação: ela continua aparecendo no rótulo, mas não muda a posição. Exemplo: se uma tarefa das 15:00 foi arrastada para cima de uma das 08:00 no mesmo dia, ela aparece antes da das 08:00 em todas as telas abaixo.
+**Regra comum (ordem manual):** as tarefas abertas saem por vencimento e, dentro do mesmo vencimento, pela posição manual e depois pela criação. É a mesma ordem de `/tarefas` na SPEC-125. A hora deixa de ordenar tarefas em toda a aplicação: ela continua aparecendo no rótulo, mas não muda a posição (a única exceção é o botão "Ordenar por data/hora" da #131 / SPEC-131, que regrava a posição manual sob demanda). Exemplo: se uma tarefa das 15:00 foi arrastada para cima de uma das 08:00 no mesmo dia, ela aparece antes da das 08:00 em todas as telas abaixo.
 
 **Por tela:**
 
@@ -125,3 +125,4 @@ nenhum
 
 - 2026-11-24: criação.
 - 2026-11-24: aprovada.
+- 2026-11-26: nota da #131 (SPEC-131), que cria o botão "Ordenar por data/hora" como única exceção.

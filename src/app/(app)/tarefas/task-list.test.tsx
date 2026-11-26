@@ -10,7 +10,11 @@ import type { DragDropEventHandlers } from "@dnd-kit/react";
 import { act, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createTask, reorderTask } from "@/app/actions/tasks";
+import {
+  createTask,
+  reorderTask,
+  sortTasksByDueTime,
+} from "@/app/actions/tasks";
 
 import type { Task } from "@/lib/tasks/types";
 
@@ -30,6 +34,7 @@ vi.mock("@/app/actions/tasks", () => ({
   reopenTask: vi.fn(),
   deleteTask: vi.fn(),
   reorderTask: vi.fn(),
+  sortTasksByDueTime: vi.fn(),
 }));
 
 // O provider de verdade, guardando o onDragEnd para os testes simularem o fim do arrasto.
@@ -393,4 +398,91 @@ describe("TaskList e reordenação", () => {
       );
     },
   );
+});
+
+// Botão "Ordenar por data/hora" de /tarefas: a ordem é feita no servidor e a lista volta
+// de lá ordenada.
+describe("TaskList e ordenação por data e hora", () => {
+  const sort = vi.mocked(sortTasksByDueTime);
+
+  beforeEach(() => sort.mockReset());
+
+  it("CA4: mostra o botão antes do botão de listas, também com lista vazia e filtro ativo", () => {
+    render(
+      <TaskList
+        open={[]}
+        completed={[]}
+        today={TODAY}
+        lists={[
+          {
+            id: "l1",
+            name: "Trabalho",
+            createdAt: new Date("2026-10-30T10:00:00Z"),
+            updatedAt: new Date("2026-10-30T10:00:00Z"),
+          },
+        ]}
+        activeListId="l1"
+      />,
+    );
+
+    const buttons = screen.getAllByRole("button");
+    const sortIndex = buttons.findIndex((b) =>
+      b.textContent?.includes("Ordenar por data/hora"),
+    );
+    const listsIndex = buttons.findIndex((b) =>
+      b.textContent?.includes("Gerenciar listas"),
+    );
+    expect(sortIndex).toBeGreaterThanOrEqual(0);
+    expect(listsIndex).toBeGreaterThan(sortIndex);
+  });
+
+  it("CA9: se a action devolve erro, mostra a mensagem de erro", async () => {
+    sort.mockResolvedValue({
+      ok: false,
+      errors: { id: ["Não foi possível ordenar as tarefas."] },
+    });
+    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ordenar por data/hora" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível ordenar as tarefas.",
+    );
+    expect(sort).toHaveBeenCalledTimes(1);
+  });
+
+  it("CA9: se a action lança exceção, mostra a mensagem de erro", async () => {
+    sort.mockRejectedValueOnce(new Error("rede"));
+    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ordenar por data/hora" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível ordenar as tarefas.",
+    );
+    expect(sort).toHaveBeenCalledTimes(1);
+  });
+
+  it("CA9: o botão fica desabilitado enquanto a action roda", async () => {
+    let resolve!: () => void;
+    sort.mockReturnValue(
+      new Promise((done) => {
+        resolve = () => done({ ok: true, data: null });
+      }),
+    );
+    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+
+    const button = screen.getByRole("button", {
+      name: "Ordenar por data/hora",
+    });
+    fireEvent.click(button);
+
+    expect(button).toBeDisabled();
+    await act(async () => resolve());
+    await waitFor(() => expect(button).toBeEnabled());
+  });
 });

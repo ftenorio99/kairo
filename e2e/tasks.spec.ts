@@ -4,13 +4,16 @@ import { addDays } from "@/lib/agenda/dates";
 import { formatDue, todayInSaoPaulo } from "@/lib/tasks/format";
 
 import {
+  createList,
   createTask,
+  listFilterLink,
   openNewTaskDialog,
   openTask,
   openTasks,
   taskDialog,
   uniqueTitle,
 } from "./helpers";
+import { E2E_USER } from "./test-user";
 
 // As tarefas concluídas ficam num <details> fechado, fora da região das abertas.
 function completedSection(page: Page) {
@@ -317,5 +320,204 @@ test.describe("em 360 px de largura", () => {
       editForm.getByRole("button", { name: "Salvar" }),
       editForm.getByRole("button", { name: "Cancelar" }),
     ]);
+  });
+});
+
+// SPEC-131, CA10 a CA14: botão "Ordenar por data/hora".
+test.describe("ordenar por data e hora", () => {
+  async function relativeOrder(page: Page, titles: string[]) {
+    const texts = await openTasks(page).getByRole("listitem").allInnerTexts();
+    const position = (title: string) =>
+      texts.findIndex((text) => text.includes(title));
+    return [...titles].sort((x, y) => position(x) - position(y));
+  }
+
+  function sortButton(page: Page) {
+    return page.getByRole("button", { name: "Ordenar por data/hora" });
+  }
+
+  function saved(page: Page) {
+    return page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname === "/tarefas",
+    );
+  }
+
+  // CA10.
+  test("ordena o dia por hora, mantém ao recarregar e reflete no dia e no mês", async ({
+    page,
+  }) => {
+    const day = "2099-08-10";
+    const t15 = uniqueTitle("Hora 15h");
+    const tSem = uniqueTitle("Hora sem");
+    const t08 = uniqueTitle("Hora 08h");
+
+    await createTask(page, { title: t15, dueDate: day, dueTime: "15:00" });
+    await createTask(page, { title: tSem, dueDate: day });
+    await createTask(page, { title: t08, dueDate: day, dueTime: "08:00" });
+    await expect
+      .poll(() => relativeOrder(page, [t15, tSem, t08]))
+      .toEqual([t15, tSem, t08]);
+
+    const save = saved(page);
+    await sortButton(page).click();
+    await save;
+
+    await expect
+      .poll(() => relativeOrder(page, [t15, tSem, t08]))
+      .toEqual([t08, t15, tSem]);
+
+    await page.reload();
+    await expect
+      .poll(() => relativeOrder(page, [t15, tSem, t08]))
+      .toEqual([t08, t15, tSem]);
+
+    for (const url of [`/?dia=${day}`, `/mes?dia=${day}`]) {
+      await page.goto(url);
+      await expect(page.getByText(t08).first()).toBeVisible();
+      const text = await page.locator("main").innerText();
+      const visible = [t08, t15, tSem].filter((t) => text.includes(t));
+      if (url.startsWith("/?")) {
+        expect(visible).toEqual([t08, t15, tSem]);
+      }
+      const ordered = [...visible].sort(
+        (x, y) => text.indexOf(x) - text.indexOf(y),
+      );
+      expect(ordered).toEqual(visible);
+    }
+  });
+
+  // CA11.
+  test("arrastar depois de ordenar continua funcionando e persiste ao recarregar", async ({
+    page,
+  }) => {
+    const day = "2099-08-11";
+    const t15 = uniqueTitle("DragSort 15h");
+    const tSem = uniqueTitle("DragSort sem");
+    const t08 = uniqueTitle("DragSort 08h");
+
+    await createTask(page, { title: t15, dueDate: day, dueTime: "15:00" });
+    await createTask(page, { title: tSem, dueDate: day });
+    await createTask(page, { title: t08, dueDate: day, dueTime: "08:00" });
+
+    const sorted = saved(page);
+    await sortButton(page).click();
+    await sorted;
+    await expect
+      .poll(() => relativeOrder(page, [t15, tSem, t08]))
+      .toEqual([t08, t15, tSem]);
+
+    const handle = page.getByRole("button", { name: `Reordenar ${tSem}` });
+    const reordered = saved(page);
+    await handle.focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Space");
+    await reordered;
+
+    await expect
+      .poll(() => relativeOrder(page, [t15, tSem, t08]))
+      .toEqual([tSem, t08, t15]);
+    await page.reload();
+    await expect
+      .poll(() => relativeOrder(page, [t15, tSem, t08]))
+      .toEqual([tSem, t08, t15]);
+  });
+
+  // CA12.
+  test("com filtro por lista ativo, ordena também a tarefa escondida", async ({
+    page,
+  }) => {
+    const day = "2099-08-12";
+    const listName = uniqueTitle("ListaOrdenar");
+    const hidden15 = uniqueTitle("Escondida 15h");
+    const hidden08 = uniqueTitle("Escondida 08h");
+    const visible18 = uniqueTitle("Visível 18h");
+    const visible10 = uniqueTitle("Visível 10h");
+
+    await createList(page, listName);
+    await createTask(page, { title: hidden15, dueDate: day, dueTime: "15:00" });
+    await createTask(page, { title: hidden08, dueDate: day, dueTime: "08:00" });
+
+    await listFilterLink(page, listName).click();
+    await expect(openTask(page, hidden15)).toHaveCount(0);
+    await createTask(page, {
+      title: visible18,
+      dueDate: day,
+      dueTime: "18:00",
+    });
+    await createTask(page, {
+      title: visible10,
+      dueDate: day,
+      dueTime: "10:00",
+    });
+
+    const save = saved(page);
+    await sortButton(page).click();
+    await save;
+
+    await listFilterLink(page, "Todas").click();
+    await expect(openTask(page, hidden08)).toBeVisible();
+    await expect
+      .poll(() =>
+        relativeOrder(page, [hidden15, hidden08, visible18, visible10]),
+      )
+      .toEqual([hidden08, visible10, hidden15, visible18]);
+  });
+
+  // CA13.
+  test("duplo envio deixa a mesma ordem e não mostra erro", async ({
+    page,
+  }) => {
+    const day = "2099-08-13";
+    const t15 = uniqueTitle("Duplo 15h");
+    const tSem = uniqueTitle("Duplo sem");
+    const t08 = uniqueTitle("Duplo 08h");
+
+    await createTask(page, { title: t15, dueDate: day, dueTime: "15:00" });
+    await createTask(page, { title: tSem, dueDate: day });
+    await createTask(page, { title: t08, dueDate: day, dueTime: "08:00" });
+
+    await sortButton(page).dblclick();
+
+    await expect
+      .poll(() => relativeOrder(page, [t15, tSem, t08]))
+      .toEqual([t08, t15, tSem]);
+    await expect(openTasks(page).getByRole("alert")).toHaveCount(0);
+  });
+
+  // CA14.
+  test("com sessão expirada, mostra erro e não altera a ordem", async ({
+    page,
+  }) => {
+    const day = "2099-08-14";
+    const t15 = uniqueTitle("Sessão 15h");
+    const t08 = uniqueTitle("Sessão 08h");
+
+    await createTask(page, { title: t15, dueDate: day, dueTime: "15:00" });
+    await createTask(page, { title: t08, dueDate: day, dueTime: "08:00" });
+    await expect
+      .poll(() => relativeOrder(page, [t15, t08]))
+      .toEqual([t15, t08]);
+
+    await page.context().clearCookies();
+    await sortButton(page).click();
+
+    await expect(openTasks(page).getByRole("alert")).toHaveText(
+      "Não foi possível ordenar as tarefas.",
+    );
+
+    await page.goto("/login");
+    await page.getByLabel("E-mail").fill(E2E_USER.email);
+    await page.getByLabel("Senha").fill(E2E_USER.password);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL("/");
+
+    await page.goto("/tarefas");
+    await expect
+      .poll(() => relativeOrder(page, [t15, t08]))
+      .toEqual([t15, t08]);
   });
 });
