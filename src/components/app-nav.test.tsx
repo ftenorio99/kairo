@@ -78,6 +78,8 @@ describe("isActive", () => {
     ["/", "/", true],
     ["/semana", "/", false],
     ["/semana", "/semana", true],
+    ["/mes", "/", false],
+    ["/mes", "/mes", true],
     ["/tarefas", "/tarefas", true],
     ["/tarefasx", "/tarefas", false],
     ["/eventos/x", "/eventos", true],
