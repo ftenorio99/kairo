@@ -118,6 +118,14 @@ export async function reorderTask(
   return { ok: true, data: null };
 }
 
+// Botão "Ordenar por data/hora" de /tarefas: renumera as abertas de cada vencimento pela hora.
+export async function sortTasksByDueTime(): Promise<ActionResult<null>> {
+  const session = await requireSession();
+  await service.sortTasksByDueTime(session.user.id);
+  refresh();
+  return { ok: true, data: null };
+}
+
 export async function listTasks(
   input?: z.input<typeof listTasksInput>,
 ): Promise<ActionResult<Task[]>> {

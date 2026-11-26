@@ -23,6 +23,7 @@ import {
   reopenTask,
   reorderTask,
   searchTasks,
+  sortTasksByDueTime,
   updateTask,
 } from "./service";
 import { todayInSaoPaulo } from "./format";
@@ -1630,5 +1631,87 @@ describe("ordem manual", () => {
     );
     expect(after).toEqual(before);
     expect(await openTitles()).toEqual(["C", "A", "B"]);
+  });
+});
+
+describe("ordenar por data e hora", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  const DAY = "2026-12-10";
+
+  async function add(
+    title: string,
+    dueDate: string | null = DAY,
+    extra: { dueTime?: string } = {},
+  ) {
+    return createTask(OWNER, { title, dueDate, ...extra });
+  }
+
+  async function openTitles() {
+    return titles(await listTasks(OWNER, { status: "open" }));
+  }
+
+  it("ordena cada dia pela hora, com as sem hora no fim e a ordem manual nos empates", async () => {
+    await add("15:00", DAY, { dueTime: "15:00" });
+    await add("sem hora 1");
+    await add("08:00", DAY, { dueTime: "08:00" });
+    await add("sem hora 2");
+    await add("08:00 de novo", DAY, { dueTime: "08:00" });
+    await add("dia 11 às 09:00", "2026-12-11", { dueTime: "09:00" });
+    await add("dia 11 sem hora", "2026-12-11");
+    await add("sem data", null);
+
+    expect(await sortTasksByDueTime(OWNER)).toBeGreaterThan(0);
+
+    expect(await openTitles()).toEqual([
+      "08:00",
+      "08:00 de novo",
+      "15:00",
+      "sem hora 1",
+      "sem hora 2",
+      "dia 11 às 09:00",
+      "dia 11 sem hora",
+      "sem data",
+    ]);
+  });
+
+  it("é idempotente: uma segunda chamada não muda nada", async () => {
+    await add("15:00", DAY, { dueTime: "15:00" });
+    await add("08:00", DAY, { dueTime: "08:00" });
+
+    await sortTasksByDueTime(OWNER);
+    expect(await sortTasksByDueTime(OWNER)).toBe(0);
+    expect(await openTitles()).toEqual(["08:00", "15:00"]);
+  });
+
+  it("não mexe em concluídas, excluídas nem nas tarefas de outro usuário", async () => {
+    await add("15:00", DAY, { dueTime: "15:00" });
+    await add("08:00", DAY, { dueTime: "08:00" });
+    const done = await add("concluída 07:00", DAY, { dueTime: "07:00" });
+    await completeTask(OWNER, done.id);
+    const gone = await add("excluída 06:00", DAY, { dueTime: "06:00" });
+    await deleteTask(OWNER, gone.id);
+    const other = await createTask(OTHER, {
+      title: "de outro 06:00",
+      dueDate: DAY,
+      dueTime: "06:00",
+    });
+    const ids = [done.id, gone.id, other.id];
+    const positionsOf = async () =>
+      Promise.all(ids.map(async (id) => (await rawTask(id)).position));
+    const before = await positionsOf();
+
+    await sortTasksByDueTime(OWNER);
+
+    expect(await openTitles()).toEqual(["08:00", "15:00"]);
+    expect(await positionsOf()).toEqual(before);
   });
 });

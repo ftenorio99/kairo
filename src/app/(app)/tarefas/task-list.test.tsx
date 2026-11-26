@@ -10,7 +10,11 @@ import type { DragDropEventHandlers } from "@dnd-kit/react";
 import { act, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createTask, reorderTask } from "@/app/actions/tasks";
+import {
+  createTask,
+  reorderTask,
+  sortTasksByDueTime,
+} from "@/app/actions/tasks";
 
 import type { Task } from "@/lib/tasks/types";
 
@@ -30,6 +34,7 @@ vi.mock("@/app/actions/tasks", () => ({
   reopenTask: vi.fn(),
   deleteTask: vi.fn(),
   reorderTask: vi.fn(),
+  sortTasksByDueTime: vi.fn(),
 }));
 
 // O provider de verdade, guardando o onDragEnd para os testes simularem o fim do arrasto.
@@ -393,4 +398,31 @@ describe("TaskList e reordenação", () => {
       );
     },
   );
+});
+
+// Botão "Ordenar por data/hora" de /tarefas: a ordem é feita no servidor e a lista volta
+// de lá ordenada.
+describe("TaskList e ordenação por data e hora", () => {
+  const sort = vi.mocked(sortTasksByDueTime);
+
+  beforeEach(() => sort.mockReset());
+
+  it("chama a ordenação ao clicar no botão e mostra erro se ela falhar", async () => {
+    sort.mockResolvedValue({
+      ok: false,
+      errors: { id: ["Não foi possível ordenar as tarefas."] },
+    });
+    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ordenar por data/hora" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Não foi possível ordenar as tarefas.",
+      ),
+    );
+    expect(sort).toHaveBeenCalledTimes(1);
+  });
 });
