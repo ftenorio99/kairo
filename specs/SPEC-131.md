@@ -1,7 +1,7 @@
 # SPEC-131: Ordenar tarefas por data e hora e mostrar a visão do mês no menu
 
 **Issue:** #131 · **PRD:** F8, F24 (e F2, F6) · **Fonte do escopo:** — · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-26
+**Status:** aprovada · **Atualizada em:** 2026-11-26
 
 ## Contexto
 
@@ -191,3 +191,4 @@ nenhum
 ## Histórico
 
 - 2026-11-26: criação, tomando a branch do PR #132 como ponto de partida.
+- 2026-11-26: aprovada na issue #131.
