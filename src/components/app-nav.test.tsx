@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({
 const LINKS = [
   ["Hoje", "/"],
   ["Semana", "/semana"],
+  ["Mês", "/mes"],
   ["Tarefas", "/tarefas"],
   ["Eventos", "/eventos"],
   // SPEC-72, CA6: entre Eventos e Ajustes.
@@ -32,10 +33,10 @@ function renderAt(pathname: string) {
 describe("AppNav", () => {
   beforeEach(() => vi.mocked(usePathname).mockReset());
 
-  it("tem os seis links, na ordem, com os endereços, a marca kairo sem h1 e o botão Sair oculto no celular", () => {
+  it("tem os sete links, na ordem, com os endereços, a marca kairo sem h1 e o botão Sair oculto no celular", () => {
     const nav = renderAt("/");
 
-    expect(within(nav).getByRole("list")).toHaveClass("grid-cols-6");
+    expect(within(nav).getByRole("list")).toHaveClass("grid-cols-7");
     expect(within(nav).getByText("kairo")).toBeInTheDocument();
     expect(within(nav).queryByRole("heading", { level: 1 })).toBeNull();
     for (const [name, href] of LINKS) {

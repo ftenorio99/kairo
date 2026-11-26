@@ -188,7 +188,7 @@ Componente `AppNav` (`src/components/app-nav.tsx`): a barra inferior no celular 
 - Fundo `--background` e fio de 1 px em `--rule` separando a navegação da área central: em cima, no celular, e à direita, no computador.
 - **Marca na barra lateral (computador):** o nome `kairo` em peso 800 com detalhe quadrado em `--brand` fica no topo da sidebar (sem usar `<h1>`), liberando o `<h1>` da página para o título da visão atual em todas as telas.
 - **Item ativo:** fundo `--nav-active` e texto `--nav-active-foreground`, como o filtro selecionado.
-- **Celular:** barra inferior em 6 colunas (`Hoje`, `Semana`, `Tarefas`, `Eventos`, `Buscar`, `Ajustes`), ícone em cima e rótulo embaixo, com alvos de pelo menos 44 × 44 px, respeitando `safe-area-inset-bottom`. O botão `Sair` fica na seção `Conta` em `/ajustes` (e continua também na base da barra lateral no computador).
+- **Celular:** barra inferior em 7 colunas (`Hoje`, `Semana`, `Mês`, `Tarefas`, `Eventos`, `Buscar`, `Ajustes`), ícone em cima e rótulo embaixo, com alvos de pelo menos 44 × 44 px, respeitando `safe-area-inset-bottom`. O botão `Sair` fica na seção `Conta` em `/ajustes` (e continua também na base da barra lateral no computador).
 - **Seletor de visão da agenda:** em `/`, `/semana` e `/mes`, os links `Dia | Semana | Mês` ficam separados da navegação temporal na barra de controles, com a visão ativa marcada em `--nav-active`.
 - **Recolher a barra lateral para 68 px** (ver "Layout e espaçamento") ainda não existe: fica para uma issue própria.
 
