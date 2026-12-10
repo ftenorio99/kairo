@@ -1,8 +1,8 @@
-// Atalhos de teclado no computador (F22, #133 e #135). Fica fora de um módulo "use client",
-// para os testes importarem as regras (lição da #16).
+// Atalhos de teclado no computador (F22, #133, #135 e #137). Fica fora de um módulo
+// "use client", para os testes importarem as regras (lição da #16).
 
 export type Shortcut =
-  "new-task" | "search" | "today" | "month" | "week" | "tasks";
+  "new-task" | "search" | "today" | "month" | "week" | "tasks" | "help";
 
 // O que importa do KeyboardEvent para decidir o atalho.
 export type ShortcutKeyEvent = Pick<
@@ -17,7 +17,8 @@ export type ShortcutKeyEvent = Pick<
   | "target"
 >;
 
-// Com e sem Caps Lock: a tecla chega como "n" ou "N".
+// Com e sem Caps Lock: a tecla chega como "n" ou "N". O "?" vem com Shift (ABNT2 e
+// americano), que não bloqueia o atalho, e o toLowerCase() não o altera.
 const SHORTCUTS: Readonly<Record<string, Shortcut>> = {
   n: "new-task",
   k: "search",
@@ -25,7 +26,20 @@ const SHORTCUTS: Readonly<Record<string, Shortcut>> = {
   m: "month",
   s: "week",
   l: "tasks",
+  "?": "help",
 };
+
+// As linhas do painel "Atalhos de teclado" (#137), na ordem em que aparecem. O próprio "?"
+// fica de fora.
+export const SHORTCUT_HELP: readonly { key: string; label: string }[] = [
+  { key: "N", label: "Nova tarefa" },
+  { key: "K", label: "Buscar" },
+  { key: "T", label: "Ir para Hoje" },
+  { key: "M", label: "Ir para o Mês" },
+  { key: "S", label: "Ir para a Semana" },
+  { key: "L", label: "Ir para as Tarefas" },
+  { key: "Esc", label: "Fechar o painel aberto" },
+];
 
 // Elemento que marca uma confirmação aberta fora de um diálogo (a da captura rápida).
 export const SHORTCUTS_BLOCKED_ATTR = "data-shortcuts-blocked";

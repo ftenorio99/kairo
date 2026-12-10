@@ -1,4 +1,11 @@
-import { fireEvent, render } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clear, getSnapshot, request } from "@/lib/shortcuts/requests";
@@ -24,6 +31,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Desmonta antes de limpar o body: o painel de atalhos fica num portal do body.
+  cleanup();
   document.body.innerHTML = "";
   at("/");
 });
@@ -197,5 +206,91 @@ describe("KeyboardShortcuts com S e L", () => {
     expect(press("S", {}, confirm)).toBe(false);
     expect(press("L", {}, confirm)).toBe(false);
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+// SPEC-137, CA1 a CA6: o ? abre o painel "Atalhos de teclado".
+describe("KeyboardShortcuts com ?", () => {
+  function helpDialog() {
+    return screen.queryByRole("dialog", { name: "Atalhos de teclado" });
+  }
+
+  it("com o painel fechado, não há diálogo e os outros atalhos seguem valendo", () => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    at("/semana");
+    expect(press("t")).toBe(true);
+    expect(push).toHaveBeenCalledWith("/");
+  });
+
+  it("o ? com Shift abre o painel sem navegar", async () => {
+    at("/mes");
+    expect(press("?", { shiftKey: true })).toBe(true);
+    expect(
+      await screen.findByRole("dialog", { name: "Atalhos de teclado" }),
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/mes");
+  });
+
+  it("lista as 7 teclas, na ordem, cada uma numa moldura <kbd>", async () => {
+    press("?", { shiftKey: true });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Atalhos de teclado",
+    });
+    const rows = within(dialog).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "NNova tarefa",
+      "KBuscar",
+      "TIr para Hoje",
+      "MIr para o Mês",
+      "SIr para a Semana",
+      "LIr para as Tarefas",
+      "EscFechar o painel aberto",
+    ]);
+    for (const row of rows) {
+      expect(row.querySelector("kbd")).toHaveClass(
+        "bg-muted",
+        "border",
+        "border-border",
+        "font-mono",
+      );
+    }
+    expect(dialog).not.toHaveTextContent("?");
+  });
+
+  it("com o painel aberto, nenhum outro atalho dispara", async () => {
+    at("/semana");
+    press("?", { shiftKey: true });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Atalhos de teclado",
+    });
+    for (const key of ["n", "k", "t", "m", "s", "l"]) {
+      expect(press(key, {}, dialog)).toBe(false);
+    }
+    expect(press("?", { shiftKey: true }, dialog)).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+    expect(getSnapshot()).toBeNull();
+  });
+
+  it("Esc fecha o painel sem navegar", async () => {
+    at("/tarefas");
+    press("?", { shiftKey: true });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Atalhos de teclado",
+    });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(helpDialog()).not.toBeInTheDocument());
+    expect(push).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/tarefas");
+  });
+
+  it("não abre digitando num campo nem com Ctrl, ⌘ ou Alt", () => {
+    document.body.insertAdjacentHTML("beforeend", "<input />");
+    const input = document.querySelector("input")!;
+    expect(press("?", { shiftKey: true }, input)).toBe(false);
+    expect(press("?", { shiftKey: true, ctrlKey: true })).toBe(false);
+    expect(press("?", { shiftKey: true, metaKey: true })).toBe(false);
+    expect(press("?", { shiftKey: true, altKey: true })).toBe(false);
+    expect(helpDialog()).not.toBeInTheDocument();
   });
 });
