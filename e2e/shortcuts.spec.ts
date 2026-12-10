@@ -292,3 +292,47 @@ test("digitar s e l na busca não dispara os atalhos", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "Buscar" }),
   ).toBeVisible();
 });
+
+// SPEC-137, CA1, CA3 e CA5: o ? (Shift + /, como no teclado americano e no ABNT2) abre a
+// lista de atalhos sem navegar; com ela aberta, T não troca de tela; Esc, o botão Fechar e
+// o clique no véu fecham, e a URL continua a mesma.
+test("? abre a lista de atalhos, que fecha com Esc, Fechar ou o véu", async ({
+  page,
+}) => {
+  await page.goto("/mes");
+  await expect(
+    page.getByRole("heading", { level: 1, name: / de \d{4}$/ }),
+  ).toBeVisible();
+  const url = page.url();
+  await markPage(page);
+
+  const dialog = page.getByRole("dialog", { name: "Atalhos de teclado" });
+  await pressUntil(page, "Shift+Slash", async () => {
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  });
+  expect(page.url()).toBe(url);
+  await expect(dialog.getByRole("listitem")).toHaveCount(7);
+
+  // Com o painel aberto, os outros atalhos não disparam.
+  await page.keyboard.press("t");
+  await expect(dialog).toBeVisible();
+  expect(page.url()).toBe(url);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(page.url()).toBe(url);
+
+  await page.keyboard.press("Shift+Slash");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Fechar" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(page.url()).toBe(url);
+
+  // O painel fica à direita no computador: o clique à esquerda cai no véu.
+  await page.keyboard.press("Shift+Slash");
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(20, 300);
+  await expect(dialog).toHaveCount(0);
+  expect(page.url()).toBe(url);
+  await expectSamePage(page);
+});
