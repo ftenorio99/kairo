@@ -48,4 +48,22 @@ describe("Sheet", () => {
     );
     await waitFor(() => expect(trigger).toHaveFocus());
   });
+
+  // SPEC-133, CA6: o Esc fecha o painel pelo próprio Drawer, sem listener novo.
+  it("fecha com Esc e devolve o foco", async () => {
+    render(<Harness />);
+
+    const trigger = screen.getByRole("button", { name: "Abrir painel" });
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Editar item" });
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Editar item" }),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
 });
