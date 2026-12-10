@@ -162,7 +162,7 @@ test("K leva à busca com o foco no campo", async ({ page }) => {
 test("T leva a Hoje e M leva ao Mês", async ({ page }) => {
   await page.goto("/?dia=2099-01-15");
   await expect(
-    page.getByRole("heading", { level: 1, name: /^Hoje · / }),
+    page.getByRole("heading", { level: 1, name: "qui., 15 de jan. de 2099" }),
   ).toBeVisible();
 
   await pressUntil(page, "t", async () => {
