@@ -10,6 +10,7 @@ import { reorderTask, sortTasksByDueTime } from "@/app/actions/tasks";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { TaskList as List } from "@/lib/lists/types";
+import { useShortcutRequest } from "@/lib/shortcuts/use-shortcut-request";
 import { REORDER_ERROR, SORT_ERROR } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
 
@@ -225,7 +226,8 @@ function SortableTaskItem({
 }
 
 // Criação (SPEC-92, CA6): a linha cria só com o título, como antes; "Mais detalhes" abre o
-// painel "Nova tarefa" com o título já digitado e a lista do filtro ativo.
+// painel "Nova tarefa" com o título já digitado e a lista do filtro ativo. O atalho N (#133)
+// abre o mesmo painel, com o título vazio.
 function NewTask({
   lists,
   defaultListId,
@@ -238,6 +240,7 @@ function NewTask({
   const [panelTitle, setPanelTitle] = useState<string | null>(null);
   // Recria a linha depois de criar pelo painel, para o título levado para lá sair dela.
   const [round, setRound] = useState(0);
+  useShortcutRequest("new-task", () => setPanelTitle(""));
 
   return (
     <section aria-label="Nova tarefa">
