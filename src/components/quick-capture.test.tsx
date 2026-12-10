@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -12,6 +13,7 @@ import { interpretCapture, type InterpretResult } from "@/app/actions/capture";
 import { createEvent } from "@/app/actions/events";
 import { createTask } from "@/app/actions/tasks";
 import type { CalendarEvent } from "@/lib/events/types";
+import { hasBlockingOverlay } from "@/lib/shortcuts/keys";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
 import {
@@ -212,6 +214,16 @@ describe("QuickCapture", () => {
     expect(panel()).toBeNull();
     expect(field()).toHaveValue("dentista amanhã 15h");
     expect(createEv).not.toHaveBeenCalled();
+  });
+
+  // SPEC-133, CA4 (e): com a confirmação aberta, os atalhos de teclado não disparam.
+  it("a confirmação aberta bloqueia os atalhos de teclado", async () => {
+    render(<QuickCapture />);
+    expect(hasBlockingOverlay(document)).toBe(false);
+    cleanup();
+
+    await openPanel(EVENT_REPLY);
+    expect(hasBlockingOverlay(document)).toBe(true);
   });
 
   it("editar a frase fecha o painel", async () => {

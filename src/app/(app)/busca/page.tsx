@@ -5,9 +5,9 @@ import { listLists } from "@/app/actions/lists";
 import { getReminderSettings } from "@/app/actions/reminders";
 import { search } from "@/app/actions/search";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
+import { SearchField } from "./search-field";
 import { SearchResults } from "./search-results";
 
 export const metadata: Metadata = {
@@ -48,15 +48,7 @@ async function Search({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className="space-y-6">
       <form role="search" action="/busca" className="flex gap-2">
-        <Input
-          key={q}
-          type="search"
-          name="q"
-          aria-label="Buscar tarefas e eventos"
-          defaultValue={q.trim()}
-          autoComplete="off"
-          className="h-9"
-        />
+        <SearchField key={q} defaultValue={q.trim()} />
         <Button type="submit" className="h-9">
           Buscar
         </Button>

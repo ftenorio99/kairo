@@ -196,6 +196,8 @@ export function QuickCapture() {
         <div
           role="group"
           aria-label="Confirmar captura"
+          // Sem atalhos de teclado enquanto a confirmação está aberta (#133).
+          data-shortcuts-blocked=""
           onKeyDown={handlePanelKey}
           className="flex flex-wrap items-center gap-2 border border-rule bg-card p-2 text-sm"
         >

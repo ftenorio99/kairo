@@ -16,6 +16,11 @@ import {
   sortTasksByDueTime,
 } from "@/app/actions/tasks";
 
+import {
+  clear as clearShortcut,
+  getSnapshot as getShortcut,
+  request as requestShortcut,
+} from "@/lib/shortcuts/requests";
 import type { Task } from "@/lib/tasks/types";
 
 import { TaskList } from "./task-list";
@@ -214,6 +219,66 @@ describe("TaskList e listas", () => {
       expect(create).toHaveBeenCalledWith({ title: "Ligar" }),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+// SPEC-133, CA1 e CA6: o atalho N abre o painel "Nova tarefa" com o título vazio e a lista
+// do filtro, e o Esc fecha sem criar.
+describe("TaskList e o atalho N", () => {
+  const LISTS = [
+    {
+      id: "l1",
+      name: "Casa",
+      createdAt: new Date("2026-10-30T10:00:00Z"),
+      updatedAt: new Date("2026-10-30T10:00:00Z"),
+    },
+  ];
+
+  beforeEach(() => {
+    clearShortcut();
+    vi.mocked(createTask).mockClear();
+  });
+
+  it("chegando pelo atalho, abre o painel ao montar com a lista do filtro", async () => {
+    requestShortcut("new-task");
+    render(
+      <TaskList
+        open={[]}
+        completed={[]}
+        today={TODAY}
+        lists={LISTS}
+        activeListId="l1"
+      />,
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Nova tarefa" });
+    expect(within(dialog).getByLabelText("Título")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Lista")).toHaveValue("l1");
+    expect(getShortcut()).toBeNull();
+  });
+
+  it("já em /tarefas, o atalho abre o painel, e o Esc fecha sem criar", async () => {
+    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+    const row = screen.getByRole("region", { name: "Nova tarefa" });
+    fireEvent.change(within(row).getByLabelText("Título"), {
+      target: { value: "rascunho" },
+    });
+
+    act(() => requestShortcut("new-task"));
+    const dialog = await screen.findByRole("dialog", { name: "Nova tarefa" });
+    expect(within(dialog).getByLabelText("Título")).toHaveValue("");
+
+    fireEvent.keyDown(within(dialog).getByLabelText("Título"), {
+      key: "Escape",
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Nova tarefa" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(createTask).not.toHaveBeenCalled();
+    // A linha de criação continua como estava.
+    expect(within(row).getByLabelText("Título")).toHaveValue("rascunho");
   });
 });
 
