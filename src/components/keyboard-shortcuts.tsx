@@ -6,7 +6,8 @@ import { useEffect } from "react";
 import { hasBlockingOverlay, shortcutFor } from "@/lib/shortcuts/keys";
 import { clear, request } from "@/lib/shortcuts/requests";
 
-// Atalhos de teclado das telas logadas (F22, #133): N nova tarefa, K busca, T Hoje, M Mês.
+// Atalhos de teclado das telas logadas (F22, #133 e #135): N nova tarefa, K busca, T Hoje,
+// M Mês, S Semana, L Tarefas.
 // O Esc fica com o Sheet (Base UI) e com a confirmação da captura rápida. A rota atual vem
 // do window.location no próprio handler, para não exigir um Suspense em volta do layout.
 export function KeyboardShortcuts() {
@@ -42,6 +43,14 @@ export function KeyboardShortcuts() {
         case "month":
           clear();
           go("/mes");
+          break;
+        case "week":
+          clear();
+          go("/semana");
+          break;
+        case "tasks":
+          clear();
+          go("/tarefas");
           break;
       }
     }
