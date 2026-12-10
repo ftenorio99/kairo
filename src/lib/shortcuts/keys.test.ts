@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   hasBlockingOverlay,
   isEditableTarget,
+  SHORTCUT_HELP,
   shortcutFor,
   type ShortcutKeyEvent,
 } from "./keys";
@@ -164,6 +165,81 @@ describe("shortcutFor com S e L", () => {
     for (const key of keys) {
       expect(shortcutFor(keyEvent(key), true)).toBeNull();
     }
+  });
+});
+
+// SPEC-137, CA1 e CA4: o "?" (com Shift) abre a lista de atalhos, com as mesmas regras de
+// bloqueio dos outros atalhos.
+describe("shortcutFor com ?", () => {
+  // O "?" chega com Shift no ABNT2 e no americano; o Shift não faz parte do
+  // ShortcutKeyEvent, mas fica no evento como no navegador.
+  function help(overrides: Partial<ShortcutKeyEvent> = {}) {
+    return Object.assign(keyEvent("?", overrides), { shiftKey: true });
+  }
+
+  it("o ? com Shift vira help", () => {
+    expect(shortcutFor(help(), false)).toBe("help");
+  });
+
+  it.each(["input", "textarea", "select"])(
+    "não dispara com o foco em %s",
+    (tag) => {
+      const target = element(`<${tag}></${tag}>`, tag);
+      expect(shortcutFor(help({ target }), false)).toBeNull();
+    },
+  );
+
+  it("não dispara com o foco em um elemento contenteditable ou dentro dele", () => {
+    const editor = element(
+      '<div contenteditable="true"><p>texto</p></div>',
+      "div",
+    );
+    expect(shortcutFor(help({ target: editor }), false)).toBeNull();
+    expect(
+      shortcutFor(help({ target: editor.querySelector("p") }), false),
+    ).toBeNull();
+  });
+
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["⌘", { metaKey: true }],
+    ["Alt", { altKey: true }],
+    ["AltGr (Ctrl+Alt)", { ctrlKey: true, altKey: true }],
+  ] as const)("com %s pressionado, não dispara", (_name, modifier) => {
+    expect(shortcutFor(help(modifier), false)).toBeNull();
+  });
+
+  it("ignora a repetição, a composição de texto e o evento já tratado", () => {
+    expect(shortcutFor(help({ repeat: true }), false)).toBeNull();
+    expect(shortcutFor(help({ isComposing: true }), false)).toBeNull();
+    expect(shortcutFor(help({ defaultPrevented: true }), false)).toBeNull();
+  });
+
+  it("não dispara com um diálogo ou a confirmação da captura aberta", () => {
+    expect(shortcutFor(help(), true)).toBeNull();
+
+    document.body.innerHTML = '<div role="dialog">Atalhos de teclado</div>';
+    expect(shortcutFor(help(), hasBlockingOverlay(document))).toBeNull();
+
+    document.body.innerHTML =
+      '<div role="group" data-shortcuts-blocked="">Confirmar</div>';
+    expect(shortcutFor(help(), hasBlockingOverlay(document))).toBeNull();
+  });
+});
+
+// SPEC-137, CA2: as 7 linhas da lista, nesta ordem, sem o "?".
+describe("SHORTCUT_HELP", () => {
+  it("lista N, K, T, M, S, L e Esc com o que cada um faz", () => {
+    expect(SHORTCUT_HELP).toEqual([
+      { key: "N", label: "Nova tarefa" },
+      { key: "K", label: "Buscar" },
+      { key: "T", label: "Ir para Hoje" },
+      { key: "M", label: "Ir para o Mês" },
+      { key: "S", label: "Ir para a Semana" },
+      { key: "L", label: "Ir para as Tarefas" },
+      { key: "Esc", label: "Fechar o painel aberto" },
+    ]);
+    expect(SHORTCUT_HELP.map((row) => row.key)).not.toContain("?");
   });
 });
 
