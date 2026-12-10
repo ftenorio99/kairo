@@ -238,3 +238,57 @@ test("digitar nos campos não dispara os atalhos", async ({ page }) => {
   await expect(page).toHaveURL(/\/tarefas$/);
   await expect(page.getByRole("dialog")).toHaveCount(1);
 });
+
+// SPEC-135, CA6: a partir de Hoje, S mostra a visão da semana e L a tela de tarefas.
+test("S leva à Semana e L leva às Tarefas a partir de Hoje", async ({
+  page,
+}) => {
+  // "10 a 16 de nov.", "27 de out. a 2 de nov." ou com o ano, na virada (formatWeekTitle).
+  const weekHeading = page.getByRole("heading", {
+    level: 1,
+    name: /^\d{1,2}( de [^ ]+)?( de \d{4})? a \d{1,2} de [^ ]+( de \d{4})?$/,
+  });
+  const todayHeading = page.getByRole("heading", {
+    level: 1,
+    name: /^Hoje · /,
+  });
+
+  await page.goto("/");
+  await expect(todayHeading).toBeVisible();
+  await pressUntil(page, "s", async () => {
+    await expect(page).toHaveURL(/\/semana$/, { timeout: 1000 });
+  });
+  await expect(weekHeading).toBeVisible();
+
+  await page.keyboard.press("t");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(todayHeading).toBeVisible();
+
+  await page.keyboard.press("L");
+  await expect(page).toHaveURL(/\/tarefas$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Tarefas" }),
+  ).toBeVisible();
+});
+
+// SPEC-135, CA6: com o foco no campo da busca, s e l viram texto, sem trocar de tela.
+test("digitar s e l na busca não dispara os atalhos", async ({ page }) => {
+  const phrase = "sl salada leve SL";
+
+  // A busca é aberta pelo próprio atalho, para o listener já estar ativo quando se digita.
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^Hoje · / }),
+  ).toBeVisible();
+  await pressUntil(page, "k", async () => {
+    await expect(page).toHaveURL(/\/busca$/, { timeout: 1000 });
+  });
+  await expect(searchField(page)).toBeFocused();
+
+  await searchField(page).pressSequentially(phrase);
+  await expect(searchField(page)).toHaveValue(phrase);
+  await expect(page).toHaveURL(/\/busca$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Buscar" }),
+  ).toBeVisible();
+});

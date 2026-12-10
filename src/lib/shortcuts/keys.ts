@@ -1,7 +1,8 @@
-// Atalhos de teclado no computador (F22, #133). Fica fora de um módulo "use client", para os
-// testes importarem as regras (lição da #16).
+// Atalhos de teclado no computador (F22, #133 e #135). Fica fora de um módulo "use client",
+// para os testes importarem as regras (lição da #16).
 
-export type Shortcut = "new-task" | "search" | "today" | "month";
+export type Shortcut =
+  "new-task" | "search" | "today" | "month" | "week" | "tasks";
 
 // O que importa do KeyboardEvent para decidir o atalho.
 export type ShortcutKeyEvent = Pick<
@@ -22,6 +23,8 @@ const SHORTCUTS: Readonly<Record<string, Shortcut>> = {
   k: "search",
   t: "today",
   m: "month",
+  s: "week",
+  l: "tasks",
 };
 
 // Elemento que marca uma confirmação aberta fora de um diálogo (a da captura rápida).

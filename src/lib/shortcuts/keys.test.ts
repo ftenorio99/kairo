@@ -44,6 +44,11 @@ describe("shortcutFor", () => {
     ["T", "today"],
     ["m", "month"],
     ["M", "month"],
+    // SPEC-135, CA1.
+    ["s", "week"],
+    ["S", "week"],
+    ["l", "tasks"],
+    ["L", "tasks"],
   ] as const)("a tecla %s vira %s, com e sem Caps Lock", (key, shortcut) => {
     expect(shortcutFor(keyEvent(key), false)).toBe(shortcut);
   });
@@ -103,6 +108,63 @@ describe("shortcutFor", () => {
       expect(shortcutFor(keyEvent(key), false)).toBeNull();
     },
   );
+});
+
+// SPEC-135, CA2: S e L seguem as mesmas regras de bloqueio de N, K, T e M.
+describe("shortcutFor com S e L", () => {
+  const keys = ["s", "S", "l", "L"];
+
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["⌘", { metaKey: true }],
+    ["Alt", { altKey: true }],
+  ] as const)("com %s pressionado, não dispara", (_name, modifier) => {
+    for (const key of keys) {
+      expect(shortcutFor(keyEvent(key, modifier), false)).toBeNull();
+    }
+  });
+
+  it.each(["input", "textarea", "select"])(
+    "não dispara com o foco em %s",
+    (tag) => {
+      const target = element(`<${tag}></${tag}>`, tag);
+      for (const key of keys) {
+        expect(shortcutFor(keyEvent(key, { target }), false)).toBeNull();
+      }
+    },
+  );
+
+  it("não dispara com o foco em um elemento contenteditable ou dentro dele", () => {
+    const editor = element(
+      '<div contenteditable="true"><p>texto</p></div>',
+      "div",
+    );
+    const paragraph = editor.querySelector("p");
+    for (const key of keys) {
+      expect(shortcutFor(keyEvent(key, { target: editor }), false)).toBeNull();
+      expect(
+        shortcutFor(keyEvent(key, { target: paragraph }), false),
+      ).toBeNull();
+    }
+  });
+
+  it("ignora a repetição, a composição de texto e o evento já tratado", () => {
+    for (const key of keys) {
+      expect(shortcutFor(keyEvent(key, { repeat: true }), false)).toBeNull();
+      expect(
+        shortcutFor(keyEvent(key, { isComposing: true }), false),
+      ).toBeNull();
+      expect(
+        shortcutFor(keyEvent(key, { defaultPrevented: true }), false),
+      ).toBeNull();
+    }
+  });
+
+  it("não dispara com um diálogo ou a confirmação da captura aberta", () => {
+    for (const key of keys) {
+      expect(shortcutFor(keyEvent(key), true)).toBeNull();
+    }
+  });
 });
 
 describe("isEditableTarget", () => {

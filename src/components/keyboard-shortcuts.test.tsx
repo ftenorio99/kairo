@@ -113,3 +113,89 @@ describe("KeyboardShortcuts", () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+// SPEC-135, CA3 a CA5.
+describe("KeyboardShortcuts com S e L", () => {
+  it("S leva a /semana, sem ?dia=, e não navega se já estiver lá", () => {
+    at("/tarefas?lista=abc");
+    expect(press("s")).toBe(true);
+    expect(push).toHaveBeenCalledWith("/semana");
+
+    push.mockClear();
+    at("/semana?dia=2026-12-16");
+    expect(press("S")).toBe(true);
+    expect(push).toHaveBeenCalledWith("/semana");
+
+    push.mockClear();
+    at("/semana");
+    press("s");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("L leva a /tarefas, com todas as listas, e não navega se já estiver lá", () => {
+    at("/?dia=2026-12-12");
+    expect(press("l")).toBe(true);
+    expect(push).toHaveBeenCalledWith("/tarefas");
+
+    push.mockClear();
+    at("/tarefas?lista=abc");
+    expect(press("L")).toBe(true);
+    expect(push).toHaveBeenCalledWith("/tarefas");
+
+    push.mockClear();
+    at("/tarefas");
+    press("l");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("S e L descartam um pedido de painel ou de foco pendente", () => {
+    request("new-task");
+    at("/mes");
+    press("s");
+    expect(getSnapshot()).toBeNull();
+
+    request("search-focus");
+    at("/semana");
+    press("l");
+    expect(getSnapshot()).toBeNull();
+
+    // Mesmo sem navegar, o pedido pendente é descartado.
+    request("new-task");
+    at("/tarefas");
+    press("L");
+    expect(getSnapshot()).toBeNull();
+  });
+
+  it("só chamam preventDefault quando disparam", () => {
+    at("/");
+    document.body.innerHTML = "<input />";
+    const input = document.querySelector("input")!;
+    expect(press("s", {}, input)).toBe(false);
+    expect(press("l", {}, input)).toBe(false);
+    expect(press("s", { ctrlKey: true })).toBe(false);
+    expect(press("l", { metaKey: true })).toBe(false);
+    expect(press("S", { altKey: true })).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+
+    // Já na tela de destino, a tecla é tratada, mesmo sem navegar.
+    at("/semana");
+    expect(press("s")).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("não disparam com um diálogo ou a confirmação da captura aberta", () => {
+    at("/");
+    document.body.innerHTML =
+      '<div role="dialog"><button>Salvar</button></div>';
+    const button = document.querySelector("button")!;
+    expect(press("s", {}, button)).toBe(false);
+    expect(press("l", {}, button)).toBe(false);
+
+    document.body.innerHTML =
+      '<div role="group" data-shortcuts-blocked=""><button>Confirmar</button></div>';
+    const confirm = document.querySelector("button")!;
+    expect(press("S", {}, confirm)).toBe(false);
+    expect(press("L", {}, confirm)).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+  });
+});
