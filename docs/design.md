@@ -84,7 +84,7 @@ Uma ferramenta com cara de documento técnico bem impresso: precisa, densa sem s
 ### Papel de cada cor de estado
 
 - **Vermelho (`--brand` e `--destructive`):** é a marca e também o erro e a exclusão. Como a mesma cor tem os dois papéis, uma mensagem de erro sempre traz texto que diga o que houve, e nunca depende só da cor.
-- **Âmbar (`--warning`):** reservado para urgência e atraso (vencimento no dia, atraso, conflito de horário). O tom é o `#b45309`, e não um âmbar claro, para servir como cor de texto sobre branco.
+- **Âmbar (`--warning`):** reservado para urgência e atraso (vencimento no dia, atraso, conflito de horário) e para o contador de um campo perto do limite. O tom é o `#b45309`, e não um âmbar claro, para servir como cor de texto sobre branco.
 - **Conclusão:** não tem cor própria. A tarefa concluída fica tachada e esmaecida (ver Tipografia).
 
 ### Contraste
@@ -160,6 +160,7 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 - Fundo transparente, contorno de 1 px em `--input`, sem sombra interna.
 - **Foco:** contorno em `--ring` e o `outline` de foco.
 - **Erro:** contorno em `--destructive` e a mensagem em texto `--destructive` abaixo do campo.
+- **Contador da descrição da tarefa (#164):** abaixo do campo, "usados / limite" em `font-mono`, `text-xs` e algarismos tabulares, em `--muted-foreground`. A partir de 90% do limite, passa a `--warning`, e um texto `sr-only` numa região `role="status"` avisa o leitor de tela, uma vez só e não a cada tecla.
 - **Captura rápida (F13):** sem contorno lateral nem superior em repouso, com fio inferior discreto em `--border`, ganhando contorno completo ao receber foco ou erro.
 - **Confirmação da captura (F14):** o bloco que mostra a frase interpretada tem fundo `--card` e fio de 1 px em `--rule`, por ser um elemento de destaque. O tipo vem em peso 500, e a data e a hora em `font-mono`.
 
@@ -211,3 +212,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-21: padding responsivo das telas no desktop, fio inferior na captura rápida, cabeçalho com botão fechar no `Sheet` e densidade de Semana/Mês (issue #114, [SPEC-114](../specs/SPEC-114.md)).
 - 2026-11-22: botões de ação rápida (`Editar`/`Renomear` e `Excluir`) nos cartões e no gerenciador de listas trocados para ícones `Pencil` e `Trash2` em `size="icon-sm"` com `aria-label` e `title` (issue #118).
 - 2026-12-10: contador da caixa de entrada ao lado de `Tarefas` na navegação (issue #140).
+- 2026-12-11: contador de caracteres na descrição da tarefa, em âmbar perto do limite (issue #164).
