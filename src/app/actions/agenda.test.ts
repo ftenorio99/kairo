@@ -34,6 +34,7 @@ const dayAgenda: DayAgenda = {
   day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
   overdue: [],
   completedToday: 0,
+  completedThisWeek: 0,
 };
 
 const weekAgenda: WeekAgenda = { today: TODAY, start: "2026-11-09", days: [] };

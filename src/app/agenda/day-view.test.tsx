@@ -22,6 +22,7 @@ function agenda(overrides: Partial<DayAgenda> = {}): DayAgenda {
     day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
     overdue: [],
     completedToday: 0,
+    completedThisWeek: 0,
     ...overrides,
   };
 }
@@ -85,7 +86,7 @@ describe("DayView", () => {
     render(<DayView agenda={agenda()} />);
 
     expect(screen.getByText("Nada para este dia.")).toBeInTheDocument();
-    expect(screen.queryByText(/concluíd/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/tarefas? concluídas?$|concluídas? hoje/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Atrasadas" }),
     ).not.toBeInTheDocument();
@@ -498,5 +499,48 @@ describe("DayView com as concluídas hoje", () => {
     ]);
     expect(screen.queryByText(/hoje$/)).not.toBeInTheDocument();
     expect(screen.queryByText("·")).not.toBeInTheDocument();
+  });
+});
+
+// #187: o texto "N concluídas nesta semana" da visão de hoje.
+describe("DayView: concluídas nesta semana", () => {
+  // CA1
+  it("mostra 'N concluídas nesta semana' em hoje", () => {
+    render(<DayView agenda={agenda({ completedThisWeek: 7 })} />);
+
+    expect(screen.getByText("7 concluídas nesta semana")).toBeInTheDocument();
+  });
+
+  // CA2
+  it("mostra '1 concluída nesta semana' no singular", () => {
+    render(<DayView agenda={agenda({ completedThisWeek: 1 })} />);
+
+    expect(screen.getByText("1 concluída nesta semana")).toBeInTheDocument();
+  });
+
+  // CA3
+  it("com 0, mostra 'Nenhuma concluída nesta semana'", () => {
+    render(<DayView agenda={agenda({ completedThisWeek: 0 })} />);
+
+    expect(
+      screen.getByText("Nenhuma concluída nesta semana"),
+    ).toBeInTheDocument();
+  });
+
+  // CA6
+  it("em outro dia, não mostra o texto", () => {
+    render(
+      <DayView
+        agenda={agenda({
+          day: {
+            date: "2026-11-11",
+            items: [],
+            progress: { completed: 0, total: 0 },
+          },
+        })}
+      />,
+    );
+
+    expect(screen.queryByText(/nesta semana/)).not.toBeInTheDocument();
   });
 });
