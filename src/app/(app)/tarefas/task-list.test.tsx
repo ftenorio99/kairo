@@ -128,6 +128,28 @@ describe("TaskList", () => {
     ).toHaveLength(2);
   });
 
+  it("#172 CA1 e CA6: mostra a data de conclusão só nas concluídas", () => {
+    const done = {
+      ...task("c", "Feita", true),
+      completedAt: new Date("2026-10-28T12:00:00Z"),
+    };
+    render(
+      <TaskList
+        open={[task("a", "Aberta")]}
+        completed={[done]}
+        today={TODAY}
+        nowTime={NOW_TIME}
+      />,
+    );
+
+    const details = screen.getByText("Concluídas (1)").closest("details");
+    expect(
+      within(details!).getByText("concluída em 28/10"),
+    ).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Tarefas abertas" });
+    expect(within(section).queryByText(/^concluída/)).not.toBeInTheDocument();
+  });
+
   it("mostra o formulário de nova tarefa", () => {
     render(
       <TaskList open={[]} completed={[]} today={TODAY} nowTime={NOW_TIME} />,

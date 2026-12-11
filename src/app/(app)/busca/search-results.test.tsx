@@ -118,6 +118,8 @@ describe("SearchResults", () => {
       "Eventos",
       "Concluídas e passados",
     ]);
+    // #172, CA6: a busca não mostra quando a tarefa foi concluída.
+    expect(screen.queryByText(/^concluída (em|hoje)/)).not.toBeInTheDocument();
     const done = screen.getByRole("region", { name: "Concluídas e passados" });
     expect(
       within(done)

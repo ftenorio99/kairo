@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet } from "@/components/ui/sheet";
 import { formatRepeat } from "@/lib/events/format";
 import type { TaskList } from "@/lib/lists/types";
-import { formatCreatedAt } from "@/lib/tasks/format";
+import { formatCompletedAt, formatCreatedAt } from "@/lib/tasks/format";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
 import { DueChip } from "./due-chip";
@@ -31,6 +31,8 @@ type TaskItemProps = {
   nowTime: string;
   lists?: TaskList[];
   allDayTime?: string | null;
+  // Mostra quando a tarefa foi concluída, só na seção "Concluídas" de /tarefas (#172).
+  showCompletedAt?: boolean;
   // Arrasto (SPEC-125), só nas tarefas que podem ser reordenadas: o item inteiro é o
   // elemento que se move, e a alça (DragHandle) é o único ponto que inicia o arrasto.
   ref?: Ref<HTMLLIElement>;
@@ -71,6 +73,7 @@ export function TaskItem({
   nowTime,
   lists = [],
   allDayTime = null,
+  showCompletedAt = false,
   ref,
   handle,
   isDragging = false,
@@ -129,6 +132,16 @@ export function TaskItem({
         >
           {task.title}
         </p>
+        {showCompletedAt && task.completedAt && (
+          <p className="text-xs text-muted-foreground">
+            <time
+              dateTime={task.completedAt.toISOString()}
+              className="font-mono"
+            >
+              {formatCompletedAt(task.completedAt, today)}
+            </time>
+          </p>
+        )}
         {(task.dueDate || listName || repeatSummary) && (
           <div className="flex flex-wrap items-center gap-1.5">
             <DueChip
