@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+
+import { getInboxCount } from "@/app/actions/tasks";
 import { AppNav } from "@/components/app-nav";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { OfflineNotice } from "@/components/offline-notice";
@@ -15,7 +18,11 @@ export default function AppLayout({
   return (
     <>
       <KeyboardShortcuts />
-      <AppNav />
+      {/* A contagem depende da sessão, então fica fora do shell estático (cacheComponents):
+          enquanto ela carrega, o menu aparece sem número (#140). */}
+      <Suspense fallback={<AppNav />}>
+        <AppNavWithInbox />
+      </Suspense>
       <div className="flex flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-[260px]">
         <OfflineNotice />
         <QuickCaptureSlot />
@@ -23,4 +30,10 @@ export default function AppLayout({
       </div>
     </>
   );
+}
+
+// O número da caixa de entrada ao lado de "Tarefas" (#140). O refresh() das Server Actions
+// de tarefas e de listas busca o layout de novo, e o número acompanha as mudanças.
+async function AppNavWithInbox() {
+  return <AppNav inboxCount={await getInboxCount()} />;
 }
