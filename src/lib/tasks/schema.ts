@@ -7,6 +7,8 @@ import {
 import { REPEAT_VALUES } from "@/lib/events/types";
 import { reminderScheduleError, remindersInput } from "@/lib/reminders/schema";
 
+import { TASK_PRIORITIES } from "./types";
+
 export const TITLE_MAX = 200;
 export const DESCRIPTION_MAX = 5000;
 
@@ -55,6 +57,8 @@ const repeat = z
 const repeatUntil = z.iso
   .date({ error: "Use uma data válida no formato AAAA-MM-DD." })
   .nullable();
+
+const priority = z.enum(TASK_PRIORITIES, { error: "Prioridade inválida." });
 
 export const taskStatus = z.enum(["open", "completed"], {
   error: "Status inválido.",
@@ -164,6 +168,8 @@ export const createTaskInput = z
     dueTime: dueTime.optional(),
     listId: listId.optional(),
     reminders: remindersInput.optional(),
+    // Ausente, a tarefa nasce com prioridade média.
+    priority: priority.optional(),
     // Ausentes, a tarefa não repete.
     repeat: repeat.optional(),
     repeatUntil: repeatUntil.optional(),
@@ -186,6 +192,8 @@ export const updateTaskInput = z
     listId: listId.optional(),
     // Ausente, mantém os lembretes (as ações rápidas não os apagam); [] remove todos.
     reminders: remindersInput.optional(),
+    // Ausente, mantém a prioridade gravada.
+    priority: priority.optional(),
     // Ausentes, mantêm a regra gravada; null tira a repetição.
     repeat: repeat.optional(),
     repeatUntil: repeatUntil.optional(),

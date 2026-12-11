@@ -17,7 +17,11 @@ import { Sheet } from "@/components/ui/sheet";
 import { formatRepeat } from "@/lib/events/format";
 import type { TaskList } from "@/lib/lists/types";
 import { formatCompletedAt, formatCreatedAt } from "@/lib/tasks/format";
-import type { ActionResult, Task } from "@/lib/tasks/types";
+import {
+  PRIORITY_LABELS,
+  type ActionResult,
+  type Task,
+} from "@/lib/tasks/types";
 
 import { DueChip } from "./due-chip";
 import { SAVE_ERROR, TaskForm } from "./task-form";
@@ -85,6 +89,8 @@ export function TaskItem({
   const editRef = useRef<HTMLButtonElement>(null);
 
   const completed = task.completedAt !== null;
+  // Só as abertas de prioridade alta têm indicador (F12).
+  const highPriority = !completed && task.priority === "high";
   // Resumo da regra, como em /eventos (SPEC-51).
   const repeatSummary = formatRepeat(task);
   // Uma lista fora das do usuário (excluída em outra aba) não aparece.
@@ -139,8 +145,17 @@ export function TaskItem({
             </time>
           </p>
         )}
-        {(task.dueDate || listName || repeatSummary) && (
+        {(highPriority || task.dueDate || listName || repeatSummary) && (
           <div className="flex flex-wrap items-center gap-1.5">
+            {highPriority && (
+              <span
+                data-slot="priority-chip"
+                className="inline-flex items-center border border-warning px-1.5 py-0.5 text-xs font-medium text-warning"
+              >
+                <span className="sr-only">Prioridade: </span>
+                {PRIORITY_LABELS.high}
+              </span>
+            )}
             <DueChip
               dueDate={task.dueDate}
               dueTime={task.dueTime}

@@ -1,0 +1,2 @@
+ALTER TABLE "task" ADD COLUMN "priority" text DEFAULT 'medium' NOT NULL;--> statement-breakpoint
+ALTER TABLE "task" ADD CONSTRAINT "task_priority_valid" CHECK ("task"."priority" in ('high', 'medium', 'low'));

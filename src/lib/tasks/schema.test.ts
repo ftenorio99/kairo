@@ -165,6 +165,37 @@ describe("updateTaskInput", () => {
   });
 });
 
+// #176, CA2 e CA3: a prioridade na criação e na edição.
+describe("prioridade", () => {
+  const inputs = [
+    ["createTaskInput", createTaskInput, { title: "Ler" }],
+    ["updateTaskInput", updateTaskInput, { id: "abc" }],
+  ] as const;
+
+  it.each(inputs)(
+    "%s aceita as três prioridades e a ausência dela",
+    (_, schema, base) => {
+      for (const priority of ["high", "medium", "low"]) {
+        expect(schema.safeParse({ ...base, priority }).data).toEqual({
+          ...base,
+          priority,
+        });
+      }
+      expect(schema.safeParse(base).data).toEqual(base);
+    },
+  );
+
+  it.each(inputs)("%s recusa um valor fora das três", (_, schema, base) => {
+    for (const priority of ["urgent", "", null]) {
+      const result = schema.safeParse({ ...base, priority });
+      expect(result.success).toBe(false);
+      expect(fieldErrors(result.error!).priority).toEqual([
+        "Prioridade inválida.",
+      ]);
+    }
+  });
+});
+
 // SPEC-51, CA2: regras da repetição.
 describe("repetição", () => {
   const due = { title: "Regar as plantas", dueDate: "2026-11-09" };

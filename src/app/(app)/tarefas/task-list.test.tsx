@@ -72,6 +72,7 @@ function task(id: string, title: string, completed = false): Task {
     dueDate: null,
     dueTime: null,
     listId: null,
+    priority: "medium",
     repeat: null,
     repeatUntil: null,
     completedAt: completed ? new Date("2026-10-30T12:00:00Z") : null,
@@ -460,6 +461,39 @@ describe("TaskList e reordenação", () => {
     );
 
     expect(screen.queryByRole("button", { name: /^Reordenar/ })).toBeNull();
+  });
+
+  it("#176, CA8: o grupo arrastável é o vencimento com a prioridade", async () => {
+    const save = pendingSave();
+    const high = (id: string, title: string) => ({
+      ...dated(id, title),
+      priority: "high" as const,
+    });
+    render(
+      <TaskList
+        open={[high("a", "Alfa"), dated("b", "Beta"), dated("c", "Gama")]}
+        completed={[]}
+        today={TODAY}
+        nowTime={NOW_TIME}
+      />,
+    );
+
+    // Alfa é a única alta do dia: sem alça.
+    expect(screen.queryByRole("button", { name: "Reordenar Alfa" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Reordenar/ })).toHaveLength(
+      2,
+    );
+
+    // O índice é o do grupo: o topo de Gama é antes de Beta, e Alfa não sai do lugar.
+    dropAt("c", 0);
+
+    expect(reorder).toHaveBeenCalledWith({
+      id: "c",
+      targetId: "b",
+      placement: "before",
+    });
+    expect(openTitles()).toEqual(["Alfa", "Gama", "Beta"]);
+    await save.finish();
   });
 
   it("ao soltar numa posição nova, mostra a ordem nova e salva relativo à vizinha", async () => {

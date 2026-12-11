@@ -1,6 +1,18 @@
 import type { Repeat } from "@/lib/events/types";
 import type { ReminderValue } from "@/lib/reminders/types";
 
+// Prioridade da tarefa (F12), da mais alta para a mais baixa: a ordem é a do formulário
+// e a da listagem de /tarefas.
+export const TASK_PRIORITIES = ["high", "medium", "low"] as const;
+
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export const PRIORITY_LABELS: Record<TaskPriority, string> = {
+  high: "Alta",
+  medium: "Média",
+  low: "Baixa",
+};
+
 // Tarefa como as telas recebem: dueDate em "AAAA-MM-DD" e dueTime em "HH:MM", ambos locais.
 export type Task = {
   id: string;
@@ -9,6 +21,7 @@ export type Task = {
   dueDate: string | null;
   dueTime: string | null;
   listId: string | null;
+  priority: TaskPriority;
   // Regra de repetição (F10, ADR 0014), partindo do vencimento: null não repete;
   // repeatUntil é a última data possível (inclusiva), e null é sem fim. Só a tarefa aberta
   // da série tem a regra.

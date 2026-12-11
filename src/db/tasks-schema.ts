@@ -38,6 +38,10 @@ export const task = pgTable(
     repeat: text("repeat", { enum: ["daily", "weekly", "monthly", "yearly"] }),
     repeatUntil: date("repeat_until", { mode: "string" }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    // Prioridade (F12). O padrão cobre as tarefas já existentes e as criadas sem ela.
+    priority: text("priority", { enum: ["high", "medium", "low"] })
+      .default("medium")
+      .notNull(),
     // Ordem manual dentro do grupo de vencimento em /tarefas (SPEC-125): só vale entre as
     // abertas e não excluídas do usuário com a mesma due_date (ou todas sem data).
     position: integer("position").default(0).notNull(),
@@ -61,6 +65,10 @@ export const task = pgTable(
     check(
       "task_repeat_valid",
       sql`${table.repeat} in ('daily', 'weekly', 'monthly', 'yearly')`,
+    ),
+    check(
+      "task_priority_valid",
+      sql`${table.priority} in ('high', 'medium', 'low')`,
     ),
     // A regra parte do vencimento: sem data, não há repetição.
     check(

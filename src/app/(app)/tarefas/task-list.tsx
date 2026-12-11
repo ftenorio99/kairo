@@ -238,8 +238,8 @@ function indexInGroup(tasks: Task[], index: number) {
   return tasks.slice(0, index).filter((task) => groupKey(task) === key).length;
 }
 
-// Tarefa aberta que pode ser arrastada: o grupo (e o tipo aceito) é o vencimento, então
-// ela não entra entre as tarefas de outro dia.
+// Tarefa aberta que pode ser arrastada: o grupo (e o tipo aceito) é o vencimento com a
+// prioridade, então ela não entra entre as tarefas de outro dia ou de outra prioridade.
 function SortableTaskItem({
   index,
   ...props
