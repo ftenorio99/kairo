@@ -24,6 +24,7 @@ import {
 } from "@/lib/tasks/types";
 
 import { DueChip } from "./due-chip";
+import { TaskChecklist } from "./task-checklist";
 import { SAVE_ERROR, TaskForm } from "./task-form";
 
 type Mode = "view" | "edit" | "confirm-delete";
@@ -95,6 +96,9 @@ export function TaskItem({
   const repeatSummary = formatRepeat(task);
   // Uma lista fora das do usuário (excluída em outra aba) não aparece.
   const listName = lists.find((list) => list.id === task.listId)?.name;
+  // Progresso do checklist (#180); sem itens, não há chip.
+  const totalItems = task.checklist.length;
+  const doneItems = task.checklist.filter((item) => item.done).length;
 
   function run(action: () => Promise<ActionResult<Task>>) {
     setError(null);
@@ -145,7 +149,11 @@ export function TaskItem({
             </time>
           </p>
         )}
-        {(highPriority || task.dueDate || listName || repeatSummary) && (
+        {(highPriority ||
+          task.dueDate ||
+          listName ||
+          repeatSummary ||
+          totalItems > 0) && (
           <div className="flex flex-wrap items-center gap-1.5">
             {highPriority && (
               <span
@@ -170,6 +178,20 @@ export function TaskItem({
               >
                 <span className="sr-only">Lista: </span>
                 {listName}
+              </span>
+            )}
+            {totalItems > 0 && (
+              <span
+                data-slot="checklist-progress"
+                className="inline-flex items-center border border-border px-1.5 py-0.5 font-mono text-xs font-medium"
+              >
+                <span aria-hidden="true">
+                  {doneItems}/{totalItems}
+                </span>
+                <span className="sr-only">
+                  {doneItems} de {totalItems}{" "}
+                  {totalItems === 1 ? "item concluído" : "itens concluídos"}
+                </span>
               </span>
             )}
             {repeatSummary && (
@@ -271,6 +293,7 @@ export function TaskItem({
           onDone={() => setMode("view")}
           onCancel={() => setMode("view")}
         />
+        <TaskChecklist taskId={task.id} items={task.checklist} />
       </Sheet>
     </li>
   );

@@ -7,6 +7,7 @@ import {
 } from "@/lib/events/recurrence";
 
 import {
+  addChecklistItemInput,
   createTaskInput,
   fieldErrors,
   listTasksInput,
@@ -292,5 +293,30 @@ describe("listTasksInput", () => {
 
   it("recusa um status desconhecido", () => {
     expect(listTasksInput.safeParse({ status: "all" }).success).toBe(false);
+  });
+});
+
+// #180, CA1 e CA2
+describe("addChecklistItemInput", () => {
+  const parse = (text: string) =>
+    addChecklistItemInput.safeParse({ taskId: "t1", text });
+
+  it.each([
+    ["a", "a"],
+    ["  Encaixotar  ", "Encaixotar"],
+    [` ${"a".repeat(200)} `, "a".repeat(200)],
+  ])("aceita de 1 a 200 caracteres, sem os espaços das pontas (%#)", (t, v) => {
+    expect(parse(t).data?.text).toBe(v);
+  });
+
+  it.each([
+    ["", "Informe o item."],
+    ["   ", "Informe o item."],
+    ["a".repeat(201), "O item tem no máximo 200 caracteres."],
+  ])("recusa o texto inválido (%#)", (text, message) => {
+    const result = parse(text);
+
+    expect(result.success).toBe(false);
+    expect(fieldErrors(result.error!)).toEqual({ text: [message] });
   });
 });

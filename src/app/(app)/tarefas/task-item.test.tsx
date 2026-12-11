@@ -93,6 +93,42 @@ describe("TaskItem", () => {
     expect(screen.queryByText(/^Repete/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    [[true, true, false, false, false], "2/5", "2 de 5 itens concluídos"],
+    [[false], "0/1", "0 de 1 item concluído"],
+  ])("#180 CA6: mostra o progresso do checklist (%j)", (done, short, long) => {
+    renderItem({
+      ...TASK,
+      checklist: done.map((value, index) => ({
+        id: `i${index}`,
+        text: `Item ${index}`,
+        done: value,
+      })),
+    });
+
+    expect(screen.getByText(short)).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText(long)).toHaveClass("sr-only");
+  });
+
+  it("#180 CA6: sem itens, não mostra o progresso", () => {
+    const { container } = renderItem();
+
+    expect(
+      container.querySelector('[data-slot="checklist-progress"]'),
+    ).toBeNull();
+  });
+
+  it("#180 CA1: o painel de edição tem a seção Checklist", async () => {
+    renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+
+    expect(
+      within(dialog).getByRole("heading", { name: "Checklist" }),
+    ).toBeInTheDocument();
+  });
+
   it("mostra o título, a descrição e o vencimento formatado", () => {
     renderItem();
 
