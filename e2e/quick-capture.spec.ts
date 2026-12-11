@@ -63,6 +63,9 @@ test("o texto digitado continua ao ir de Hoje para Semana", async ({
   page,
 }) => {
   await page.goto("/");
+  // Sem esperar a hidratação, o clique no link pode virar navegação completa e perder o
+  // rascunho (teste instável, #195).
+  await page.waitForLoadState("networkidle");
   await captureField(page).fill("rascunho da captura");
   await page
     .getByRole("navigation", { name: "Principal" })
