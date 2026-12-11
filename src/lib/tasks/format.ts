@@ -93,3 +93,15 @@ export function formatCreatedAt(createdAt: Date, today: string): string {
 
   return `criada em ${day}/${month}${yearSuffix} às ${time}`;
 }
+
+// Quando a tarefa foi concluída, pelo dia de America/Sao_Paulo (#172). Ex.: "concluída em
+// 10/12" ou "concluída hoje". O ano só aparece quando difere do ano de `today`.
+export function formatCompletedAt(completedAt: Date, today: string): string {
+  const { date } = nowInSaoPaulo(completedAt);
+  if (date === today) return "concluída hoje";
+
+  const [year, month, day] = date.split("-");
+  const yearSuffix = year === today.slice(0, 4) ? "" : `/${year}`;
+
+  return `concluída em ${day}/${month}${yearSuffix}`;
+}

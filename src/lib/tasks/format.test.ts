@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   dueStatus,
+  formatCompletedAt,
   formatCreatedAt,
   formatDue,
   nowInSaoPaulo,
@@ -140,5 +141,27 @@ describe("formatCreatedAt (#160)", () => {
       "criada em 31/12/2025 às 23:59",
     );
     expect(format("2026-01-01T03:00:00Z")).toBe("criada em 01/01 às 00:00");
+  });
+});
+
+describe("formatCompletedAt (#172)", () => {
+  const today = "2026-12-11";
+  const format = (iso: string) => formatCompletedAt(new Date(iso), today);
+
+  it("CA1: em um dia anterior do ano atual, mostra dia e mês com dois dígitos", () => {
+    expect(format("2026-03-05T12:00:00Z")).toBe("concluída em 05/03");
+  });
+
+  it("CA2: no dia de hoje, mostra 'concluída hoje', sem a data", () => {
+    expect(format("2026-12-11T13:20:00Z")).toBe("concluída hoje");
+  });
+
+  it("CA3: o dia da conclusão é o de America/Sao_Paulo, não o de UTC", () => {
+    expect(format("2026-12-11T02:59:00Z")).toBe("concluída em 10/12");
+    expect(format("2026-12-11T03:00:00Z")).toBe("concluída hoje");
+  });
+
+  it("CA4: em outro ano, mostra o ano com quatro dígitos", () => {
+    expect(format("2025-03-05T12:00:00Z")).toBe("concluída em 05/03/2025");
   });
 });
