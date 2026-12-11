@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { dueStatus, formatDue, nowInSaoPaulo, todayInSaoPaulo } from "./format";
+import {
+  dueStatus,
+  formatCreatedAt,
+  formatDue,
+  nowInSaoPaulo,
+  todayInSaoPaulo,
+} from "./format";
 
 const TODAY = "2026-10-30";
 
@@ -111,5 +117,28 @@ describe("dueStatus", () => {
     expect(dueStatus("2026-10-01", "08:00", NOW, true)).toBe("upcoming");
     expect(dueStatus(TODAY, "08:00", NOW, true)).toBe("upcoming");
     expect(dueStatus(TODAY, null, NOW, true)).toBe("upcoming");
+  });
+});
+
+describe("formatCreatedAt (#160)", () => {
+  const today = "2026-12-11";
+  const format = (iso: string) => formatCreatedAt(new Date(iso), today);
+
+  it("CA1: no ano corrente, mostra dia, mês e hora com dois dígitos, sem ano", () => {
+    expect(format("2026-12-11T13:20:00Z")).toBe("criada em 11/12 às 10:20");
+  });
+
+  it("CA2: em outro ano, mostra o ano com quatro dígitos", () => {
+    expect(format("2025-03-05T12:05:00Z")).toBe(
+      "criada em 05/03/2025 às 09:05",
+    );
+  });
+
+  it("CA3: a data, a hora e o ano são os de America/Sao_Paulo, não os de UTC", () => {
+    expect(format("2026-12-11T02:30:00Z")).toBe("criada em 10/12 às 23:30");
+    expect(format("2026-01-01T02:59:00Z")).toBe(
+      "criada em 31/12/2025 às 23:59",
+    );
+    expect(format("2026-01-01T03:00:00Z")).toBe("criada em 01/01 às 00:00");
   });
 });
