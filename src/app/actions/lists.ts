@@ -69,6 +69,30 @@ export async function deleteList(id: string): Promise<ActionResult<TaskList>> {
   return { ok: true, data: deleted };
 }
 
+async function setArchived(
+  id: string,
+  write: (userId: string, id: string) => Promise<TaskList | null>,
+): Promise<ActionResult<TaskList>> {
+  const session = await requireSession();
+  const parsed = listId.safeParse(id);
+  if (!parsed.success) return NOT_FOUND;
+
+  const result = await write(session.user.id, parsed.data);
+  if (!result) return NOT_FOUND;
+  refresh();
+  return { ok: true, data: result };
+}
+
+export async function archiveList(id: string): Promise<ActionResult<TaskList>> {
+  return setArchived(id, service.archiveList);
+}
+
+export async function unarchiveList(
+  id: string,
+): Promise<ActionResult<TaskList>> {
+  return setArchived(id, service.unarchiveList);
+}
+
 export async function listLists(): Promise<ActionResult<TaskList[]>> {
   const session = await requireSession();
   return { ok: true, data: await service.listLists(session.user.id) };

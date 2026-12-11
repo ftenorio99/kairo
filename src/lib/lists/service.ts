@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { task, taskList } from "@/db/schema";
@@ -39,6 +39,7 @@ function toTaskList(row: TaskListRow): TaskList {
     name: row.name,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    archivedAt: row.archivedAt,
   };
 }
 
@@ -67,6 +68,8 @@ async function withNameCheck<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
+// Ativas e arquivadas: as telas separam pelo archivedAt. As arquivadas entram para as
+// tarefas delas continuarem mostrando o nome da lista.
 export async function listLists(userId: string): Promise<TaskList[]> {
   const rows = await getDb()
     .select()
@@ -84,14 +87,19 @@ export async function getList(userId: string, id: string) {
   return row ? toTaskList(row) : null;
 }
 
-// Lança ListNotFoundError se a lista não for do usuário ou estiver excluída. Um listId
-// null ou ausente (tarefa sem lista) passa direto.
+// Lança ListNotFoundError se a lista não for do usuário, estiver excluída ou arquivada
+// (lista arquivada não recebe tarefa nova), salvo se for a keepListId, a lista que a
+// tarefa já tem. Um listId null ou ausente (tarefa sem lista) passa direto.
 export async function assertOwnList(
   userId: string,
   listId: string | null | undefined,
+  { keepListId }: { keepListId?: string | null } = {},
 ) {
   if (listId == null) return;
-  if (!(await getList(userId, listId))) throw new ListNotFoundError();
+  const found = await getList(userId, listId);
+  if (!found || (found.archivedAt && listId !== keepListId)) {
+    throw new ListNotFoundError();
+  }
 }
 
 export async function createList(
@@ -116,6 +124,27 @@ export async function renameList(
       .where(activeList(userId, id))
       .returning(),
   );
+  return row ? toTaskList(row) : null;
+}
+
+// Arquiva a lista ativa, sem mexer nas tarefas dela. Devolve null se ela não existe, não é
+// do usuário, foi excluída ou já está arquivada.
+export async function archiveList(userId: string, id: string) {
+  const [row] = await getDb()
+    .update(taskList)
+    .set({ archivedAt: sql`now()`, updatedAt: sql`now()` })
+    .where(and(activeList(userId, id), isNull(taskList.archivedAt)))
+    .returning();
+  return row ? toTaskList(row) : null;
+}
+
+// Devolve a lista arquivada às ativas. Devolve null se ela não está arquivada.
+export async function unarchiveList(userId: string, id: string) {
+  const [row] = await getDb()
+    .update(taskList)
+    .set({ archivedAt: null, updatedAt: sql`now()` })
+    .where(and(activeList(userId, id), isNotNull(taskList.archivedAt)))
+    .returning();
   return row ? toTaskList(row) : null;
 }
 
@@ -159,7 +188,8 @@ export async function countListTasks(userId: string, id: string) {
 }
 
 // Listas para a API de leitura (SPEC-70, ADR 0016). Sem since, só as não excluídas. Com
-// since, as alteradas depois dele, inclusive as excluídas, que vêm com deletedAt.
+// since, as alteradas depois dele, inclusive as excluídas, que vêm com deletedAt. As
+// arquivadas ficam de fora nos dois casos.
 export async function listListsForApi(
   userId: string,
   since: Date | null,
@@ -170,9 +200,18 @@ export async function listListsForApi(
     .where(
       and(
         eq(taskList.userId, userId),
+        isNull(taskList.archivedAt),
         since ? gt(taskList.updatedAt, since) : isNull(taskList.deletedAt),
       ),
     )
     .orderBy(asc(taskList.updatedAt), asc(taskList.id));
-  return rows.map((row) => ({ ...toTaskList(row), deletedAt: row.deletedAt }));
+  return rows.map((row) => {
+    return {
+      id: row.id,
+      name: row.name,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      deletedAt: row.deletedAt,
+    };
+  });
 }
