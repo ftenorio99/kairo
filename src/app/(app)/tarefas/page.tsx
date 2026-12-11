@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { listLists } from "@/app/actions/lists";
 import { getReminderSettings } from "@/app/actions/reminders";
-import { listTasks } from "@/app/actions/tasks";
+import { getOpenCountsByList, listTasks } from "@/app/actions/tasks";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
 import {
@@ -60,7 +60,10 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
   if (listId && !lists.data.some((list) => list.id === listId)) {
     return (
       <div className="space-y-6">
-        <ListFilter lists={lists.data} />
+        <ListFilter
+          lists={lists.data}
+          openCounts={await getOpenCountsByList()}
+        />
         <p role="alert" className="text-destructive">
           Lista não encontrada.{" "}
           <Link href={listHref()} className="underline underline-offset-4">
@@ -71,10 +74,11 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const [open, completed, settings] = await Promise.all([
+  const [open, completed, settings, openCounts] = await Promise.all([
     listTasks({ status: "open", listId, inbox }),
     listTasks({ status: "completed", listId, inbox }),
     getReminderSettings(),
+    getOpenCountsByList(),
   ]);
 
   if (!open.ok || !completed.ok) return <LoadError />;
@@ -85,6 +89,7 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
       completed={completed.data}
       today={todayInSaoPaulo()}
       lists={lists.data}
+      openCounts={openCounts}
       activeListId={inbox ? INBOX_PARAM : listId}
       allDayTime={settings.ok ? settings.data.allDayTime : null}
     />

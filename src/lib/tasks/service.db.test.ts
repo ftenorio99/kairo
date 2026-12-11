@@ -14,6 +14,7 @@ import {
   completeTaskForApi,
   completeTaskWithNext,
   countInboxTasks,
+  countOpenTasksByList,
   createTask,
   deleteCompletedInList,
   deleteTask,
@@ -527,6 +528,62 @@ describe("serviço de tarefas", () => {
       expect(
         titles(await listTasks(OWNER, { status: "open", listId: null })),
       ).toEqual(["sem lista com data", "solta"]);
+    });
+
+    // #148, CA1: o número ao lado de cada lista.
+    it("countOpenTasksByList conta por lista só as abertas e não excluídas do usuário", async () => {
+      expect(await countOpenTasksByList(OWNER)).toEqual({});
+
+      const casa = await createList(OWNER, { name: "Casa" });
+      const work = await createList(OWNER, { name: "Trabalho" });
+      const empty = await createList(OWNER, { name: "Vazia" });
+      const theirs = await createList(OTHER, { name: "Casa" });
+      await createTask(OWNER, { title: "sem data", listId: casa.id });
+      await createTask(OWNER, {
+        title: "atrasada",
+        listId: casa.id,
+        dueDate: "2020-01-01",
+      });
+      await createTask(OWNER, {
+        title: "futura",
+        listId: work.id,
+        dueDate: "2099-01-01",
+      });
+      const done = await createTask(OWNER, {
+        title: "concluída",
+        listId: empty.id,
+      });
+      await completeTask(OWNER, done.id);
+      const gone = await createTask(OWNER, {
+        title: "excluída",
+        listId: casa.id,
+      });
+      await deleteTask(OWNER, gone.id);
+      await createTask(OWNER, { title: "sem lista" });
+      await createTask(OTHER, { title: "de outro", listId: theirs.id });
+
+      expect(await countOpenTasksByList(OWNER)).toEqual({
+        [casa.id]: 2,
+        [work.id]: 1,
+      });
+      expect(await countOpenTasksByList(OTHER)).toEqual({ [theirs.id]: 1 });
+    });
+
+    // #148, CA7.
+    it("countOpenTasksByList não muda quando a recorrente concluída gera a próxima", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const item = await createTask(OWNER, {
+        title: "semanal",
+        listId: casa.id,
+        dueDate: "2026-11-20",
+        repeat: "weekly",
+      });
+      expect(await countOpenTasksByList(OWNER)).toEqual({ [casa.id]: 1 });
+
+      const result = await completeTaskWithNext(OWNER, item.id);
+
+      expect(result?.next).not.toBeNull();
+      expect(await countOpenTasksByList(OWNER)).toEqual({ [casa.id]: 1 });
     });
 
     // #140, CA1: o número do menu.

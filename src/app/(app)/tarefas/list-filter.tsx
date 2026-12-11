@@ -10,6 +10,8 @@ export const INBOX_PARAM = "entrada";
 
 type ListFilterProps = {
   lists: TaskList[];
+  // Tarefas abertas por id de lista (#148); lista sem chave não tem abertas.
+  openCounts?: Record<string, number>;
   // undefined: "Todas"; INBOX_PARAM: "Caixa de entrada"; null: "Sem lista"; um id: aquela lista.
   activeListId?: string | null;
 };
@@ -25,8 +27,18 @@ export function listHref(listId?: string | null) {
 }
 
 // Filtro por lista (F11): links que trocam ?lista=, para o filtro sobreviver ao recarregar.
-export function ListFilter({ lists, activeListId }: ListFilterProps) {
-  const options: { key: string; label: string; listId?: string | null }[] = [
+export function ListFilter({
+  lists,
+  openCounts = {},
+  activeListId,
+}: ListFilterProps) {
+  const options: {
+    key: string;
+    label: string;
+    listId?: string | null;
+    // Só as listas do usuário têm número; Todas, Caixa de entrada e Sem lista são filtros.
+    count?: number;
+  }[] = [
     { key: "all", label: "Todas", listId: undefined },
     { key: "inbox", label: "Caixa de entrada", listId: INBOX_PARAM },
     { key: "none", label: "Sem lista", listId: null },
@@ -34,6 +46,7 @@ export function ListFilter({ lists, activeListId }: ListFilterProps) {
       key: list.id,
       label: list.name,
       listId: list.id,
+      count: openCounts[list.id],
     })),
   ];
 
@@ -47,7 +60,22 @@ export function ListFilter({ lists, activeListId }: ListFilterProps) {
               className={LINK_CLASS}
               aria-current={option.listId === activeListId ? "page" : undefined}
             >
-              {option.label}
+              {option.count ? (
+                <>
+                  {/* O nome acessível vem inteiro do sr-only, como no contador do menu. */}
+                  <span aria-hidden="true">
+                    {option.label}
+                    <span className="ml-1.5 font-mono whitespace-nowrap tabular-nums">
+                      {option.count}
+                    </span>
+                  </span>
+                  <span className="sr-only">
+                    {`${option.label}, ${option.count} ${option.count === 1 ? "pendente" : "pendentes"}`}
+                  </span>
+                </>
+              ) : (
+                option.label
+              )}
             </Link>
           </li>
         ))}

@@ -168,3 +168,10 @@ export async function getInboxCount(): Promise<number> {
   const session = await requireSession();
   return service.countInboxTasks(session.user.id);
 }
+
+// Número ao lado de cada lista no seletor de /tarefas (#148): as tarefas abertas dela.
+// É uma leitura, então não chama refresh().
+export async function getOpenCountsByList(): Promise<Record<string, number>> {
+  const session = await requireSession();
+  return service.countOpenTasksByList(session.user.id);
+}

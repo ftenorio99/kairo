@@ -46,6 +46,8 @@ type TaskListProps = {
   completed: Task[];
   today: string;
   lists?: List[];
+  // Tarefas abertas de cada lista, para o seletor (#148).
+  openCounts?: Record<string, number>;
   // undefined: "Todas"; null: "Sem lista"; um id: aquela lista.
   activeListId?: string | null;
   // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
@@ -58,6 +60,7 @@ export function TaskList({
   completed,
   today,
   lists = [],
+  openCounts,
   activeListId,
   allDayTime = null,
 }: TaskListProps) {
@@ -112,7 +115,11 @@ export function TaskList({
     <div className="space-y-8">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <ListFilter lists={lists} activeListId={activeListId} />
+          <ListFilter
+            lists={lists}
+            openCounts={openCounts}
+            activeListId={activeListId}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"

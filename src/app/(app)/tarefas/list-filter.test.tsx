@@ -68,4 +68,38 @@ describe("ListFilter", () => {
     );
     expect(all.className).not.toMatch(/rounded/);
   });
+
+  // #148, CA2: número exato, inclusive a partir de 100.
+  it.each([
+    [1, "Casa, 1 pendente"],
+    [2, "Casa, 2 pendentes"],
+    [100, "Casa, 100 pendentes"],
+  ])("mostra %i ao lado do nome da lista", (total, name) => {
+    render(<ListFilter lists={LISTS} openCounts={{ l1: total }} />);
+
+    const link = screen.getByRole("link", { name });
+    const number = within(link).getByText(String(total));
+    expect(number).toHaveClass("font-mono", "tabular-nums");
+  });
+
+  // #148, CA3.
+  it.each([[{}], [{ l1: 0 }]])(
+    "não mostra número na lista sem pendentes (%o)",
+    (openCounts) => {
+      render(<ListFilter lists={LISTS} openCounts={openCounts} />);
+
+      expect(screen.getByRole("link", { name: "Casa" }).textContent).toBe(
+        "Casa",
+      );
+    },
+  );
+
+  // #148, CA4.
+  it("não mostra número em Todas, Caixa de entrada e Sem lista", () => {
+    render(<ListFilter lists={LISTS} openCounts={{ l1: 3, l2: 4 }} />);
+
+    for (const name of ["Todas", "Caixa de entrada", "Sem lista"]) {
+      expect(screen.getByRole("link", { name }).textContent).toBe(name);
+    }
+  });
 });
