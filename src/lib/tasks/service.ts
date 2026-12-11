@@ -2,6 +2,7 @@ import {
   and,
   asc,
   between,
+  count,
   desc,
   eq,
   gt,
@@ -184,6 +185,12 @@ export async function createTask(
   });
 }
 
+// Caixa de entrada (SPEC-71): calculada pelos dados, sem lista e sem data. Usada pela
+// listagem e pela contagem do menu (#140), para as duas não divergirem.
+function inInbox() {
+  return and(isNull(task.listId), isNull(task.dueDate));
+}
+
 export async function listTasks(
   userId: string,
   { status, listId, inbox }: ListTasksInput,
@@ -191,9 +198,8 @@ export async function listTasks(
   const owned = and(
     eq(task.userId, userId),
     isNull(task.deletedAt),
-    // Caixa de entrada (SPEC-71): calculada pelos dados, sem lista e sem data.
     inbox
-      ? and(isNull(task.listId), isNull(task.dueDate))
+      ? inInbox()
       : listId === undefined
         ? undefined
         : listId === null
@@ -202,6 +208,23 @@ export async function listTasks(
   );
 
   return selectTasks(owned, status);
+}
+
+// Quantas tarefas abertas estão na caixa de entrada do usuário: o número ao lado de
+// "Tarefas" no menu (#140). As concluídas não contam, porque não pedem organização.
+export async function countInboxTasks(userId: string): Promise<number> {
+  const [row] = await getDb()
+    .select({ total: count() })
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        isNull(task.deletedAt),
+        isNull(task.completedAt),
+        inInbox(),
+      ),
+    );
+  return row.total;
 }
 
 // Tarefas abertas ou concluídas que atendem a `where`. As concluídas saem pela conclusão
