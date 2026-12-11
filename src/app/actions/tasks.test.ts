@@ -11,6 +11,7 @@ import {
   completeTask,
   createTask,
   deleteTask,
+  getInboxCount,
   listTasks,
   reopenTask,
   reorderTask,
@@ -27,6 +28,7 @@ vi.mock("@/lib/tasks/service", () => ({
   deleteTask: vi.fn(),
   listTasks: vi.fn(),
   reorderTask: vi.fn(),
+  countInboxTasks: vi.fn(),
 }));
 
 const USER_ID = "u1";
@@ -255,6 +257,24 @@ describe("actions de tarefas", () => {
       ).toEqual(failure);
       expect(await reorderTask({ ...input, targetId: "" })).toEqual(failure);
       expect(service.reorderTask).not.toHaveBeenCalled();
+    });
+  });
+
+  // #140: o número do menu.
+  describe("getInboxCount", () => {
+    it("sem sessão, lança e não chama o serviço", async () => {
+      vi.mocked(requireSession).mockRejectedValue(new Error("Não autenticado"));
+
+      await expect(getInboxCount()).rejects.toThrow("Não autenticado");
+      expect(service.countInboxTasks).not.toHaveBeenCalled();
+    });
+
+    it("devolve a contagem do usuário da sessão, sem refresh", async () => {
+      vi.mocked(service.countInboxTasks).mockResolvedValue(3);
+
+      expect(await getInboxCount()).toBe(3);
+      expect(service.countInboxTasks).toHaveBeenCalledWith(USER_ID);
+      expect(refresh).not.toHaveBeenCalled();
     });
   });
 });
