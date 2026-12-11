@@ -78,14 +78,14 @@ function sectionTitles() {
 // SPEC-72, CA5.
 describe("SearchResults", () => {
   it("sem texto, mostra a orientação", () => {
-    render(<SearchResults results={null} today={TODAY} />);
+    render(<SearchResults results={null} today={TODAY} nowTime="12:00" />);
 
     expect(screen.getByText(SEARCH_HINT)).toBeInTheDocument();
     expect(screen.queryAllByRole("heading")).toHaveLength(0);
   });
 
   it("sem resultado, mostra o Nada encontrado com o texto", () => {
-    render(<SearchResults results={results()} today={TODAY} />);
+    render(<SearchResults results={results()} today={TODAY} nowTime="12:00" />);
 
     expect(screen.getByText(nothingFound("reuniao"))).toBeInTheDocument();
     expect(nothingFound("reuniao")).toBe("Nada encontrado para “reuniao”.");
@@ -105,6 +105,7 @@ describe("SearchResults", () => {
           },
         })}
         today={TODAY}
+        nowTime="12:00"
       />,
     );
 
@@ -143,6 +144,7 @@ describe("SearchResults", () => {
           events: { upcoming: [], past: [] },
         })}
         today={TODAY}
+        nowTime="12:00"
       />,
     );
 
@@ -161,6 +163,7 @@ describe("SearchResults", () => {
           },
         })}
         today={TODAY}
+        nowTime="12:00"
       />,
     );
 

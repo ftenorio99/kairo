@@ -5,7 +5,7 @@ import { listLists } from "@/app/actions/lists";
 import { getReminderSettings } from "@/app/actions/reminders";
 import { search } from "@/app/actions/search";
 import { Button } from "@/components/ui/button";
-import { todayInSaoPaulo } from "@/lib/tasks/format";
+import { timeInSaoPaulo, todayInSaoPaulo } from "@/lib/tasks/format";
 
 import { SearchField } from "./search-field";
 import { SearchResults } from "./search-results";
@@ -45,6 +45,8 @@ async function Search({ searchParams }: { searchParams: SearchParams }) {
     getReminderSettings(),
   ]);
 
+  const now = new Date();
+
   return (
     <div className="space-y-6">
       <form role="search" action="/busca" className="flex gap-2">
@@ -56,7 +58,8 @@ async function Search({ searchParams }: { searchParams: SearchParams }) {
       {result.ok ? (
         <SearchResults
           results={result.data}
-          today={todayInSaoPaulo()}
+          today={todayInSaoPaulo(now)}
+          nowTime={timeInSaoPaulo(now)}
           lists={lists.ok ? lists.data : []}
           allDayTime={settings.ok ? settings.data.allDayTime : null}
         />

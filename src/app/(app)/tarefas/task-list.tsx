@@ -45,6 +45,7 @@ type TaskListProps = {
   open: Task[];
   completed: Task[];
   today: string;
+  nowTime: string;
   lists?: List[];
   // Pendentes por id de lista, para o filtro (#147).
   listCounts?: Record<string, number>;
@@ -59,6 +60,7 @@ export function TaskList({
   open,
   completed,
   today,
+  nowTime,
   lists = [],
   listCounts = {},
   activeListId,
@@ -159,6 +161,7 @@ export function TaskList({
                 const props = {
                   task,
                   today,
+                  nowTime,
                   lists,
                   allDayTime,
                 };
@@ -202,6 +205,7 @@ export function TaskList({
                   key={task.id}
                   task={task}
                   today={today}
+                  nowTime={nowTime}
                   lists={lists}
                   allDayTime={allDayTime}
                 />

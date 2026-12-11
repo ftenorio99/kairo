@@ -82,7 +82,9 @@ function task(id: string, title: string, completed = false): Task {
 describe("TaskList", () => {
   it("mostra as abertas na ordem recebida", () => {
     const open = [task("b", "Segunda"), task("a", "Primeira")];
-    render(<TaskList open={open} completed={[]} today={TODAY} />);
+    render(
+      <TaskList open={open} completed={[]} today={TODAY} nowTime="12:00" />,
+    );
 
     const section = screen.getByRole("region", { name: "Tarefas abertas" });
     const items = within(section).getAllByRole("listitem");
@@ -93,7 +95,7 @@ describe("TaskList", () => {
   });
 
   it("mostra o estado vazio e esconde as concluídas quando não há nenhuma", () => {
-    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+    render(<TaskList open={[]} completed={[]} today={TODAY} nowTime="12:00" />);
 
     expect(screen.getByText("Nenhuma tarefa aberta.")).toBeInTheDocument();
     expect(screen.queryByText(/Concluídas/)).not.toBeInTheDocument();
@@ -104,7 +106,14 @@ describe("TaskList", () => {
       task("c", "Feita um", true),
       task("d", "Feita dois", true),
     ];
-    render(<TaskList open={[]} completed={completed} today={TODAY} />);
+    render(
+      <TaskList
+        open={[]}
+        completed={completed}
+        today={TODAY}
+        nowTime="12:00"
+      />,
+    );
 
     const summary = screen.getByText("Concluídas (2)");
     const details = summary.closest("details");
@@ -116,7 +125,7 @@ describe("TaskList", () => {
   });
 
   it("mostra o formulário de nova tarefa", () => {
-    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+    render(<TaskList open={[]} completed={[]} today={TODAY} nowTime="12:00" />);
 
     expect(
       screen.getByRole("button", { name: "Adicionar" }),
@@ -135,6 +144,7 @@ describe("TaskList e listas", () => {
         open={[{ ...task("a", "Varrer"), listId: "l1" }]}
         completed={[]}
         today={TODAY}
+        nowTime="12:00"
         lists={LISTS}
         activeListId="l1"
       />,
@@ -160,6 +170,7 @@ describe("TaskList e listas", () => {
         open={[{ ...task("a", "Varrer"), listId: "l1" }]}
         completed={[]}
         today={TODAY}
+        nowTime="12:00"
         lists={LISTS}
         listCounts={{ l1: 1 }}
         activeListId="l1"
@@ -189,6 +200,7 @@ describe("TaskList e listas", () => {
         open={[]}
         completed={[]}
         today={TODAY}
+        nowTime="12:00"
         lists={lists}
         activeListId="l1"
       />,
@@ -228,7 +240,7 @@ describe("TaskList e listas", () => {
   it('"Adicionar" na linha cria sem abrir o painel', async () => {
     const create = vi.mocked(createTask);
     create.mockResolvedValue({ ok: true, data: task("n", "Ligar") });
-    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+    render(<TaskList open={[]} completed={[]} today={TODAY} nowTime="12:00" />);
 
     const row = screen.getByRole("region", { name: "Nova tarefa" });
     fireEvent.change(within(row).getByLabelText("Título"), {
@@ -267,6 +279,7 @@ describe("TaskList e o atalho N", () => {
         open={[]}
         completed={[]}
         today={TODAY}
+        nowTime="12:00"
         lists={LISTS}
         activeListId="l1"
       />,
@@ -279,7 +292,7 @@ describe("TaskList e o atalho N", () => {
   });
 
   it("já em /tarefas, o atalho abre o painel, e o Esc fecha sem criar", async () => {
-    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+    render(<TaskList open={[]} completed={[]} today={TODAY} nowTime="12:00" />);
     const row = screen.getByRole("region", { name: "Nova tarefa" });
     fireEvent.change(within(row).getByLabelText("Título"), {
       target: { value: "rascunho" },
@@ -379,6 +392,7 @@ describe("TaskList e reordenação", () => {
         open={[...OPEN, dated("d", "Delta", null)]}
         completed={[{ ...dated("x", "Feita"), completedAt: new Date() }]}
         today={TODAY}
+        nowTime="12:00"
       />,
     );
 
@@ -402,6 +416,7 @@ describe("TaskList e reordenação", () => {
         open={[dated("a", "Alfa"), dated("b", "Beta", "2026-11-11")]}
         completed={[]}
         today={TODAY}
+        nowTime="12:00"
       />,
     );
 
@@ -410,7 +425,9 @@ describe("TaskList e reordenação", () => {
 
   it("ao soltar numa posição nova, mostra a ordem nova e salva relativo à vizinha", async () => {
     const save = pendingSave();
-    render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+    render(
+      <TaskList open={OPEN} completed={[]} today={TODAY} nowTime="12:00" />,
+    );
 
     dropAt("c", 0);
 
@@ -425,7 +442,9 @@ describe("TaskList e reordenação", () => {
 
   it("descendo, salva como depois da tarefa que ficou logo acima", async () => {
     const save = pendingSave();
-    render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+    render(
+      <TaskList open={OPEN} completed={[]} today={TODAY} nowTime="12:00" />,
+    );
 
     dropAt("a", 1);
 
@@ -439,7 +458,9 @@ describe("TaskList e reordenação", () => {
   });
 
   it("CA13: soltar na mesma posição não chama a action", () => {
-    render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+    render(
+      <TaskList open={OPEN} completed={[]} today={TODAY} nowTime="12:00" />,
+    );
 
     dropAt("b", 1);
 
@@ -448,7 +469,9 @@ describe("TaskList e reordenação", () => {
   });
 
   it("CA6: soltar em outro grupo, fora da lista ou cancelar com Esc não salva nem muda a ordem", () => {
-    render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+    render(
+      <TaskList open={OPEN} completed={[]} today={TODAY} nowTime="12:00" />,
+    );
 
     dropAt("a", 2, { group: "2026-11-11", initialGroup: DAY });
     dropAt("a", 2, { target: false });
@@ -472,7 +495,9 @@ describe("TaskList e reordenação", () => {
     "CA12: se a action %s, a ordem volta e aparece o alerta",
     async (_name, setup) => {
       setup();
-      render(<TaskList open={OPEN} completed={[]} today={TODAY} />);
+      render(
+        <TaskList open={OPEN} completed={[]} today={TODAY} nowTime="12:00" />,
+      );
 
       dropAt("c", 0);
 
@@ -499,6 +524,7 @@ describe("TaskList e ordenação por data e hora", () => {
         open={[]}
         completed={[]}
         today={TODAY}
+        nowTime="12:00"
         lists={[
           {
             id: "l1",
@@ -527,7 +553,7 @@ describe("TaskList e ordenação por data e hora", () => {
       ok: false,
       errors: { id: ["Não foi possível ordenar as tarefas."] },
     });
-    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+    render(<TaskList open={[]} completed={[]} today={TODAY} nowTime="12:00" />);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Ordenar por data/hora" }),
@@ -541,7 +567,7 @@ describe("TaskList e ordenação por data e hora", () => {
 
   it("CA9: se a action lança exceção, mostra a mensagem de erro", async () => {
     sort.mockRejectedValueOnce(new Error("rede"));
-    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+    render(<TaskList open={[]} completed={[]} today={TODAY} nowTime="12:00" />);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Ordenar por data/hora" }),
@@ -560,7 +586,7 @@ describe("TaskList e ordenação por data e hora", () => {
         resolve = () => done({ ok: true, data: null });
       }),
     );
-    render(<TaskList open={[]} completed={[]} today={TODAY} />);
+    render(<TaskList open={[]} completed={[]} today={TODAY} nowTime="12:00" />);
 
     const button = screen.getByRole("button", {
       name: "Ordenar por data/hora",
@@ -593,6 +619,7 @@ describe("TaskList e limpar concluídas", () => {
         open={[task("a", "Aberta")]}
         completed={COMPLETED}
         today={TODAY}
+        nowTime="12:00"
         lists={LISTS}
         activeListId="l1"
         {...props}
@@ -688,6 +715,7 @@ describe("TaskList e limpar concluídas", () => {
         open={[task("a", "Aberta")]}
         completed={[]}
         today={TODAY}
+        nowTime="12:00"
         lists={LISTS}
         activeListId="l1"
       />,

@@ -1,18 +1,20 @@
 import type { AgendaDay, AgendaItem as Item } from "@/lib/agenda/types";
 
-import { AgendaItem } from "./agenda-item";
+import { AgendaItem, type Clock } from "./agenda-item";
 import type { Editable } from "./event-agenda-item";
 
 export function AgendaList({
   items,
   empty,
   editable,
-  overdueToday,
+  clock,
+  overdueSection,
 }: {
   items: Item[];
   empty: string;
   editable?: Editable;
-  overdueToday?: string;
+  clock?: Clock;
+  overdueSection?: boolean;
 }) {
   if (items.length === 0) {
     return <p className="text-muted-foreground">{empty}</p>;
@@ -24,7 +26,8 @@ export function AgendaList({
           key={item.key}
           item={item}
           editable={editable}
-          overdueToday={overdueToday}
+          clock={clock}
+          overdueSection={overdueSection}
         />
       ))}
     </ul>

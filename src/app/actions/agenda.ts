@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/auth/session";
 import { parseDay } from "@/lib/agenda/dates";
 import * as service from "@/lib/agenda/service";
 import type { DayAgenda, MonthAgenda, WeekAgenda } from "@/lib/agenda/types";
-import { todayInSaoPaulo } from "@/lib/tasks/format";
+import { timeInSaoPaulo, todayInSaoPaulo } from "@/lib/tasks/format";
 import type { ActionResult } from "@/lib/tasks/types";
 
 // Leituras da agenda (docs/adr/0004-padrao-de-dados-e-mutacoes.md): exigem a sessão antes
@@ -15,13 +15,15 @@ export async function getDayAgenda(
   input: { date?: string } = {},
 ): Promise<ActionResult<DayAgenda>> {
   const session = await requireSession();
-  const today = todayInSaoPaulo();
+  const now = new Date();
+  const today = todayInSaoPaulo(now);
 
   return {
     ok: true,
     data: await service.getDayAgenda(session.user.id, {
       date: parseDay(input.date, today),
       today,
+      nowTime: timeInSaoPaulo(now),
     }),
   };
 }

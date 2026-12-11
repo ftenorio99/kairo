@@ -21,9 +21,10 @@ export function DayView({
   agenda: DayAgenda;
   allDayTime?: string | null;
 }) {
-  const { today, day, overdue } = agenda;
+  const { today, nowTime, day, overdue } = agenda;
+  const clock = { today, nowTime };
 
-  // As atrasadas mostram a data do vencimento no chip "Atrasada", como em /tarefas
+  // As atrasadas mostram a data do vencimento no chip "Vencida", como em /tarefas
   // (SPEC-93, CA3); a coluna de horário fica vazia.
   const overdueItems: AgendaItem[] = overdue.map((task) => ({
     kind: "task",
@@ -58,7 +59,12 @@ export function DayView({
       {overdueItems.length > 0 && (
         <section aria-label="Atrasadas" className="space-y-2">
           <h3 className="font-medium">Atrasadas ({overdueItems.length})</h3>
-          <AgendaList items={overdueItems} empty="" overdueToday={today} />
+          <AgendaList
+            items={overdueItems}
+            empty=""
+            clock={clock}
+            overdueSection
+          />
         </section>
       )}
 
@@ -67,6 +73,7 @@ export function DayView({
           items={day.items}
           empty="Nada para este dia."
           editable={{ today, allDayTime }}
+          clock={clock}
         />
       </section>
     </div>

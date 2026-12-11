@@ -5,13 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as service from "@/lib/agenda/service";
 import type { DayAgenda, WeekAgenda } from "@/lib/agenda/types";
 import { requireSession } from "@/lib/auth/session";
-import { todayInSaoPaulo } from "@/lib/tasks/format";
+import { timeInSaoPaulo, todayInSaoPaulo } from "@/lib/tasks/format";
 
 import { getDayAgenda, getWeekAgenda } from "./agenda";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
-vi.mock("@/lib/tasks/format", () => ({ todayInSaoPaulo: vi.fn() }));
+vi.mock("@/lib/tasks/format", () => ({
+  timeInSaoPaulo: vi.fn(),
+  todayInSaoPaulo: vi.fn(),
+}));
 vi.mock("@/lib/agenda/service", () => ({
   getDayAgenda: vi.fn(),
   getWeekAgenda: vi.fn(),
@@ -26,6 +29,7 @@ const someSession = { user: { id: USER_ID }, session: { id: "s1" } } as Awaited<
 
 const dayAgenda: DayAgenda = {
   today: TODAY,
+  nowTime: "12:00",
   day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
   overdue: [],
 };
@@ -42,6 +46,7 @@ describe("actions da agenda", () => {
     vi.resetAllMocks();
     vi.mocked(requireSession).mockResolvedValue(someSession);
     vi.mocked(todayInSaoPaulo).mockReturnValue(TODAY);
+    vi.mocked(timeInSaoPaulo).mockReturnValue("12:00");
     vi.mocked(service.getDayAgenda).mockResolvedValue(dayAgenda);
     vi.mocked(service.getWeekAgenda).mockResolvedValue(weekAgenda);
   });
@@ -65,6 +70,8 @@ describe("actions da agenda", () => {
       expect(service[name]).toHaveBeenCalledWith(USER_ID, {
         date: "2026-11-12",
         today: TODAY,
+        // Só a visão do dia destaca as vencidas (SPEC-149).
+        ...(name === "getDayAgenda" && { nowTime: "12:00" }),
       });
       expect(todayInSaoPaulo).toHaveBeenCalledOnce();
       expect(refresh).not.toHaveBeenCalled();
@@ -86,6 +93,7 @@ describe("actions da agenda", () => {
     expect(service.getDayAgenda).toHaveBeenCalledWith(USER_ID, {
       date: TODAY,
       today: TODAY,
+      nowTime: "12:00",
     });
     expect(service.getWeekAgenda).toHaveBeenCalledWith(USER_ID, {
       date: TODAY,

@@ -481,7 +481,8 @@ describe("AgendaItem (SPEC-93)", () => {
             task: someTask({ dueDate: "2026-11-06" }),
             timeLabel: null,
           }}
-          overdueToday="2026-11-10"
+          clock={{ today: "2026-11-10", nowTime: "12:00" }}
+          overdueSection
         />
       </ul>,
     );

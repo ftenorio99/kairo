@@ -67,7 +67,7 @@ function click(name: string) {
 function renderItem(task: Task = TASK) {
   return render(
     <ul>
-      <TaskItem task={task} today={TODAY} />
+      <TaskItem task={task} today={TODAY} nowTime="12:00" />
     </ul>,
   );
 }
@@ -207,7 +207,13 @@ describe("TaskItem", () => {
 
   it("SPEC-92 CA7: marca o vencimento atrasado com o chip em âmbar", () => {
     renderItem({ ...TASK, dueDate: "2026-10-29", dueTime: null });
-    expect(screen.getByText("Atrasada")).toBeInTheDocument();
+    expect(screen.getByText("Vencida")).toBeInTheDocument();
+  });
+
+  it("SPEC-149 CA6: marca como vencida a de hoje com a hora passada", () => {
+    renderItem({ ...TASK, dueDate: TODAY, dueTime: "11:59" });
+    expect(screen.getByText("Vencida")).toBeInTheDocument();
+    expect(screen.queryByText("Atrasada")).not.toBeInTheDocument();
   });
 
   it("SPEC-92 CA11: a concluída fica tachada, regular e com opacidade de 45%", () => {
@@ -315,6 +321,7 @@ describe("TaskItem e listas", () => {
         <TaskItem
           task={{ ...TASK, listId: "l1" }}
           today={TODAY}
+          nowTime="12:00"
           lists={LISTS}
         />
       </ul>,
@@ -332,10 +339,11 @@ describe("TaskItem e listas", () => {
   it("não mostra lista quando a tarefa não tem, ou a lista não está entre as do usuário", () => {
     render(
       <ul>
-        <TaskItem task={TASK} today={TODAY} lists={LISTS} />
+        <TaskItem task={TASK} today={TODAY} nowTime="12:00" lists={LISTS} />
         <TaskItem
           task={{ ...TASK, id: "t2", listId: "excluida" }}
           today={TODAY}
+          nowTime="12:00"
           lists={LISTS}
         />
       </ul>,
@@ -350,6 +358,7 @@ describe("TaskItem e listas", () => {
         <TaskItem
           task={{ ...TASK, listId: "l1" }}
           today={TODAY}
+          nowTime="12:00"
           lists={LISTS}
         />
       </ul>,
@@ -378,6 +387,7 @@ describe("TaskItem e a alça de reordenar", () => {
         <TaskItem
           task={TASK}
           today={TODAY}
+          nowTime="12:00"
           ref={ref}
           handle={<DragHandle title={TASK.title} handleRef={handleRef} />}
         />

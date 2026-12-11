@@ -13,18 +13,24 @@ import { EventAgendaItem, type Editable } from "./event-agenda-item";
 
 const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
+// "Agora" calculado no servidor, em America/Sao_Paulo.
+export type Clock = { today: string; nowTime: string };
+
 // Um item da agenda. O rótulo de horário chega pronto do servidor; só a caixa da
 // tarefa roda no cliente (concluir e reabrir, as actions da #10). Com `editable`, só na lista
 // "Itens do dia", o evento ganha Editar e Excluir (SPEC-50).
 export function AgendaItem({
   item,
   editable,
-  overdueToday,
+  clock,
+  overdueSection = false,
 }: {
   item: Item;
   editable?: Editable;
-  // Na seção "Atrasadas", o dia de hoje: a tarefa ganha o chip "Atrasada" (SPEC-93, CA3).
-  overdueToday?: string;
+  // Só na visão do dia: com ele, a tarefa vencida é destacada (SPEC-149).
+  clock?: Clock;
+  // Na seção "Atrasadas", o chip leva também a data do vencimento (SPEC-93, CA3).
+  overdueSection?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -88,7 +94,7 @@ export function AgendaItem({
   const completed = task.completedAt !== null;
 
   // SPEC-113, CA2: nas atrasadas, a data vem no DueChip e não há coluna vazia de 12ch.
-  if (overdueToday) {
+  if (overdueSection && clock) {
     return (
       <li className="flex items-start gap-3 border bg-card p-3">
         <Checkbox
@@ -111,7 +117,8 @@ export function AgendaItem({
           <DueChip
             dueDate={task.dueDate}
             dueTime={task.dueTime}
-            today={overdueToday}
+            today={clock.today}
+            nowTime={clock.nowTime}
             completed={completed}
           />
           {error && (
@@ -153,6 +160,19 @@ export function AgendaItem({
         >
           {task.title}
         </p>
+        {clock && (
+          // O flex impede o chip de ocupar a largura toda; vazio, o wrapper some.
+          <div className="flex empty:hidden">
+            <DueChip
+              dueDate={task.dueDate}
+              dueTime={task.dueTime}
+              today={clock.today}
+              nowTime={clock.nowTime}
+              completed={completed}
+              overdueLabelOnly
+            />
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

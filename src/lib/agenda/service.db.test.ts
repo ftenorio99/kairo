@@ -57,7 +57,11 @@ describe("serviço da agenda", () => {
     });
 
     it("hoje traz os itens do dia, o progresso e as atrasadas do usuário", async () => {
-      const agenda = await getDayAgenda(OWNER, { date: TODAY, today: TODAY });
+      const agenda = await getDayAgenda(OWNER, {
+        date: TODAY,
+        today: TODAY,
+        nowTime: "12:00",
+      });
 
       expect(agenda.today).toBe(TODAY);
       expect(titles(agenda.day.items)).toEqual([
@@ -73,12 +77,14 @@ describe("serviço da agenda", () => {
       const tomorrow = await getDayAgenda(OWNER, {
         date: "2026-11-11",
         today: TODAY,
+        nowTime: "12:00",
       });
       expect(tomorrow.overdue).toEqual([]);
 
       const past = await getDayAgenda(OWNER, {
         date: "2026-11-08",
         today: TODAY,
+        nowTime: "12:00",
       });
       expect(past.overdue).toEqual([]);
       // No dia do vencimento, a atrasada continua no dia.
@@ -163,7 +169,11 @@ describe("serviço da agenda", () => {
       const weekMs = performance.now() - startedWeek;
 
       const startedDay = performance.now();
-      const day = await getDayAgenda(OWNER, { date: TODAY, today: TODAY });
+      const day = await getDayAgenda(OWNER, {
+        date: TODAY,
+        today: TODAY,
+        nowTime: "12:00",
+      });
       const dayMs = performance.now() - startedDay;
 
       expect(week.days.flatMap((item) => item.items).length).toBeGreaterThan(0);

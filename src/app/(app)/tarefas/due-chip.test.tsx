@@ -17,28 +17,30 @@ describe("DueChip", () => {
         dueDate="2026-10-28"
         dueTime={null}
         today={TODAY}
+        nowTime="12:00"
         completed={false}
       />,
     );
 
-    expect(chip()).toHaveTextContent("Atrasada");
+    expect(chip()).toHaveTextContent("Vencida");
     expect(chip()).toHaveTextContent("qua., 28 de out.");
     expect(chip()).toHaveClass("text-warning", "border-warning");
   });
 
-  it("CA8: marca a de hoje em âmbar, com a hora, mesmo já passada", () => {
+  it("CA8: marca a de hoje em âmbar, com a hora ainda por vir", () => {
     render(
       <DueChip
         dueDate={TODAY}
-        dueTime="07:00"
+        dueTime="17:00"
         today={TODAY}
+        nowTime="12:00"
         completed={false}
       />,
     );
 
     expect(chip()).toHaveTextContent("Hoje");
-    expect(chip()).toHaveTextContent("07:00");
-    expect(chip()).not.toHaveTextContent("Atrasada");
+    expect(chip()).toHaveTextContent("17:00");
+    expect(chip()).not.toHaveTextContent("Vencida");
     expect(chip()).toHaveClass("text-warning", "border-warning");
   });
 
@@ -48,6 +50,7 @@ describe("DueChip", () => {
         dueDate="2026-11-13"
         dueTime="09:30"
         today={TODAY}
+        nowTime="12:00"
         completed={false}
       />,
     );
@@ -59,16 +62,28 @@ describe("DueChip", () => {
 
   it("CA9: deixa neutra a concluída, mesmo com a data já passada", () => {
     render(
-      <DueChip dueDate="2026-10-01" dueTime={null} today={TODAY} completed />,
+      <DueChip
+        dueDate="2026-10-01"
+        dueTime={null}
+        today={TODAY}
+        nowTime="12:00"
+        completed
+      />,
     );
 
-    expect(chip()).not.toHaveTextContent("Atrasada");
+    expect(chip()).not.toHaveTextContent("Vencida");
     expect(chip()).not.toHaveClass("text-warning");
   });
 
   it("CA9: não mostra chip sem data", () => {
     render(
-      <DueChip dueDate={null} dueTime={null} today={TODAY} completed={false} />,
+      <DueChip
+        dueDate={null}
+        dueTime={null}
+        today={TODAY}
+        nowTime="12:00"
+        completed={false}
+      />,
     );
     expect(chip()).toBeNull();
   });
@@ -79,6 +94,7 @@ describe("DueChip", () => {
         dueDate="2026-11-13"
         dueTime="09:30"
         today={TODAY}
+        nowTime="12:00"
         completed={false}
       />,
     );
@@ -87,5 +103,36 @@ describe("DueChip", () => {
     expect(time.tagName).toBe("TIME");
     expect(time).toHaveClass("font-mono", "tabular-nums");
     expect(time).toHaveAttribute("dateTime", "2026-11-13T09:30");
+  });
+
+  it("SPEC-149 CA6: a de hoje com a hora passada é vencida, com a data e a hora", () => {
+    render(
+      <DueChip
+        dueDate={TODAY}
+        dueTime="07:00"
+        today={TODAY}
+        nowTime="12:00"
+        completed={false}
+      />,
+    );
+
+    expect(chip()).toHaveTextContent("Vencida");
+    expect(chip()).toHaveTextContent("sex., 30 de out., 07:00");
+    expect(chip()).toHaveClass("text-warning", "border-warning");
+  });
+
+  it("SPEC-149 CA4: a concluída de hoje com a hora passada não é vencida", () => {
+    render(
+      <DueChip
+        dueDate={TODAY}
+        dueTime="07:00"
+        today={TODAY}
+        nowTime="12:00"
+        completed
+      />,
+    );
+
+    expect(chip()).not.toHaveTextContent("Vencida");
+    expect(chip()).not.toHaveClass("text-warning");
   });
 });

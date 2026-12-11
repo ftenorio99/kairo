@@ -12,7 +12,7 @@ type Input = { date: string; today: string };
 
 export async function getDayAgenda(
   userId: string,
-  { date, today }: Input,
+  { date, today, nowTime }: Input & { nowTime: string },
 ): Promise<DayAgenda> {
   const [events, tasks, overdue] = await Promise.all([
     listEventsInRange(userId, date, date),
@@ -22,7 +22,7 @@ export async function getDayAgenda(
   ]);
 
   const [day] = buildDays(date, date, events, tasks);
-  return { today, day, overdue };
+  return { today, nowTime, day, overdue };
 }
 
 export async function getWeekAgenda(

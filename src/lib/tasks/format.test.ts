@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { dueStatus, formatDue, todayInSaoPaulo } from "./format";
+import {
+  dueStatus,
+  formatDue,
+  timeInSaoPaulo,
+  todayInSaoPaulo,
+} from "./format";
 
 const TODAY = "2026-10-30";
 
@@ -39,26 +44,54 @@ describe("todayInSaoPaulo", () => {
   });
 });
 
-// SPEC-92, CA7 a CA9: só a data conta, e a concluída nunca é urgente.
+// SPEC-92, CA7 a CA9, e SPEC-149, CA1 a CA4.
 describe("dueStatus", () => {
-  it("é atrasada com o vencimento antes de hoje", () => {
-    expect(dueStatus("2026-10-29", TODAY, false)).toBe("overdue");
+  const status = (
+    dueDate: string | null,
+    dueTime: string | null,
+    completed = false,
+    nowTime = "14:00",
+    today = TODAY,
+  ) => dueStatus(dueDate, dueTime, today, nowTime, completed);
+
+  it("SPEC-149 CA1: é vencida com a data antes de hoje, com ou sem hora", () => {
+    expect(status("2026-10-29", null)).toBe("overdue");
+    expect(status("2026-10-29", "23:59")).toBe("overdue");
   });
 
-  it("é de hoje com o vencimento no próprio dia", () => {
-    expect(dueStatus(TODAY, TODAY, false)).toBe("today");
+  it("SPEC-149 CA2: hoje, só vence depois do minuto marcado", () => {
+    expect(status(TODAY, "13:59")).toBe("overdue");
+    expect(status(TODAY, "14:00")).toBe("today");
+    expect(status(TODAY, "14:01")).toBe("today");
+  });
+
+  it("SPEC-149 CA3: hoje sem hora só vence no dia seguinte", () => {
+    expect(status(TODAY, null, false, "23:59")).toBe("today");
+    expect(status(TODAY, null, false, "00:00", "2026-10-31")).toBe("overdue");
   });
 
   it("é futura com o vencimento depois de hoje", () => {
-    expect(dueStatus("2026-10-31", TODAY, false)).toBe("upcoming");
+    expect(status("2026-10-31", "00:00")).toBe("upcoming");
   });
 
   it("não tem situação sem data", () => {
-    expect(dueStatus(null, TODAY, false)).toBeNull();
+    expect(status(null, null)).toBeNull();
   });
 
-  it("não é urgente quando a tarefa está concluída", () => {
-    expect(dueStatus("2026-10-01", TODAY, true)).toBe("upcoming");
-    expect(dueStatus(TODAY, TODAY, true)).toBe("upcoming");
+  it("SPEC-149 CA4: não é urgente quando a tarefa está concluída", () => {
+    expect(status("2026-10-01", null, true)).toBe("upcoming");
+    expect(status(TODAY, "07:00", true)).toBe("upcoming");
+  });
+});
+
+describe("timeInSaoPaulo", () => {
+  it("SPEC-149 CA5: usa o fuso de São Paulo, no mesmo dia do todayInSaoPaulo", () => {
+    const now = new Date("2026-12-11T02:30:00Z");
+    expect(todayInSaoPaulo(now)).toBe("2026-12-10");
+    expect(timeInSaoPaulo(now)).toBe("23:30");
+  });
+
+  it("SPEC-149 CA5: meia-noite é 00:00", () => {
+    expect(timeInSaoPaulo(new Date("2026-12-11T03:00:00Z"))).toBe("00:00");
   });
 });

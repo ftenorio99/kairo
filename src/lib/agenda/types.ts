@@ -26,6 +26,8 @@ export type AgendaDay = {
 export type DayAgenda = {
   // "Hoje" usado no filtro, calculado uma vez no servidor (America/Sao_Paulo).
   today: string;
+  // "Agora" ("HH:MM", mesmo fuso e mesmo instante do today), para o destaque de vencidas.
+  nowTime: string;
   day: AgendaDay;
   // Só preenchido quando o dia é hoje.
   overdue: Task[];

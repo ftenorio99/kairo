@@ -6,15 +6,27 @@ type DueChipProps = {
   dueDate: string | null;
   dueTime: string | null;
   today: string;
+  nowTime: string;
   completed: boolean;
+  // Só o texto "Vencida", e nada nas outras situações: nos itens do dia da agenda, a data
+  // e a hora já aparecem na tela (SPEC-149).
+  overdueLabelOnly?: boolean;
 };
 
-// Chip de vencimento (docs/design.md, "Chips e filtros"; SPEC-92). Hoje e atrasada vão em
+// Chip de vencimento (docs/design.md, "Chips e filtros"; SPEC-92). Hoje e vencida vão em
 // âmbar (`--warning`) e com texto, para a urgência não depender só da cor. A data e a hora
 // ficam em mono, como valores de uma tabela.
-export function DueChip({ dueDate, dueTime, today, completed }: DueChipProps) {
-  const status = dueStatus(dueDate, today, completed);
+export function DueChip({
+  dueDate,
+  dueTime,
+  today,
+  nowTime,
+  completed,
+  overdueLabelOnly = false,
+}: DueChipProps) {
+  const status = dueStatus(dueDate, dueTime, today, nowTime, completed);
   if (!status || !dueDate) return null;
+  if (overdueLabelOnly && status !== "overdue") return null;
 
   const urgent = status !== "upcoming";
   const dateTime = [dueDate, dueTime].filter(Boolean).join("T");
@@ -30,8 +42,8 @@ export function DueChip({ dueDate, dueTime, today, completed }: DueChipProps) {
           : "border-border bg-muted text-foreground",
       )}
     >
-      {status === "overdue" && <span>Atrasada</span>}
-      {status === "today" ? (
+      {status === "overdue" && <span>Vencida</span>}
+      {overdueLabelOnly ? null : status === "today" ? (
         <>
           <span>Hoje</span>
           {dueTime && (
