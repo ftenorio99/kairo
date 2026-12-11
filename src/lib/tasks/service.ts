@@ -16,7 +16,7 @@ import {
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
-import { task } from "@/db/schema";
+import { task, taskList } from "@/db/schema";
 import { addDays } from "@/lib/agenda/dates";
 import type { DateRange } from "@/lib/api/params";
 import type { ApiTask, ApiTaskOccurrence } from "@/lib/api/types";
@@ -38,6 +38,7 @@ import type {
   TaskStatus,
   UpdateTaskInput,
 } from "./schema";
+import type { TaskExportRow } from "./csv";
 import { todayInSaoPaulo } from "./format";
 import type { Task } from "./types";
 
@@ -400,7 +401,16 @@ export async function updateTask(
   id: string,
   input: Omit<UpdateTaskInput, "id">,
 ) {
-  await assertOwnList(userId, input.listId);
+  // Uma tarefa que já está numa lista arquivada pode ser salva mantendo o vínculo.
+  const keepListId = input.listId
+    ? (
+        await getDb()
+          .select({ listId: task.listId })
+          .from(task)
+          .where(activeTask(userId, id))
+      )[0]?.listId
+    : undefined;
+  await assertOwnList(userId, input.listId, { keepListId });
 
   const values: PgUpdateSetSource<typeof task> = {};
   if (input.title !== undefined) values.title = input.title;
@@ -692,7 +702,7 @@ export async function deleteCompletedInList(
   userId: string,
   listId: string,
 ): Promise<number> {
-  await assertOwnList(userId, listId);
+  await assertOwnList(userId, listId, { keepListId: listId });
 
   const rows = await getDb()
     .update(task)
@@ -810,4 +820,31 @@ function virtualOccurrences(
       (a, b) =>
         a.dueDate!.localeCompare(b.dueDate!) || a.id.localeCompare(b.id),
     );
+}
+
+// Tarefas para a exportação em CSV (SPEC-185, ADR 0016): as ativas do usuário, abertas e
+// concluídas, sem as ocorrências virtuais, na ordem da API (updated_at e id). A lista vem de
+// um left join com as não excluídas; sem lista, listName é null.
+export async function listTasksForExport(
+  userId: string,
+): Promise<TaskExportRow[]> {
+  const rows = await getDb()
+    .select({
+      title: task.title,
+      description: task.description,
+      listName: taskList.name,
+      dueDate: task.dueDate,
+      completedAt: task.completedAt,
+    })
+    .from(task)
+    .leftJoin(
+      taskList,
+      and(eq(taskList.id, task.listId), isNull(taskList.deletedAt)),
+    )
+    .where(and(eq(task.userId, userId), isNull(task.deletedAt)))
+    .orderBy(asc(task.updatedAt), asc(task.id));
+  return rows.map(({ completedAt, ...row }) => ({
+    ...row,
+    completed: completedAt !== null,
+  }));
 }

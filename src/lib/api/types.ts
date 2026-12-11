@@ -7,7 +7,10 @@ import type { Task } from "@/lib/tasks/types";
 // UTC com milissegundos na serialização (Date.toJSON).
 export type ApiTask = Omit<Task, "reminders"> & { deletedAt: Date | null };
 
-export type ApiTaskList = TaskList & { deletedAt: Date | null };
+// A API só devolve listas ativas, então não expõe archivedAt.
+export type ApiTaskList = Omit<TaskList, "archivedAt"> & {
+  deletedAt: Date | null;
+};
 
 // Tarefa numa resposta com intervalo (SPEC-80): as reais com virtual false e as ocorrências
 // futuras das recorrentes, calculadas, com virtual true.

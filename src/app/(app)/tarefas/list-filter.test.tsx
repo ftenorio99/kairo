@@ -11,8 +11,20 @@ import {
 } from "./list-filter";
 
 const LISTS: TaskList[] = [
-  { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
-  { id: "l2", name: "Compras", createdAt: new Date(), updatedAt: new Date() },
+  {
+    id: "l1",
+    name: "Casa",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    archivedAt: null,
+  },
+  {
+    id: "l2",
+    name: "Compras",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    archivedAt: null,
+  },
 ];
 
 function links() {
@@ -37,6 +49,20 @@ describe("listHref", () => {
 });
 
 describe("ListFilter", () => {
+  it("CA5: não mostra listas arquivadas", () => {
+    render(
+      <ListFilter
+        lists={[
+          ...LISTS,
+          { ...LISTS[0], id: "l9", name: "Velha", archivedAt: new Date() },
+        ]}
+      />,
+    );
+
+    expect(links().map((link) => link.textContent)).not.toContain("Velha");
+    expect(links().map((link) => link.textContent)).toContain("Casa");
+  });
+
   // SPEC-71, CA6: a Caixa de entrada entre Todas e Sem lista.
   it("mostra Todas, Caixa de entrada, Sem lista, Atrasadas e as listas, nessa ordem e com os links certos", () => {
     render(<ListFilter lists={LISTS} />);
@@ -86,12 +112,14 @@ describe("ListFilter", () => {
         name: "Trabalho",
         createdAt: new Date(),
         updatedAt: new Date(),
+        archivedAt: null,
       },
       {
         id: "l4",
         name: "Estudos",
         createdAt: new Date(),
         updatedAt: new Date(),
+        archivedAt: null,
       },
     ];
     // Casa 1, Compras 0 (ausente), Trabalho 99, Estudos 100.

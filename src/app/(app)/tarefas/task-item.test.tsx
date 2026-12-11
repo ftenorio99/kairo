@@ -310,7 +310,13 @@ describe("TaskItem", () => {
 
 describe("TaskItem e listas", () => {
   const LISTS: TaskList[] = [
-    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+    {
+      id: "l1",
+      name: "Casa",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      archivedAt: null,
+    },
   ];
 
   it("mostra o nome da lista da tarefa", () => {
@@ -332,6 +338,21 @@ describe("TaskItem e listas", () => {
       "bg-muted",
       "border-border",
     );
+  });
+
+  it("CA6: continua mostrando o nome da lista arquivada", () => {
+    render(
+      <ul>
+        <TaskItem
+          task={{ ...TASK, listId: "l1" }}
+          today={TODAY}
+          nowTime={NOW_TIME}
+          lists={[{ ...LISTS[0], archivedAt: new Date() }]}
+        />
+      </ul>,
+    );
+
+    expect(screen.getByText("Casa")).toBeInTheDocument();
   });
 
   it("não mostra lista quando a tarefa não tem, ou a lista não está entre as do usuário", () => {

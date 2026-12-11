@@ -7,11 +7,13 @@ import * as service from "@/lib/lists/service";
 import type { TaskList } from "@/lib/lists/types";
 
 import {
+  archiveList,
   countListTasks,
   createList,
   deleteList,
   listLists,
   renameList,
+  unarchiveList,
 } from "./lists";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
@@ -23,6 +25,8 @@ vi.mock("@/lib/lists/service", async (importOriginal) => {
     createList: vi.fn(),
     renameList: vi.fn(),
     deleteList: vi.fn(),
+    archiveList: vi.fn(),
+    unarchiveList: vi.fn(),
     listLists: vi.fn(),
     countListTasks: vi.fn(),
   };
@@ -39,6 +43,7 @@ const someList: TaskList = {
   name: "Casa",
   createdAt: new Date(),
   updatedAt: new Date(),
+  archivedAt: null,
 };
 
 const NOT_FOUND = { ok: false, errors: { id: ["Lista não encontrada."] } };
@@ -47,11 +52,13 @@ const calls = [
   ["createList", () => createList({ name: "Casa" })],
   ["renameList", () => renameList({ id: "l1", name: "Casa" })],
   ["deleteList", () => deleteList("l1")],
+  ["archiveList", () => archiveList("l1")],
+  ["unarchiveList", () => unarchiveList("l1")],
   ["listLists", () => listLists()],
   ["countListTasks", () => countListTasks("l1")],
 ] as const;
 
-const mutations = [calls[0], calls[1], calls[2]] as const;
+const mutations = [calls[0], calls[1], calls[2], calls[3], calls[4]] as const;
 
 function serviceFn(name: (typeof calls)[number][0]) {
   return vi.mocked(service[name] as (...args: unknown[]) => Promise<unknown>);
@@ -141,6 +148,8 @@ describe("actions de listas", () => {
   it.each([
     ["renameList", () => renameList({ id: "l1", name: "Casa" })],
     ["deleteList", () => deleteList("l1")],
+    ["archiveList", () => archiveList("l1")],
+    ["unarchiveList", () => unarchiveList("l1")],
     ["countListTasks", () => countListTasks("l1")],
   ] as const)(
     "%s responde 'Lista não encontrada.' sem chamar refresh",
@@ -148,6 +157,18 @@ describe("actions de listas", () => {
       serviceFn(name).mockResolvedValue(null);
 
       expect(await call()).toEqual(NOT_FOUND);
+      expect(refresh).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["archiveList", archiveList],
+    ["unarchiveList", unarchiveList],
+  ] as const)(
+    "%s com id inválido responde não encontrada",
+    async (name, fn) => {
+      expect(await fn("")).toEqual(NOT_FOUND);
+      expect(serviceFn(name)).not.toHaveBeenCalled();
       expect(refresh).not.toHaveBeenCalled();
     },
   );
