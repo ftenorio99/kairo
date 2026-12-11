@@ -12,10 +12,13 @@ vi.mock("@/app/actions/tasks", () => ({
 }));
 
 const TODAY = "2026-11-10";
+// 00:00: nenhuma tarefa de hoje com hora está vencida, salvo nos testes da #150.
+const NOW_TIME = "00:00";
 
 function agenda(overrides: Partial<DayAgenda> = {}): DayAgenda {
   return {
     today: TODAY,
+    nowTime: NOW_TIME,
     day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
     overdue: [],
     ...overrides,
@@ -173,5 +176,246 @@ describe("DayView", () => {
     expect(chip).toHaveTextContent("Atrasada");
     expect(chip).toHaveTextContent("sex., 6 de nov.");
     expect(chip).toHaveClass("text-warning", "border-warning");
+  });
+
+  // #150: o destaque das vencidas na lista "Itens do dia".
+  describe("vencidas em Itens do dia (#150)", () => {
+    function chipOf(item: HTMLElement) {
+      return item.querySelector<HTMLElement>('[data-slot="due-chip"]');
+    }
+
+    function dayItems() {
+      return within(
+        screen.getByRole("region", { name: "Itens do dia" }),
+      ).getAllByRole("listitem");
+    }
+
+    it("CA7: hoje, a tarefa com a hora passada ganha o chip no lugar e não vai para Atrasadas", () => {
+      render(
+        <DayView
+          agenda={agenda({
+            nowTime: "10:00",
+            day: {
+              date: TODAY,
+              items: [
+                {
+                  kind: "task",
+                  key: "task:v",
+                  task: someTask({
+                    id: "v",
+                    title: "Ligar para o banco",
+                    dueTime: "09:30",
+                  }),
+                  timeLabel: "09:30",
+                },
+                {
+                  kind: "task",
+                  key: "task:f",
+                  task: someTask({
+                    id: "f",
+                    title: "Buscar encomenda",
+                    dueTime: "11:00",
+                  }),
+                  timeLabel: "11:00",
+                },
+              ],
+              progress: { completed: 0, total: 2 },
+            },
+            overdue: [
+              someTask({
+                id: "a",
+                title: "Pagar boleto",
+                dueDate: "2026-11-06",
+              }),
+            ],
+          })}
+        />,
+      );
+
+      const [due, upcoming] = dayItems();
+      expect(chipOf(due)).toHaveAttribute("data-status", "overdue");
+      expect(chipOf(due)).toHaveTextContent("Atrasada");
+      expect(chipOf(due)).toHaveTextContent("ter., 10 de nov., 09:30");
+      expect(chipOf(upcoming)).toBeNull();
+
+      const overdue = screen.getByRole("region", { name: "Atrasadas" });
+      expect(
+        within(overdue).getByRole("heading", { name: "Atrasadas (1)" }),
+      ).toBeInTheDocument();
+      expect(within(overdue).getByText("Pagar boleto")).toBeInTheDocument();
+      expect(
+        within(overdue).queryByText("Ligar para o banco"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("CA8: num dia passado, toda tarefa aberta ganha o chip, e a concluída não", () => {
+      const PAST = "2026-11-08";
+      render(
+        <DayView
+          agenda={agenda({
+            nowTime: "10:00",
+            day: {
+              date: PAST,
+              items: [
+                {
+                  kind: "task",
+                  key: "task:s",
+                  task: someTask({ id: "s", title: "Sem hora", dueDate: PAST }),
+                  timeLabel: null,
+                },
+                {
+                  kind: "task",
+                  key: "task:h",
+                  task: someTask({
+                    id: "h",
+                    title: "Com hora",
+                    dueDate: PAST,
+                    dueTime: "23:00",
+                  }),
+                  timeLabel: "23:00",
+                },
+                {
+                  kind: "task",
+                  key: "task:c",
+                  task: someTask({
+                    id: "c",
+                    title: "Concluída",
+                    dueDate: PAST,
+                    completedAt: new Date(),
+                  }),
+                  timeLabel: null,
+                },
+              ],
+              progress: { completed: 1, total: 3 },
+            },
+          })}
+        />,
+      );
+
+      const [withoutTime, withTime, done] = dayItems();
+      expect(chipOf(withoutTime)).toHaveAttribute("data-status", "overdue");
+      expect(chipOf(withoutTime)).toHaveTextContent("Atrasada");
+      expect(chipOf(withTime)).toHaveAttribute("data-status", "overdue");
+      expect(chipOf(withTime)).toHaveTextContent("Atrasada");
+      expect(chipOf(done)).toBeNull();
+      expect(within(done).queryByText("Atrasada")).not.toBeInTheDocument();
+    });
+
+    it("CA9: as não vencidas e os eventos ficam sem chip", () => {
+      render(
+        <DayView
+          agenda={agenda({
+            nowTime: "10:00",
+            day: {
+              date: TODAY,
+              items: [
+                {
+                  kind: "event",
+                  key: "event:e1",
+                  event: someEvent({ startTime: "08:00", endTime: "09:00" }),
+                  timeLabel: "08:00–09:00",
+                  durationLabel: "1h",
+                },
+                {
+                  kind: "task",
+                  key: "task:s",
+                  task: someTask({ id: "s", title: "Hoje sem hora" }),
+                  timeLabel: null,
+                },
+                {
+                  kind: "task",
+                  key: "task:f",
+                  task: someTask({
+                    id: "f",
+                    title: "Hoje por vir",
+                    dueTime: "10:00",
+                  }),
+                  timeLabel: "10:00",
+                },
+                {
+                  kind: "task",
+                  key: "task:c",
+                  task: someTask({
+                    id: "c",
+                    title: "Concluída cedo",
+                    dueTime: "07:00",
+                    completedAt: new Date(),
+                  }),
+                  timeLabel: "07:00",
+                },
+              ],
+              progress: { completed: 1, total: 3 },
+            },
+          })}
+        />,
+      );
+
+      const list = screen.getByRole("region", { name: "Itens do dia" });
+      expect(dayItems()).toHaveLength(4);
+      expect(list.querySelector('[data-slot="due-chip"]')).toBeNull();
+      expect(within(list).queryByText("Atrasada")).not.toBeInTheDocument();
+    });
+
+    it("CA9: num dia futuro, as tarefas ficam sem chip", () => {
+      render(
+        <DayView
+          agenda={agenda({
+            nowTime: "10:00",
+            day: {
+              date: "2026-11-13",
+              items: [
+                {
+                  kind: "task",
+                  key: "task:f",
+                  task: someTask({
+                    id: "f",
+                    title: "Futura",
+                    dueDate: "2026-11-13",
+                    dueTime: "08:00",
+                  }),
+                  timeLabel: "08:00",
+                },
+              ],
+              progress: { completed: 0, total: 1 },
+            },
+          })}
+        />,
+      );
+
+      const list = screen.getByRole("region", { name: "Itens do dia" });
+      expect(list.querySelector('[data-slot="due-chip"]')).toBeNull();
+    });
+
+    it("CA10: Atrasada é texto do item, lido pelo leitor de tela", () => {
+      render(
+        <DayView
+          agenda={agenda({
+            nowTime: "10:00",
+            day: {
+              date: TODAY,
+              items: [
+                {
+                  kind: "task",
+                  key: "task:v",
+                  task: someTask({
+                    id: "v",
+                    title: "Ligar para o banco",
+                    dueTime: "09:30",
+                  }),
+                  timeLabel: "09:30",
+                },
+              ],
+              progress: { completed: 0, total: 1 },
+            },
+          })}
+        />,
+      );
+
+      const [item] = dayItems();
+      const label = within(item).getByText("Atrasada");
+      expect(label).toBeVisible();
+      expect(label.closest('[aria-hidden="true"]')).toBeNull();
+      expect(label).not.toHaveClass("sr-only");
+    });
   });
 });

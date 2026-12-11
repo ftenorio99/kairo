@@ -26,6 +26,9 @@ export type AgendaDay = {
 export type DayAgenda = {
   // "Hoje" usado no filtro, calculado uma vez no servidor (America/Sao_Paulo).
   today: string;
+  // Hora de agora ("HH:MM"), do mesmo instante que `today`: no dia de hoje, a tarefa com a
+  // hora já passada ganha o chip "Atrasada" (#150).
+  nowTime: string;
   day: AgendaDay;
   // Só preenchido quando o dia é hoje.
   overdue: Task[];

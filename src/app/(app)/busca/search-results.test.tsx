@@ -24,6 +24,8 @@ vi.mock("@/app/actions/events", () => ({
 }));
 
 const TODAY = "2026-11-10";
+// 00:00: nenhuma tarefa de hoje com hora está vencida, salvo nos testes da #150.
+const NOW_TIME = "00:00";
 
 function someTask(id: string, title: string, completed = false): Task {
   return {
@@ -78,14 +80,16 @@ function sectionTitles() {
 // SPEC-72, CA5.
 describe("SearchResults", () => {
   it("sem texto, mostra a orientação", () => {
-    render(<SearchResults results={null} today={TODAY} />);
+    render(<SearchResults results={null} today={TODAY} nowTime={NOW_TIME} />);
 
     expect(screen.getByText(SEARCH_HINT)).toBeInTheDocument();
     expect(screen.queryAllByRole("heading")).toHaveLength(0);
   });
 
   it("sem resultado, mostra o Nada encontrado com o texto", () => {
-    render(<SearchResults results={results()} today={TODAY} />);
+    render(
+      <SearchResults results={results()} today={TODAY} nowTime={NOW_TIME} />,
+    );
 
     expect(screen.getByText(nothingFound("reuniao"))).toBeInTheDocument();
     expect(nothingFound("reuniao")).toBe("Nada encontrado para “reuniao”.");
@@ -105,6 +109,7 @@ describe("SearchResults", () => {
           },
         })}
         today={TODAY}
+        nowTime={NOW_TIME}
       />,
     );
 
@@ -143,6 +148,7 @@ describe("SearchResults", () => {
           events: { upcoming: [], past: [] },
         })}
         today={TODAY}
+        nowTime={NOW_TIME}
       />,
     );
 
@@ -161,9 +167,50 @@ describe("SearchResults", () => {
           },
         })}
         today={TODAY}
+        nowTime={NOW_TIME}
       />,
     );
 
     expect(sectionTitles()).toEqual(["Concluídas e passados"]);
+  });
+});
+
+// #150, CA6 e CA10: a busca usa o mesmo item de /tarefas e herda o destaque.
+describe("SearchResults e o vencimento pela hora (#150)", () => {
+  it("marca como Atrasada a tarefa de hoje com a hora já passada", () => {
+    render(
+      <SearchResults
+        results={results({
+          tasks: {
+            open: [
+              {
+                ...someTask("t1", "Reunião vencida"),
+                dueDate: TODAY,
+                dueTime: "09:30",
+              },
+              {
+                ...someTask("t2", "Reunião por vir"),
+                dueDate: TODAY,
+                dueTime: "15:00",
+              },
+            ],
+            completed: [],
+          },
+        })}
+        today={TODAY}
+        nowTime="10:00"
+      />,
+    );
+
+    const [overdue, upcoming] = screen.getAllByRole("listitem");
+    const overdueChip = overdue.querySelector('[data-slot="due-chip"]');
+    expect(overdueChip).toHaveAttribute("data-status", "overdue");
+    expect(within(overdue).getByText("Atrasada")).toBeInTheDocument();
+    expect(overdueChip).toHaveTextContent("09:30");
+
+    const upcomingChip = upcoming.querySelector('[data-slot="due-chip"]');
+    expect(upcomingChip).toHaveAttribute("data-status", "today");
+    expect(within(upcoming).getByText("Hoje")).toBeInTheDocument();
+    expect(within(upcoming).queryByText("Atrasada")).not.toBeInTheDocument();
   });
 });

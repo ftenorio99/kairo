@@ -481,7 +481,8 @@ describe("AgendaItem (SPEC-93)", () => {
             task: someTask({ dueDate: "2026-11-06" }),
             timeLabel: null,
           }}
-          overdueToday="2026-11-10"
+          now={{ today: "2026-11-10", nowTime: "12:00" }}
+          overdue
         />
       </ul>,
     );
@@ -709,5 +710,68 @@ describe("AgendaItem com a duração (SPEC-142)", () => {
 
     expect(durationOf(screen.getByRole("listitem"))).toBeNull();
     expect(screen.queryByText(/Duração/)).not.toBeInTheDocument();
+  });
+});
+
+// #150: na lista "Itens do dia", só a tarefa vencida ganha o chip "Atrasada".
+describe("AgendaItem e as vencidas (#150)", () => {
+  const NOW = { today: "2026-11-10", nowTime: "10:00" };
+
+  function renderTask(
+    task: Parameters<typeof someTask>[0],
+    now: typeof NOW | null = NOW,
+  ) {
+    return render(
+      <ul>
+        <AgendaItem
+          item={{
+            kind: "task",
+            key: "task:t1",
+            task: someTask(task),
+            timeLabel: task?.dueTime ?? null,
+          }}
+          now={now ?? undefined}
+        />
+      </ul>,
+    );
+  }
+
+  function chip() {
+    return document.querySelector<HTMLElement>('[data-slot="due-chip"]');
+  }
+
+  it("CA7: a de hoje com a hora passada mostra o chip abaixo do título, na linha da coluna de horário", () => {
+    renderTask({ dueTime: "09:30" });
+
+    const item = screen.getByRole("listitem");
+    expect(item.querySelector('[data-slot="time-cell"]')).toHaveTextContent(
+      "09:30",
+    );
+    expect(chip()).toHaveAttribute("data-status", "overdue");
+    expect(chip()).toHaveTextContent("Atrasada");
+    expect(screen.getByText("Pagar a conta").nextElementSibling).toBe(chip());
+  });
+
+  it("CA8: a de um dia passado mostra o chip", () => {
+    renderTask({ dueDate: "2026-11-08", dueTime: null });
+    expect(chip()).toHaveTextContent("Atrasada");
+  });
+
+  it("CA9: a de hoje sem hora, a com hora por vir e a concluída ficam sem chip", () => {
+    const { unmount } = renderTask({ dueTime: null });
+    expect(chip()).toBeNull();
+    unmount();
+
+    const second = renderTask({ dueTime: "10:00" });
+    expect(chip()).toBeNull();
+    second.unmount();
+
+    renderTask({ dueTime: "07:00", completedAt: new Date() });
+    expect(chip()).toBeNull();
+  });
+
+  it("CA9: sem a hora de agora (semana), nenhuma tarefa ganha chip", () => {
+    renderTask({ dueDate: "2026-11-08" }, null);
+    expect(chip()).toBeNull();
   });
 });
