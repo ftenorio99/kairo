@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { describe, expect, it } from "vitest";
@@ -23,11 +26,57 @@ async function countMigrations() {
 
 describe("migrações", () => {
   it("registram cada migração uma única vez", async () => {
-    expect(await countMigrations()).toBe(15);
+    expect(await countMigrations()).toBe(16);
 
     await migrate(getDb(), { migrationsFolder });
 
-    expect(await countMigrations()).toBe(15);
+    expect(await countMigrations()).toBe(16);
+  });
+});
+
+// #176, CA1: a coluna da prioridade, o preenchimento das tarefas existentes e o check.
+describe("prioridade da tarefa", () => {
+  it("deixa as tarefas existentes como médias e recusa outro valor", async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values({ id: "u1", name: "Dono", email: "dono@exemplo.com" });
+    const statements = readFileSync(
+      path.join(migrationsFolder, "0015_task_priority.sql"),
+      "utf8",
+    ).split("--> statement-breakpoint");
+    const rollback = new Error("rollback");
+
+    // Volta a tabela ao que era, grava as tarefas e aplica a migração; o rollback desfaz tudo.
+    await expect(
+      getDb().transaction(async (tx) => {
+        await tx.execute(sql`alter table task drop column priority`);
+        await tx.execute(
+          sql`insert into task (id, user_id, title, completed_at, deleted_at) values
+            ('aberta', 'u1', 'Aberta', null, null),
+            ('concluida', 'u1', 'Concluída', now(), null),
+            ('excluida', 'u1', 'Excluída', null, now())`,
+        );
+        for (const statement of statements) {
+          await tx.execute(sql.raw(statement));
+        }
+        const rows = await tx.execute<{ priority: string }>(
+          sql`select priority from task`,
+        );
+        expect(rows.map((row) => row.priority)).toEqual([
+          "medium",
+          "medium",
+          "medium",
+        ]);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+
+    await expect(
+      getDb().execute(
+        sql`insert into task (id, user_id, title, priority) values ('x', 'u1', 'X', 'urgent')`,
+      ),
+    ).rejects.toThrow();
   });
 });
 
