@@ -53,6 +53,7 @@ const someTask: Task = {
   repeatUntil: null,
   completedAt: null,
   reminders: [],
+  checklist: [],
   createdAt: new Date(),
   updatedAt: new Date(),
 };

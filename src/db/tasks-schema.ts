@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   index,
@@ -81,4 +82,32 @@ export const task = pgTable(
       sql`${table.repeatUntil} is null or (${table.repeat} is not null and ${table.repeatUntil} >= ${table.dueDate})`,
     ),
   ],
+);
+
+// Itens do checklist de uma tarefa (#180). A ordem é a de criação, guardada em position: a
+// cópia da próxima tarefa de uma série insere todos com o mesmo now().
+export const taskChecklistItem = pgTable(
+  "task_checklist_item",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => task.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    done: boolean("done").default(false).notNull(),
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [index("task_checklist_item_task_id_idx").on(table.taskId)],
 );

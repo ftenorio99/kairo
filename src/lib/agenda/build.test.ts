@@ -60,6 +60,7 @@ function task(
     repeatUntil: null,
     completedAt: completed ? date : null,
     reminders: [],
+    checklist: [],
     createdAt: date,
     updatedAt: date,
   };

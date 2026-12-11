@@ -33,6 +33,7 @@ const TASK: Task = {
   repeatUntil: null,
   completedAt: null,
   reminders: [],
+  checklist: [],
   createdAt: new Date("2026-10-30T10:00:00Z"),
   updatedAt: new Date("2026-10-30T10:00:00Z"),
 };
