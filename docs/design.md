@@ -151,7 +151,7 @@ Cantos retos em tudo: `--radius` e todos os `--radius-*` valem zero, e as classe
 Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 
 - **Neutro** (ex.: nome da lista): fundo `--muted`, texto `--foreground`.
-- **Data urgente** (hoje ou atrasada): texto `--warning`, contorno da mesma cor.
+- **Data urgente** (hoje ou vencida): texto `--warning`, contorno da mesma cor.
 - **Selecionado:** fundo `--nav-active`, texto `--nav-active-foreground`.
 - **Contador** (pendentes de uma lista no filtro de `/tarefas`, #147): o número depois do nome, em `font-mono`, `text-xs` e algarismos tabulares, na cor do próprio chip (neutro ou selecionado). Sem número com zero e "99+" acima de 99, como o contador do menu.
 
@@ -168,8 +168,8 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 - Fundo `--card`, contorno de 1 px em `--border`.
 - Disposição em linha: checkbox, título, chips (data, lista, prioridade); o horário vem antes do título, em `font-mono`.
 - No hover, revela as ações rápidas de editar e excluir em botões de ícone (`variant="ghost"`, `size="icon-sm"`, ícones `Pencil` e `Trash2` com `aria-label` e `title`; confirmações de exclusão e escolha de alcance continuam em texto). O mesmo padrão vale para renomear e excluir linhas no painel de gerenciamento de listas. Com mouse, as ações dos cartões aparecem no hover e no foco do teclado dentro do item; em telas de toque, ficam sempre visíveis.
-- **Data de vencimento:** chip com a data e a hora em `font-mono`. Hoje e atrasada usam o chip de data urgente, com o texto "Hoje" ou "Atrasada", para não depender só da cor.
-- **Agenda (dia, semana e atrasadas):** no computador (`768 px` ou mais), o horário fica numa coluna fixa de 12 caracteres, em `font-mono` com `tabular-nums`, seguida da coluna da caixa (vazia nos eventos) e do conteúdo, para todos os títulos começarem na mesma posição. No celular, o horário aparece acima do título para não espremer o texto. Na seção **Atrasadas**, a coluna de horário não é renderizada porque a data já vai no chip "Atrasada". Os cartões de evento seguem o mesmo layout horizontal e reveal de ações no hover/foco/toque dos cartões de tarefa.
+- **Data de vencimento:** chip com a data e a hora em `font-mono`. Hoje e vencida usam o chip de data urgente, com o texto "Hoje" ou "Vencida", para não depender só da cor. Nos itens do dia da agenda, a tarefa vencida leva o chip só com "Vencida", abaixo do título (#149).
+- **Agenda (dia, semana e atrasadas):** no computador (`768 px` ou mais), o horário fica numa coluna fixa de 12 caracteres, em `font-mono` com `tabular-nums`, seguida da coluna da caixa (vazia nos eventos) e do conteúdo, para todos os títulos começarem na mesma posição. No celular, o horário aparece acima do título para não espremer o texto. Na seção **Atrasadas**, a coluna de horário não é renderizada porque a data já vai no chip "Vencida". Os cartões de evento seguem o mesmo layout horizontal e reveal de ações no hover/foco/toque dos cartões de tarefa.
 - **Dia de hoje:** na semana, fio de 1 px em `--rule` à esquerda da seção; no mês, contorno de 1 px em `--rule` por dentro da célula e o número em peso 700, sem fundo tingido. A grade do mês tem fios só à direita e embaixo de cada célula, sem fio duplo.
 
 ### Painel de detalhes
@@ -211,3 +211,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-21: padding responsivo das telas no desktop, fio inferior na captura rápida, cabeçalho com botão fechar no `Sheet` e densidade de Semana/Mês (issue #114, [SPEC-114](../specs/SPEC-114.md)).
 - 2026-11-22: botões de ação rápida (`Editar`/`Renomear` e `Excluir`) nos cartões e no gerenciador de listas trocados para ícones `Pencil` e `Trash2` em `size="icon-sm"` com `aria-label` e `title` (issue #118).
 - 2026-12-10: contador da caixa de entrada ao lado de `Tarefas` na navegação (issue #140).
+- 2026-12-10: chip "Vencida" no lugar de "Atrasada", também nos itens do dia (issue #149, [SPEC-149](../specs/SPEC-149.md)).
