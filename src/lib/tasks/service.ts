@@ -390,7 +390,16 @@ export async function updateTask(
   id: string,
   input: Omit<UpdateTaskInput, "id">,
 ) {
-  await assertOwnList(userId, input.listId);
+  // Uma tarefa que já está numa lista arquivada pode ser salva mantendo o vínculo.
+  const keepListId = input.listId
+    ? (
+        await getDb()
+          .select({ listId: task.listId })
+          .from(task)
+          .where(activeTask(userId, id))
+      )[0]?.listId
+    : undefined;
+  await assertOwnList(userId, input.listId, { keepListId });
 
   const values: PgUpdateSetSource<typeof task> = {};
   if (input.title !== undefined) values.title = input.title;
@@ -682,7 +691,7 @@ export async function deleteCompletedInList(
   userId: string,
   listId: string,
 ): Promise<number> {
-  await assertOwnList(userId, listId);
+  await assertOwnList(userId, listId, { keepListId: listId });
 
   const rows = await getDb()
     .update(task)

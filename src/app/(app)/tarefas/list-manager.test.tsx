@@ -1,11 +1,19 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  archiveList,
   countListTasks,
   createList,
   deleteList,
   renameList,
+  unarchiveList,
 } from "@/app/actions/lists";
 import type { TaskList } from "@/lib/lists/types";
 
@@ -18,18 +26,30 @@ vi.mock("@/app/actions/lists", () => ({
   renameList: vi.fn(),
   deleteList: vi.fn(),
   countListTasks: vi.fn(),
+  archiveList: vi.fn(),
+  unarchiveList: vi.fn(),
 }));
 
 const create = vi.mocked(createList);
 const rename = vi.mocked(renameList);
 const remove = vi.mocked(deleteList);
 const count = vi.mocked(countListTasks);
+const archive = vi.mocked(archiveList);
+const unarchive = vi.mocked(unarchiveList);
+
+const ARQUIVADA = (name: string): TaskList => ({
+  ...CASA,
+  id: `a-${name}`,
+  name,
+  archivedAt: new Date(),
+});
 
 const CASA: TaskList = {
   id: "l1",
   name: "Casa",
   createdAt: new Date(),
   updatedAt: new Date(),
+  archivedAt: null,
 };
 
 function click(name: string) {
@@ -195,6 +215,72 @@ describe("ListManager", () => {
     expect(
       screen.queryByText("1 tarefa vai ficar sem lista."),
     ).not.toBeInTheDocument();
+  });
+
+  it("CA1: Arquivar arquiva na hora, sem confirmação", async () => {
+    archive.mockResolvedValue({ ok: true, data: CASA });
+    render(<ListManager lists={[CASA]} />);
+    await openPanel();
+
+    expect(screen.getByRole("button", { name: "Arquivar" })).toHaveAttribute(
+      "title",
+      "Arquivar",
+    );
+    click("Arquivar");
+
+    await waitFor(() => expect(archive).toHaveBeenCalledWith("l1"));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("CA5: volta para Todas ao arquivar a lista do filtro ativo", async () => {
+    archive.mockResolvedValue({ ok: true, data: CASA });
+    render(<ListManager lists={[CASA]} activeListId="l1" />);
+    await openPanel();
+
+    click("Arquivar");
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/tarefas"));
+  });
+
+  it("CA2: a seção Arquivadas só existe com arquivadas, em ordem alfabética, com Desarquivar e Excluir", async () => {
+    unarchive.mockResolvedValue({ ok: true, data: CASA });
+    const { rerender } = render(<ListManager lists={[CASA]} />);
+    await openPanel();
+    expect(screen.queryByText("Arquivadas")).not.toBeInTheDocument();
+
+    rerender(
+      <ListManager lists={[CASA, ARQUIVADA("viagem"), ARQUIVADA("Banco")]} />,
+    );
+
+    expect(screen.getByText("Arquivadas")).toBeInTheDocument();
+    const section = screen.getByText("Arquivadas").closest("section")!;
+    expect(
+      Array.from(section.querySelectorAll("li p")).map((p) => p.textContent),
+    ).toEqual(["Banco", "viagem"]);
+    expect(
+      within(section).getAllByRole("button", { name: "Desarquivar" }),
+    ).toHaveLength(2);
+    expect(
+      within(section).queryByRole("button", { name: "Renomear" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(section).getAllByRole("button", { name: "Desarquivar" })[0],
+    );
+    await waitFor(() => expect(unarchive).toHaveBeenCalledWith("a-Banco"));
+  });
+
+  it("CA2: só com arquivadas, mostra 'Nenhuma lista criada.' e a seção; excluir confirma com a contagem", async () => {
+    count.mockResolvedValue({ ok: true, data: 2 });
+    render(<ListManager lists={[ARQUIVADA("Banco")]} />);
+    await openPanel();
+
+    expect(screen.getByText("Nenhuma lista criada.")).toBeInTheDocument();
+    click("Excluir");
+
+    expect(
+      await screen.findByText("2 tarefas vão ficar sem lista."),
+    ).toBeInTheDocument();
   });
 
   it("mostra o erro da action como alerta no item", async () => {

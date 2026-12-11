@@ -1,0 +1,1 @@
+ALTER TABLE "task_list" ADD COLUMN "archived_at" timestamp with time zone;

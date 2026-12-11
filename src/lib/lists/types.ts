@@ -4,4 +4,5 @@ export type TaskList = {
   name: string;
   createdAt: Date;
   updatedAt: Date;
+  archivedAt: Date | null;
 };

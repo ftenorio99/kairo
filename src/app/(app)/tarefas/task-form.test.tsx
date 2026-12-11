@@ -260,8 +260,20 @@ describe("TaskForm na edição", () => {
 
 describe("TaskForm e listas", () => {
   const LISTS: TaskList[] = [
-    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
-    { id: "l2", name: "Compras", createdAt: new Date(), updatedAt: new Date() },
+    {
+      id: "l1",
+      name: "Casa",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      archivedAt: null,
+    },
+    {
+      id: "l2",
+      name: "Compras",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      archivedAt: null,
+    },
   ];
 
   beforeEach(() => {
@@ -333,6 +345,61 @@ describe("TaskForm e listas", () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({ id: "t1", listId: null }),
+      ),
+    );
+  });
+
+  it("CA7: o seletor não oferece arquivadas na criação", () => {
+    const old = {
+      ...LISTS[1],
+      id: "l9",
+      name: "Velha",
+      archivedAt: new Date(),
+    };
+    render(<TaskForm mode="create" lists={[...LISTS, old]} detailed />);
+
+    const options = Array.from(
+      screen.getByLabelText("Lista").querySelectorAll("option"),
+    ).map((option) => option.textContent);
+    expect(options).toEqual(["Sem lista", "Casa", "Compras"]);
+  });
+
+  it("CA7: na edição, a lista arquivada da tarefa vem selecionada com o sufixo, sem outras arquivadas, e salvar mantém o vínculo", async () => {
+    const old = {
+      ...LISTS[1],
+      id: "l9",
+      name: "Velha",
+      archivedAt: new Date(),
+    };
+    const other = {
+      ...LISTS[1],
+      id: "l8",
+      name: "Outra",
+      archivedAt: new Date(),
+    };
+    render(
+      <TaskForm
+        mode="edit"
+        task={{ ...TASK, listId: "l9" }}
+        lists={[...LISTS, old, other]}
+      />,
+    );
+
+    expect(screen.getByLabelText("Lista")).toHaveValue("l9");
+    const options = Array.from(
+      screen.getByLabelText("Lista").querySelectorAll("option"),
+    ).map((option) => option.textContent);
+    expect(options).toEqual([
+      "Sem lista",
+      "Casa",
+      "Compras",
+      "Velha (arquivada)",
+    ]);
+    click("Salvar");
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "t1", listId: "l9" }),
       ),
     );
   });

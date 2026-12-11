@@ -169,7 +169,13 @@ describe("TaskList", () => {
 
 describe("TaskList e listas", () => {
   const LISTS = [
-    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+    {
+      id: "l1",
+      name: "Casa",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      archivedAt: null,
+    },
   ];
 
   it("mostra o filtro, a gestão de listas e o nome da lista nas tarefas", () => {
@@ -227,6 +233,7 @@ describe("TaskList e listas", () => {
         name: "Casa",
         createdAt: new Date("2026-10-30T10:00:00Z"),
         updatedAt: new Date("2026-10-30T10:00:00Z"),
+        archivedAt: null,
       },
     ];
     render(
@@ -302,6 +309,7 @@ describe("TaskList e o atalho N", () => {
       name: "Casa",
       createdAt: new Date("2026-10-30T10:00:00Z"),
       updatedAt: new Date("2026-10-30T10:00:00Z"),
+      archivedAt: null,
     },
   ];
 
@@ -609,6 +617,7 @@ describe("TaskList e ordenação por data e hora", () => {
             name: "Trabalho",
             createdAt: new Date("2026-10-30T10:00:00Z"),
             updatedAt: new Date("2026-10-30T10:00:00Z"),
+            archivedAt: null,
           },
         ]}
         activeListId="l1"
@@ -687,7 +696,13 @@ describe("TaskList e ordenação por data e hora", () => {
 describe("TaskList e limpar concluídas", () => {
   const clear = vi.mocked(deleteCompletedTasks);
   const LISTS = [
-    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+    {
+      id: "l1",
+      name: "Casa",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      archivedAt: null,
+    },
   ];
   const COMPLETED = [
     task("c1", "Feita um", true),
