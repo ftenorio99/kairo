@@ -56,12 +56,14 @@ export function ListFilter({
     { key: "inbox", label: "Caixa de entrada", listId: INBOX_PARAM, count: 0 },
     { key: "none", label: "Sem lista", listId: null, count: 0 },
     { key: "overdue", label: "Atrasadas", listId: OVERDUE_PARAM, count: 0 },
-    ...lists.map((list) => ({
-      key: list.id,
-      label: list.name,
-      listId: list.id,
-      count: counts[list.id] ?? 0,
-    })),
+    ...lists
+      .filter((list) => !list.archivedAt)
+      .map((list) => ({
+        key: list.id,
+        label: list.name,
+        listId: list.id,
+        count: counts[list.id] ?? 0,
+      })),
   ];
 
   return (

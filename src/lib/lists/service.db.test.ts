@@ -3,11 +3,18 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/db";
 import { task, taskList, user } from "@/db/schema";
-import { completeTask, createTask, deleteTask } from "@/lib/tasks/service";
+import {
+  completeTask,
+  createTask,
+  deleteTask,
+  updateTask,
+} from "@/lib/tasks/service";
 import { resetAuthTables } from "@/test/db";
 
 import {
   ListNameTakenError,
+  ListNotFoundError,
+  archiveList,
   countListTasks,
   createList,
   deleteList,
@@ -15,6 +22,7 @@ import {
   listLists,
   listListsForApi,
   renameList,
+  unarchiveList,
 } from "./service";
 
 const OWNER = "user-owner";
@@ -210,6 +218,133 @@ describe("serviço de listas", () => {
     });
   });
 
+  describe("arquivar e desarquivar", () => {
+    it("CA4 e CA3: arquivar e desarquivar não mexem nas tarefas e renovam updatedAt da lista", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const open = await createTask(OWNER, {
+        title: "aberta",
+        listId: casa.id,
+      });
+      const done = await createTask(OWNER, { title: "feita", listId: casa.id });
+      await completeTask(OWNER, done.id);
+      const openBefore = await rawTask(open.id);
+      const doneBefore = await rawTask(done.id);
+      const listBefore = await backdateList(casa.id);
+
+      const archived = await archiveList(OWNER, casa.id);
+
+      expect(archived?.archivedAt).toBeInstanceOf(Date);
+      const archivedRow = await rawList(casa.id);
+      expect(archivedRow.updatedAt.getTime()).toBeGreaterThan(
+        listBefore.getTime(),
+      );
+      expect(await rawTask(open.id)).toEqual(openBefore);
+      expect(await rawTask(done.id)).toEqual(doneBefore);
+      expect(
+        (await listLists(OWNER)).map((l) => l.archivedAt !== null),
+      ).toEqual([true]);
+
+      const beforeRestore = await backdateList(casa.id);
+      const restored = await unarchiveList(OWNER, casa.id);
+
+      expect(restored?.archivedAt).toBeNull();
+      expect((await rawList(casa.id)).updatedAt.getTime()).toBeGreaterThan(
+        beforeRestore.getTime(),
+      );
+      expect(await rawTask(open.id)).toEqual(openBefore);
+      expect(await rawTask(done.id)).toEqual(doneBefore);
+    });
+
+    it("CA12: responde null e não grava com lista já arquivada, excluída, de outro usuário ou inexistente", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const removed = await createList(OWNER, { name: "Excluída" });
+      const theirs = await createList(OTHER, { name: "Deles" });
+      await deleteList(OWNER, removed.id);
+      await archiveList(OWNER, casa.id);
+      const before = await backdateList(casa.id);
+
+      expect(await archiveList(OWNER, casa.id)).toBeNull();
+      expect(await archiveList(OWNER, removed.id)).toBeNull();
+      expect(await archiveList(OWNER, theirs.id)).toBeNull();
+      expect(await archiveList(OWNER, "nao-existe")).toBeNull();
+      expect((await rawList(casa.id)).updatedAt).toEqual(before);
+      expect((await rawList(theirs.id)).archivedAt).toBeNull();
+
+      expect(await unarchiveList(OWNER, theirs.id)).toBeNull();
+      expect(await unarchiveList(OWNER, removed.id)).toBeNull();
+      await unarchiveList(OWNER, casa.id);
+      expect(await unarchiveList(OWNER, casa.id)).toBeNull();
+    });
+
+    it("CA8: recusa tarefa nova ou movida para lista arquivada, mas aceita salvar a que já está nela", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const stay = await createTask(OWNER, { title: "fica", listId: casa.id });
+      const loose = await createTask(OWNER, { title: "solta" });
+      await archiveList(OWNER, casa.id);
+
+      await expect(
+        createTask(OWNER, { title: "nova", listId: casa.id }),
+      ).rejects.toBeInstanceOf(ListNotFoundError);
+      await expect(
+        updateTask(OWNER, loose.id, { listId: casa.id }),
+      ).rejects.toBeInstanceOf(ListNotFoundError);
+      expect((await rawTask(loose.id)).listId).toBeNull();
+
+      const kept = await updateTask(OWNER, stay.id, {
+        title: "fica editada",
+        listId: casa.id,
+      });
+      expect(kept).toMatchObject({ title: "fica editada", listId: casa.id });
+    });
+
+    it("CA9: a próxima ocorrência de uma recorrente fica na lista arquivada", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const daily = await createTask(OWNER, {
+        title: "Regar",
+        dueDate: "2026-11-05",
+        repeat: "daily",
+        listId: casa.id,
+      });
+      await archiveList(OWNER, casa.id);
+
+      await completeTask(OWNER, daily.id, "2026-11-05");
+
+      const rows = await getDb()
+        .select()
+        .from(task)
+        .where(eq(task.userId, OWNER));
+      const next = rows.find((row) => !row.completedAt);
+      expect(next).toMatchObject({ listId: casa.id, dueDate: "2026-11-06" });
+    });
+
+    it("CA10: o nome da lista arquivada continua reservado", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const outra = await createList(OWNER, { name: "Outra" });
+      await archiveList(OWNER, casa.id);
+
+      await expect(createList(OWNER, { name: "CASA" })).rejects.toBeInstanceOf(
+        ListNameTakenError,
+      );
+      await expect(
+        renameList(OWNER, outra.id, { name: "casa" }),
+      ).rejects.toBeInstanceOf(ListNameTakenError);
+    });
+
+    it("CA13 e CA2: excluir a lista arquivada solta as tarefas, e a contagem a enxerga", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const item = await createTask(OWNER, { title: "a", listId: casa.id });
+      await archiveList(OWNER, casa.id);
+      const before = await backdateTask(item.id);
+
+      expect(await countListTasks(OWNER, casa.id)).toBe(1);
+      expect(await deleteList(OWNER, casa.id)).toMatchObject({ id: casa.id });
+
+      const row = await rawTask(item.id);
+      expect(row.listId).toBeNull();
+      expect(row.updatedAt.getTime()).toBeGreaterThan(before.getTime());
+    });
+  });
+
   it("excluir o usuário apaga as listas dele", async () => {
     await createList(OTHER, { name: "Casa" });
     await getDb().delete(user).where(eq(user.id, OTHER));
@@ -265,6 +400,31 @@ describe("listListsForApi", () => {
       "updatedAt",
     ]);
     expect(lists[0]).toMatchObject({ id: trabalho.id, deletedAt: null });
+  });
+
+  // CA11: as arquivadas ficam fora, com e sem since, e voltam ao desarquivar.
+  it("não devolve listas arquivadas, com ou sem since, e as devolve ao desarquivar", async () => {
+    const casa = await createList(OWNER, { name: "Casa" });
+    const trabalho = await createList(OWNER, { name: "Trabalho" });
+    await setUpdatedSecondsAgo(casa.id, 30);
+    const since = await dbSecondsAgo(20);
+    await archiveList(OWNER, trabalho.id);
+
+    expect(names(await listListsForApi(OWNER, null))).toEqual(["Casa"]);
+    expect(names(await listListsForApi(OWNER, since))).toEqual([]);
+
+    await unarchiveList(OWNER, trabalho.id);
+
+    expect(names(await listListsForApi(OWNER, null))).toContain("Trabalho");
+    const after = await listListsForApi(OWNER, since);
+    expect(names(after)).toEqual(["Trabalho"]);
+    expect(Object.keys(after[0]).sort()).toEqual([
+      "createdAt",
+      "deletedAt",
+      "id",
+      "name",
+      "updatedAt",
+    ]);
   });
 
   // CA5: com since, só as alteradas depois, inclusive as excluídas.

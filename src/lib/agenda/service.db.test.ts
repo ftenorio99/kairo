@@ -103,6 +103,57 @@ describe("serviço da agenda", () => {
     });
   });
 
+  // #187: o texto "N concluídas nesta semana" da visão de hoje.
+  describe("getDayAgenda: concluídas nesta semana", () => {
+    async function completeAt(id: string, instant: string) {
+      await getDb()
+        .update(task)
+        .set({ completedAt: new Date(instant) })
+        .where(eq(task.id, id));
+    }
+
+    async function thisWeek() {
+      const agenda = await getDayAgenda(OWNER, {
+        date: TODAY,
+        today: TODAY,
+        nowTime: "12:00",
+      });
+      return agenda.completedThisWeek;
+    }
+
+    // CA4: a semana de TODAY (terça 2026-11-10) vai da segunda 2026-11-09 ao domingo 2026-11-15.
+    it("segue as bordas da semana em São Paulo, de segunda a domingo", async () => {
+      const instants = [
+        "2026-11-09T03:00:00Z", // segunda 00:00: conta
+        "2026-11-16T02:59:59Z", // domingo 15 23:59:59: conta
+        "2026-11-09T02:59:59Z", // domingo anterior 23:59:59: não
+        "2026-11-16T03:00:00Z", // segunda seguinte 00:00: não
+      ];
+      for (const instant of instants) {
+        const item = await createTask(OWNER, { title: instant });
+        await completeAt(item.id, instant);
+      }
+
+      expect(await thisWeek()).toBe(2);
+    });
+
+    // CA5
+    it("ignora excluídas, tarefas de outros e o vencimento", async () => {
+      const due = await createTask(OWNER, {
+        title: "Vence no mês que vem",
+        dueDate: "2026-12-20",
+      });
+      await completeAt(due.id, "2026-11-10T15:00:00Z");
+      const deleted = await createTask(OWNER, { title: "Excluída" });
+      await completeAt(deleted.id, "2026-11-10T15:00:00Z");
+      await deleteTask(OWNER, deleted.id);
+      const theirs = await createTask(OTHER, { title: "De outro" });
+      await completeAt(theirs.id, "2026-11-10T15:00:00Z");
+
+      expect(await thisWeek()).toBe(1);
+    });
+  });
+
   // #158: o contador "N concluídas hoje" da visão do dia.
   describe("getDayAgenda: concluídas hoje", () => {
     // Grava o completed_at direto no banco, para fixar o instante da conclusão.

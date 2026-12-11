@@ -91,6 +91,10 @@ export function TaskForm({
   const [listId, setListId] = useState(
     lists.some((list) => list.id === initialListId) ? initialListId! : "",
   );
+  // O seletor oferece as listas ativas e, na edição, a lista atual da tarefa se estiver arquivada.
+  const listOptions = lists.filter(
+    (list) => !list.archivedAt || (task && list.id === task.listId),
+  );
   // Na criação, os campos opcionais ficam escondidos para a criação rápida ser só o título.
   const [showDetails, setShowDetails] = useState(mode === "edit" || detailed);
 
@@ -359,9 +363,9 @@ export function TaskForm({
               disabled={isPending}
             >
               <option value="">Sem lista</option>
-              {lists.map((list) => (
+              {listOptions.map((list) => (
                 <option key={list.id} value={list.id}>
-                  {list.name}
+                  {list.archivedAt ? `${list.name} (arquivada)` : list.name}
                 </option>
               ))}
             </select>

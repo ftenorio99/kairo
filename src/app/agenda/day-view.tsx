@@ -5,7 +5,12 @@ import { addDays } from "@/lib/agenda/dates";
 import { formatDayTitle } from "@/lib/agenda/format";
 import type { AgendaItem, DayAgenda } from "@/lib/agenda/types";
 
-import { AgendaList, CompletedToday, Progress } from "./agenda-list";
+import {
+  AgendaList,
+  CompletedThisWeek,
+  CompletedToday,
+  Progress,
+} from "./agenda-list";
 import { AgendaViewSwitcher } from "./agenda-view-switcher";
 import { dayHref } from "./routes";
 
@@ -22,7 +27,9 @@ export function DayView({
   agenda: DayAgenda;
   allDayTime?: string | null;
 }) {
-  const { today, nowTime, day, overdue, completedToday } = agenda;
+  const { today, nowTime, day, overdue, completedToday, completedThisWeek } =
+    agenda;
+  const isToday = day.date === today;
   // A data e a hora de agora, do mesmo instante (#150): marcam as vencidas das duas listas.
   const now = { today, nowTime };
   // O Progress some num dia sem tarefas com vencimento.
@@ -72,6 +79,8 @@ export function DayView({
             <CompletedToday count={completedToday} />
           </div>
         )}
+        {/* O texto da semana só aparece em hoje (#187). */}
+        {isToday && <CompletedThisWeek count={completedThisWeek} />}
       </div>
 
       {overdueItems.length > 0 && (

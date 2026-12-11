@@ -29,6 +29,8 @@ export const taskList = pgTable(
       .defaultNow()
       .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    // Lista arquivada: sai do filtro, do seletor e da API, mas guarda as tarefas e o nome.
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
   },
   (table) => [
     index("task_list_user_id_idx").on(table.userId),

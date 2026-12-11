@@ -65,11 +65,14 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
   ]);
   if (!lists.ok) return <LoadError />;
 
-  // Um id que não é de uma lista do usuário (outra conta, excluída ou inventado).
-  if (listId && !lists.data.some((list) => list.id === listId)) {
+  // O filtro só lista as ativas; as arquivadas seguem em lists.data para o nome nas tarefas.
+  const activeLists = lists.data.filter((list) => !list.archivedAt);
+
+  // Um id que não é de uma lista ativa do usuário (outra conta, excluída, arquivada ou inventado).
+  if (listId && !activeLists.some((list) => list.id === listId)) {
     return (
       <div className="space-y-6">
-        <ListFilter lists={lists.data} counts={listCounts} />
+        <ListFilter lists={activeLists} counts={listCounts} />
         <p role="alert" className="text-destructive">
           Lista não encontrada.{" "}
           <Link href={listHref()} className="underline underline-offset-4">

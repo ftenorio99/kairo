@@ -1,14 +1,16 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 
 import {
+  archiveList,
   countListTasks,
   createList,
   deleteList,
   renameList,
+  unarchiveList,
 } from "@/app/actions/lists";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +24,7 @@ import { SAVE_ERROR } from "./task-form";
 
 type ListManagerProps = {
   lists: TaskList[];
-  // Lista do filtro ativo: se ela for excluída, a tela volta para "Todas".
+  // Lista do filtro ativo: se ela for excluída ou arquivada, a tela volta para "Todas".
   activeListId?: string | null;
 };
 
@@ -122,9 +124,11 @@ type Mode = "view" | "rename" | "confirm-delete";
 function ListRow({
   list,
   activeListId,
+  archived = false,
 }: {
   list: TaskList;
   activeListId?: string | null;
+  archived?: boolean;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("view");
@@ -165,6 +169,23 @@ function ListRow({
         setOrphans(total);
         setMode("confirm-delete");
       },
+    );
+  }
+
+  // Arquivar a lista do filtro ativo leva a tela de volta para "Todas", como ao excluir.
+  function handleArchive() {
+    run(
+      () => archiveList(list.id),
+      () => {
+        if (activeListId === list.id) router.push(listHref());
+      },
+    );
+  }
+
+  function handleUnarchive() {
+    run(
+      () => unarchiveList(list.id),
+      () => {},
     );
   }
 
@@ -242,20 +263,45 @@ function ListRow({
             </>
           ) : (
             <>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Renomear"
-                title="Renomear"
-                onClick={() => {
-                  setError(null);
-                  setName(list.name);
-                  setMode("rename");
-                }}
-                disabled={isPending}
-              >
-                <Pencil aria-hidden="true" className="size-4" />
-              </Button>
+              {archived ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Desarquivar"
+                  title="Desarquivar"
+                  onClick={handleUnarchive}
+                  disabled={isPending}
+                >
+                  <ArchiveRestore aria-hidden="true" className="size-4" />
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Renomear"
+                    title="Renomear"
+                    onClick={() => {
+                      setError(null);
+                      setName(list.name);
+                      setMode("rename");
+                    }}
+                    disabled={isPending}
+                  >
+                    <Pencil aria-hidden="true" className="size-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Arquivar"
+                    title="Arquivar"
+                    onClick={handleArchive}
+                    disabled={isPending}
+                  >
+                    <Archive aria-hidden="true" className="size-4" />
+                  </Button>
+                </>
+              )}
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -287,6 +333,12 @@ function ListRow({
 // Criar, renomear e excluir listas (F11, SPEC-113): botão discreto que abre no painel.
 export function ListManager({ lists, activeListId }: ListManagerProps) {
   const [open, setOpen] = useState(false);
+  const active = lists.filter((list) => !list.archivedAt);
+  const archived = lists
+    .filter((list) => list.archivedAt)
+    .sort((a, b) =>
+      a.name.toLowerCase().localeCompare(b.name.toLowerCase(), "pt-BR"),
+    );
 
   return (
     <>
@@ -301,9 +353,9 @@ export function ListManager({ lists, activeListId }: ListManagerProps) {
       <Sheet open={open} onOpenChange={setOpen} title="Gerenciar listas">
         <div className="space-y-4">
           <NewListForm />
-          {lists.length > 0 ? (
+          {active.length > 0 ? (
             <ul className="space-y-2">
-              {lists.map((list) => (
+              {active.map((list) => (
                 <ListRow
                   key={list.id}
                   list={list}
@@ -313,6 +365,29 @@ export function ListManager({ lists, activeListId }: ListManagerProps) {
             </ul>
           ) : (
             <p className="text-muted-foreground">Nenhuma lista criada.</p>
+          )}
+          {archived.length > 0 && (
+            <section
+              aria-labelledby="archived-lists-heading"
+              className="space-y-2"
+            >
+              <h3
+                id="archived-lists-heading"
+                className="text-sm font-medium text-muted-foreground"
+              >
+                Arquivadas
+              </h3>
+              <ul className="space-y-2">
+                {archived.map((list) => (
+                  <ListRow
+                    key={list.id}
+                    list={list}
+                    activeListId={activeListId}
+                    archived
+                  />
+                ))}
+              </ul>
+            </section>
           )}
         </div>
       </Sheet>
