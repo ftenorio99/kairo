@@ -13,6 +13,13 @@ const OWNER = "user-owner";
 const OTHER = "user-other";
 const HEADER = "titulo,descricao,lista,vencimento,concluida\r\n";
 
+// Response.text() descarta o BOM inicial; lê os bytes para conferi-lo.
+async function readCsv(response: Response) {
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(
+    await response.arrayBuffer(),
+  );
+}
+
 function get(query = "", token?: string) {
   return GET(
     new Request(`http://localhost:3000/api/v1/tarefas/exportar${query}`, {
@@ -51,7 +58,7 @@ describe("GET /api/v1/tarefas/exportar", () => {
 
   // CA5.
   it("sem tarefas, devolve só o BOM e o cabeçalho", async () => {
-    expect(await (await get("", token)).text()).toBe("﻿" + HEADER);
+    expect(await readCsv(await get("", token))).toBe("﻿" + HEADER);
   });
 
   // CA2, CA3 e CA4.
@@ -75,7 +82,7 @@ describe("GET /api/v1/tarefas/exportar", () => {
       repeat: "daily",
     });
 
-    const text = await (await get("", token)).text();
+    const text = await readCsv(await get("", token));
 
     expect(text).toBe(
       "﻿" +
@@ -92,7 +99,7 @@ describe("GET /api/v1/tarefas/exportar", () => {
     await createTask(OWNER, { title: "A", listId: list.id });
     await deleteList(OWNER, list.id);
 
-    expect(await (await get("", token)).text()).toBe(
+    expect(await readCsv(await get("", token))).toBe(
       "﻿" + HEADER + "A,,,,não\r\n",
     );
   });
@@ -104,7 +111,7 @@ describe("GET /api/v1/tarefas/exportar", () => {
     const response = await get("?desde=lixo&inicio=x&fim=y", token);
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe("﻿" + HEADER + "A,,,,não\r\n");
+    expect(await readCsv(response)).toBe("﻿" + HEADER + "A,,,,não\r\n");
   });
 
   // CA9.
@@ -123,7 +130,11 @@ describe("GET /api/v1/tarefas/exportar", () => {
     });
     await revokeApiToken(OWNER, apiToken.id);
 
-    expect((await get("", revoked)).status).toBe(401);
+    const response = await get("", revoked);
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
+    expect((await response.json()).error).toBe("unauthorized");
   });
 
   // CA10.
@@ -133,7 +144,13 @@ describe("GET /api/v1/tarefas/exportar", () => {
       scope: "read_complete",
     });
 
-    expect((await get("", completer)).status).toBe(200);
+    await createTask(OWNER, { title: "A" });
+
+    const withRead = await get("", token);
+    const withComplete = await get("", completer);
+
+    expect(withComplete.status).toBe(200);
+    expect(await readCsv(withComplete)).toBe(await readCsv(withRead));
   });
 
   // CA11.
