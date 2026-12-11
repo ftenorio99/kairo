@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createTask,
+  deleteCompletedTasks,
   reorderTask,
   sortTasksByDueTime,
 } from "@/app/actions/tasks";
@@ -40,6 +41,7 @@ vi.mock("@/app/actions/tasks", () => ({
   deleteTask: vi.fn(),
   reorderTask: vi.fn(),
   sortTasksByDueTime: vi.fn(),
+  deleteCompletedTasks: vi.fn(),
 }));
 
 // O provider de verdade, guardando o onDragEnd para os testes simularem o fim do arrasto.
@@ -550,4 +552,170 @@ describe("TaskList e ordenação por data e hora", () => {
     await act(async () => resolve());
     await waitFor(() => expect(button).toBeEnabled());
   });
+});
+
+// #141: "Limpar concluídas" numa lista.
+describe("TaskList e limpar concluídas", () => {
+  const clear = vi.mocked(deleteCompletedTasks);
+  const LISTS = [
+    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+  ];
+  const COMPLETED = [
+    task("c1", "Feita um", true),
+    task("c2", "Feita dois", true),
+    task("c3", "Feita três", true),
+  ];
+
+  beforeEach(() => clear.mockReset());
+
+  function renderList(props: Partial<ComponentProps<typeof TaskList>> = {}) {
+    return render(
+      <TaskList
+        open={[task("a", "Aberta")]}
+        completed={COMPLETED}
+        today={TODAY}
+        lists={LISTS}
+        activeListId="l1"
+        {...props}
+      />,
+    );
+  }
+
+  function clearButton() {
+    return screen.queryByRole("button", { name: "Limpar concluídas" });
+  }
+
+  it("CA1: com uma lista selecionada e concluídas, mostra o botão fora do summary, com a seção recolhida", () => {
+    renderList();
+
+    const button = clearButton();
+    expect(button).toBeInTheDocument();
+    const details = screen.getByText("Concluídas (3)").closest("details");
+    expect(details).not.toHaveAttribute("open");
+    expect(button!.closest("summary")).toBeNull();
+    expect(details!.contains(button)).toBe(false);
+
+    fireEvent.click(button!);
+    expect(details).not.toHaveAttribute("open");
+  });
+
+  it("CA2: não mostra o botão sem concluídas nem em Todas, Sem lista e caixa de entrada", () => {
+    const { unmount } = renderList({ completed: [] });
+    expect(clearButton()).not.toBeInTheDocument();
+    unmount();
+
+    for (const activeListId of [undefined, null, "entrada"]) {
+      const view = renderList({ activeListId });
+      expect(screen.getByText("Concluídas (3)")).toBeInTheDocument();
+      expect(clearButton()).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it("CA3: clicar pede confirmação com a quantidade, e Cancelar volta sem chamar o servidor", () => {
+    renderList();
+
+    fireEvent.click(clearButton()!);
+
+    expect(
+      screen.getByText("Excluir 3 tarefas concluídas desta lista?"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Confirmar exclusão" }),
+    ).toBeInTheDocument();
+    expect(clearButton()).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(clearButton()).toBeInTheDocument();
+    expect(
+      screen.queryByText("Excluir 3 tarefas concluídas desta lista?"),
+    ).not.toBeInTheDocument();
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("CA3: com uma concluída, o texto fica no singular", () => {
+    renderList({ completed: [COMPLETED[0]] });
+
+    fireEvent.click(clearButton()!);
+
+    expect(
+      screen.getByText("Excluir 1 tarefa concluída desta lista?"),
+    ).toBeInTheDocument();
+  });
+
+  it("CA4: confirmar chama a action com a lista, desabilita os botões e, atualizada a tela, a seção some", async () => {
+    let resolve!: () => void;
+    clear.mockReturnValue(
+      new Promise((done) => {
+        resolve = () => done({ ok: true, data: 3 });
+      }),
+    );
+    const view = renderList();
+
+    fireEvent.click(clearButton()!);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
+
+    expect(clear).toHaveBeenCalledWith("l1");
+    expect(
+      screen.getByRole("button", { name: "Confirmar exclusão" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+
+    await act(async () => resolve());
+    // O refresh() da action traz a lista sem as concluídas.
+    view.rerender(
+      <TaskList
+        open={[task("a", "Aberta")]}
+        completed={[]}
+        today={TODAY}
+        lists={LISTS}
+        activeListId="l1"
+      />,
+    );
+
+    expect(screen.queryByText(/Concluídas/)).not.toBeInTheDocument();
+    expect(clearButton()).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("Aberta")).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "a action devolve erro",
+      () =>
+        clear.mockResolvedValue({
+          ok: false,
+          errors: { listId: ["Lista não encontrada."] },
+        }),
+    ],
+    [
+      "a action lança exceção",
+      () => clear.mockRejectedValueOnce(new Error("rede")),
+    ],
+  ])(
+    "CA9: se %s, fecha a confirmação, mostra o erro e mantém as tarefas",
+    async (_, setUp) => {
+      setUp();
+      renderList();
+
+      fireEvent.click(clearButton()!);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Confirmar exclusão" }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Não foi possível limpar as concluídas.",
+      );
+      expect(
+        screen.queryByRole("button", { name: "Confirmar exclusão" }),
+      ).not.toBeInTheDocument();
+      expect(clearButton()).toBeInTheDocument();
+      expect(screen.getByText("Concluídas (3)")).toBeInTheDocument();
+      for (const item of COMPLETED) {
+        expect(screen.getByText(item.title)).toBeInTheDocument();
+      }
+      expect(clear).toHaveBeenCalledTimes(1);
+    },
+  );
 });
