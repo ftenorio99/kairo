@@ -16,7 +16,7 @@ import {
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
-import { task } from "@/db/schema";
+import { task, taskList } from "@/db/schema";
 import type { DateRange } from "@/lib/api/params";
 import type { ApiTask, ApiTaskOccurrence } from "@/lib/api/types";
 import { nextRepeatDate, repeatDatesBetween } from "@/lib/events/recurrence";
@@ -37,6 +37,7 @@ import type {
   TaskStatus,
   UpdateTaskInput,
 } from "./schema";
+import type { CsvTask } from "./csv";
 import { todayInSaoPaulo } from "./format";
 import type { Task } from "./types";
 
@@ -777,6 +778,33 @@ export async function listTasksForApi(
     ...items.map((item) => ({ ...item, virtual: false })),
     ...virtualOccurrences(items, range, todayInSaoPaulo()),
   ];
+}
+
+// Tarefas do usuário para a exportação em CSV: só as não excluídas, com o nome da lista
+// (vazio se a tarefa não tem lista ou a lista foi excluída), da mais antiga para a mais nova.
+export async function listTasksForCsv(userId: string): Promise<CsvTask[]> {
+  const rows = await getDb()
+    .select({
+      title: task.title,
+      description: task.description,
+      dueDate: task.dueDate,
+      completedAt: task.completedAt,
+      listName: taskList.name,
+    })
+    .from(task)
+    .leftJoin(
+      taskList,
+      and(eq(taskList.id, task.listId), isNull(taskList.deletedAt)),
+    )
+    .where(and(eq(task.userId, userId), isNull(task.deletedAt)))
+    .orderBy(asc(task.createdAt), asc(task.id));
+  return rows.map((row) => ({
+    title: row.title,
+    description: row.description,
+    listName: row.listName,
+    dueDate: row.dueDate,
+    completed: row.completedAt !== null,
+  }));
 }
 
 // Ocorrências futuras das tarefas recorrentes abertas e não excluídas dentro do intervalo
