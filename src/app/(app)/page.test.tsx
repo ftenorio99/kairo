@@ -18,6 +18,7 @@ function renderHome(dia?: string) {
     ok: true,
     data: {
       today: TODAY,
+      nowTime: "12:00",
       day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
       overdue: [],
     },

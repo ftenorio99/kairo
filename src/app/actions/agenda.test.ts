@@ -5,13 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as service from "@/lib/agenda/service";
 import type { DayAgenda, WeekAgenda } from "@/lib/agenda/types";
 import { requireSession } from "@/lib/auth/session";
-import { todayInSaoPaulo } from "@/lib/tasks/format";
+import { nowInSaoPaulo, todayInSaoPaulo } from "@/lib/tasks/format";
 
 import { getDayAgenda, getWeekAgenda } from "./agenda";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
-vi.mock("@/lib/tasks/format", () => ({ todayInSaoPaulo: vi.fn() }));
+vi.mock("@/lib/tasks/format", () => ({
+  nowInSaoPaulo: vi.fn(),
+  todayInSaoPaulo: vi.fn(),
+}));
 vi.mock("@/lib/agenda/service", () => ({
   getDayAgenda: vi.fn(),
   getWeekAgenda: vi.fn(),
@@ -19,6 +22,7 @@ vi.mock("@/lib/agenda/service", () => ({
 
 const USER_ID = "u1";
 const TODAY = "2026-11-10";
+const NOW_TIME = "09:45";
 
 const someSession = { user: { id: USER_ID }, session: { id: "s1" } } as Awaited<
   ReturnType<typeof requireSession>
@@ -26,6 +30,7 @@ const someSession = { user: { id: USER_ID }, session: { id: "s1" } } as Awaited<
 
 const dayAgenda: DayAgenda = {
   today: TODAY,
+  nowTime: NOW_TIME,
   day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
   overdue: [],
 };
@@ -42,6 +47,7 @@ describe("actions da agenda", () => {
     vi.resetAllMocks();
     vi.mocked(requireSession).mockResolvedValue(someSession);
     vi.mocked(todayInSaoPaulo).mockReturnValue(TODAY);
+    vi.mocked(nowInSaoPaulo).mockReturnValue({ date: TODAY, time: NOW_TIME });
     vi.mocked(service.getDayAgenda).mockResolvedValue(dayAgenda);
     vi.mocked(service.getWeekAgenda).mockResolvedValue(weekAgenda);
   });
@@ -56,20 +62,32 @@ describe("actions da agenda", () => {
     },
   );
 
-  it.each(calls)(
-    "%s passa o usuário da sessão, a data e o hoje, sem chamar refresh",
-    async (name, call) => {
-      const result = await call();
+  // #150, CA5: o dia tira a data e a hora de um único instante.
+  it("getDayAgenda passa o usuário da sessão, a data, o hoje e a hora de agora, sem chamar refresh", async () => {
+    const result = await getDayAgenda({ date: "2026-11-12" });
 
-      expect(result.ok).toBe(true);
-      expect(service[name]).toHaveBeenCalledWith(USER_ID, {
-        date: "2026-11-12",
-        today: TODAY,
-      });
-      expect(todayInSaoPaulo).toHaveBeenCalledOnce();
-      expect(refresh).not.toHaveBeenCalled();
-    },
-  );
+    expect(result.ok).toBe(true);
+    expect(service.getDayAgenda).toHaveBeenCalledWith(USER_ID, {
+      date: "2026-11-12",
+      today: TODAY,
+      nowTime: NOW_TIME,
+    });
+    expect(nowInSaoPaulo).toHaveBeenCalledOnce();
+    expect(todayInSaoPaulo).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("getWeekAgenda passa o usuário da sessão, a data e o hoje, sem chamar refresh", async () => {
+    const result = await getWeekAgenda({ date: "2026-11-12" });
+
+    expect(result.ok).toBe(true);
+    expect(service.getWeekAgenda).toHaveBeenCalledWith(USER_ID, {
+      date: "2026-11-12",
+      today: TODAY,
+    });
+    expect(todayInSaoPaulo).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
+  });
 
   it("devolve os dados do serviço, com o hoje usado", async () => {
     expect(await getDayAgenda()).toEqual({ ok: true, data: dayAgenda });
@@ -86,6 +104,7 @@ describe("actions da agenda", () => {
     expect(service.getDayAgenda).toHaveBeenCalledWith(USER_ID, {
       date: TODAY,
       today: TODAY,
+      nowTime: NOW_TIME,
     });
     expect(service.getWeekAgenda).toHaveBeenCalledWith(USER_ID, {
       date: TODAY,
