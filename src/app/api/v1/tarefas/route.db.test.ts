@@ -87,12 +87,14 @@ describe("GET /api/v1/tarefas", () => {
       "dueTime",
       "id",
       "listId",
+      "priority",
       "repeat",
       "repeatUntil",
       "title",
       "updatedAt",
     ]);
     expect(item).toMatchObject({
+      priority: "medium",
       title: "Pagar a luz",
       description: "Vence dia 10",
       dueDate: "2026-11-10",

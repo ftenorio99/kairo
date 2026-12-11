@@ -917,6 +917,7 @@ describe("serviço de tarefas", () => {
         "dueTime",
         "id",
         "listId",
+        "priority",
         "repeat",
         "repeatUntil",
         "title",
@@ -1050,6 +1051,7 @@ describe("listTasksForApi", () => {
       "dueTime",
       "id",
       "listId",
+      "priority",
       "repeat",
       "repeatUntil",
       "title",
@@ -2040,5 +2042,170 @@ describe("deleteCompletedInList", () => {
     const empty = await createList(OWNER, { name: "Vazia" });
     await createTask(OWNER, { title: "aberta da vazia", listId: empty.id });
     expect(await deleteCompletedInList(OWNER, empty.id)).toBe(0);
+  });
+});
+
+// #176: prioridade das tarefas.
+describe("prioridade", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values({ id: OWNER, name: "Dono", email: "dono@exemplo.com" });
+  });
+
+  const DAY = "2026-12-10";
+
+  async function add(
+    title: string,
+    priority?: "high" | "medium" | "low",
+    extra: { dueDate?: string | null; dueTime?: string } = {},
+  ) {
+    return createTask(OWNER, { title, priority, dueDate: DAY, ...extra });
+  }
+
+  async function openTitles() {
+    return titles(await listTasks(OWNER, { status: "open" }));
+  }
+
+  it("CA2: sem prioridade a tarefa nasce média; com ela, grava a enviada", async () => {
+    expect((await add("padrão")).priority).toBe("medium");
+    expect((await add("alta", "high")).priority).toBe("high");
+  });
+
+  it("CA3: a edição sem prioridade a mantém; com ela, grava e renova updatedAt", async () => {
+    const created = await add("Ler", "high");
+
+    const moved = await updateTask(OWNER, created.id, {
+      dueDate: "2026-12-11",
+    });
+    expect(moved?.priority).toBe("high");
+
+    const before = await backdate(created.id);
+    const updated = await updateTask(OWNER, created.id, { priority: "low" });
+    expect(updated?.priority).toBe("low");
+    expect(updated!.updatedAt.getTime()).toBeGreaterThan(before.getTime());
+  });
+
+  it("CA6: ordena as abertas por vencimento, prioridade e posição", async () => {
+    await add("baixa", "low");
+    await add("média", "medium");
+    await add("alta", "high");
+    await add("alta 2", "high");
+    await add("alta de amanhã", "high", { dueDate: "2026-12-11" });
+    await add("sem data baixa", "low", { dueDate: null });
+    await add("sem data alta", "high", { dueDate: null });
+
+    expect(await openTitles()).toEqual([
+      "alta",
+      "alta 2",
+      "média",
+      "baixa",
+      "alta de amanhã",
+      "sem data alta",
+      "sem data baixa",
+    ]);
+    expect(
+      titles(await listTasks(OWNER, { status: "open", inbox: true })),
+    ).toEqual(["sem data alta", "sem data baixa"]);
+  });
+
+  it("CA6: as concluídas continuam pela conclusão mais recente", async () => {
+    const high = await add("alta", "high");
+    const low = await add("baixa", "low");
+    await completeTask(OWNER, high.id);
+    await getDb()
+      .update(task)
+      .set({ completedAt: sql`now() - interval '1 hour'` })
+      .where(eq(task.id, high.id));
+    await completeTask(OWNER, low.id);
+
+    expect(titles(await listTasks(OWNER, { status: "completed" }))).toEqual([
+      "baixa",
+      "alta",
+    ]);
+  });
+
+  it("CA7: a busca, a agenda e as atrasadas da agenda ignoram a prioridade", async () => {
+    await add("item baixa", "low");
+    await add("item média", "medium");
+    await add("item alta", "high");
+    const manual = ["item baixa", "item média", "item alta"];
+
+    expect(titles((await searchTasks(OWNER, "item")).open)).toEqual(manual);
+    expect(titles(await listTasksInRange(OWNER, DAY, DAY))).toEqual(manual);
+    expect(titles(await listOverdueTasks(OWNER, "2026-12-20"))).toEqual(manual);
+  });
+
+  it("CA9: a reordenação recusa um alvo de outra prioridade, sem gravar nada", async () => {
+    const first = await add("média 1");
+    const high = await add("alta", "high");
+    const second = await add("média 2");
+    const positions = async () =>
+      Promise.all(
+        [first, high, second].map(
+          async (item) => (await rawTask(item.id)).position,
+        ),
+      );
+
+    expect(
+      await reorderTask(OWNER, {
+        id: second.id,
+        targetId: high.id,
+        placement: "before",
+      }),
+    ).toBe(false);
+    expect(await positions()).toEqual([0, 1, 2]);
+
+    expect(
+      await reorderTask(OWNER, {
+        id: second.id,
+        targetId: first.id,
+        placement: "before",
+      }),
+    ).toBe(true);
+    expect(await positions()).toEqual([1, 2, 0]);
+  });
+
+  it("CA10: mudar a prioridade leva ao fim do grupo; repetir a mesma não move", async () => {
+    const first = await add("primeira");
+    await add("segunda");
+
+    await updateTask(OWNER, first.id, { priority: "medium" });
+    expect((await rawTask(first.id)).position).toBe(0);
+
+    await updateTask(OWNER, first.id, { priority: "high" });
+    expect((await rawTask(first.id)).position).toBe(2);
+  });
+
+  it("CA11: depois de ordenar por hora, a prioridade continua na frente", async () => {
+    await add("média 08:00", "medium", { dueTime: "08:00" });
+    await add("alta sem hora", "high");
+
+    await sortTasksByDueTime(OWNER);
+
+    expect(await openTitles()).toEqual(["alta sem hora", "média 08:00"]);
+  });
+
+  it("CA12 e CA13: a próxima da série e a API levam a prioridade", async () => {
+    // A partir de hoje, porque as ocorrências virtuais são só as futuras.
+    const today = todayInSaoPaulo();
+    const weekly = await createTask(OWNER, {
+      title: "Regar",
+      priority: "high",
+      dueDate: today,
+      repeat: "weekly",
+    });
+
+    const listed = await listTasksForApi(OWNER, null, {
+      from: today,
+      to: addDays(today, 21),
+    });
+    expect(listed.length).toBeGreaterThan(1);
+    expect(listed.every((item) => item.priority === "high")).toBe(true);
+
+    const result = await completeTaskForApi(OWNER, weekly.id, null, today);
+    expect(result?.data.priority).toBe("high");
+    expect(result?.next?.priority).toBe("high");
   });
 });
