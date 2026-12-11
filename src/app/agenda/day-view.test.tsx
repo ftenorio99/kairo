@@ -420,3 +420,83 @@ describe("DayView", () => {
     });
   });
 });
+
+// #158: "N concluídas hoje" ao lado do progresso.
+describe("DayView com as concluídas hoje", () => {
+  function withProgress(completed: number, total: number) {
+    return {
+      date: TODAY,
+      items: [],
+      progress: { completed, total },
+    };
+  }
+
+  // Textos da linha do progresso, na ordem: progresso, separador, contador.
+  function progressLine(anchor: string) {
+    const line = screen.getByText(anchor).parentElement!;
+    return Array.from(line.children).map((child) => child.textContent);
+  }
+
+  // CA6
+  it("mostra '1 concluída hoje' no singular", () => {
+    render(
+      <DayView
+        agenda={agenda({ day: withProgress(1, 2), completedToday: 1 })}
+      />,
+    );
+
+    expect(screen.getByText("1 concluída hoje")).toBeInTheDocument();
+    expect(progressLine("1 concluída hoje")).toEqual([
+      "1 de 2 tarefas concluídas",
+      "·",
+      "1 concluída hoje",
+    ]);
+  });
+
+  // CA6
+  it("mostra '3 concluídas hoje' na mesma linha do progresso", () => {
+    render(
+      <DayView
+        agenda={agenda({ day: withProgress(2, 3), completedToday: 3 })}
+      />,
+    );
+
+    const counter = screen.getByText("3 concluídas hoje");
+    expect(counter).toHaveClass(
+      "text-sm text-muted-foreground font-mono tabular-nums",
+    );
+    expect(progressLine("3 concluídas hoje")).toEqual([
+      "2 de 3 tarefas concluídas",
+      "·",
+      "3 concluídas hoje",
+    ]);
+  });
+
+  // CA7
+  it("num dia sem tarefas com vencimento, mostra só o contador, sem o separador", () => {
+    render(
+      <DayView
+        agenda={agenda({ day: withProgress(0, 0), completedToday: 2 })}
+      />,
+    );
+
+    expect(progressLine("2 concluídas hoje")).toEqual(["2 concluídas hoje"]);
+    expect(screen.queryByText(/tarefas? concluídas?$/)).not.toBeInTheDocument();
+    expect(screen.queryByText("·")).not.toBeInTheDocument();
+  });
+
+  // CA8
+  it("com 0 concluídas hoje, mostra só o progresso, sem o contador e sem o separador", () => {
+    render(
+      <DayView
+        agenda={agenda({ day: withProgress(1, 3), completedToday: 0 })}
+      />,
+    );
+
+    expect(progressLine("1 de 3 tarefas concluídas")).toEqual([
+      "1 de 3 tarefas concluídas",
+    ]);
+    expect(screen.queryByText(/hoje$/)).not.toBeInTheDocument();
+    expect(screen.queryByText("·")).not.toBeInTheDocument();
+  });
+});

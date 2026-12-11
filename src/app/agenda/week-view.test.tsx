@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { buildDays } from "@/lib/agenda/build";
 import type { WeekAgenda } from "@/lib/agenda/types";
 
-import { someEvent } from "./fixtures";
+import { someEvent, someTask } from "./fixtures";
 import { WeekView } from "./week-view";
 
 vi.mock("@/app/actions/tasks", () => ({
@@ -196,5 +196,39 @@ describe("WeekView com a duração", () => {
     ).toHaveTextContent("até as 02:00 · Duração: 4h");
     expect(thursday.querySelector('[data-slot="duration"]')).toBeNull();
     expect(within(thursday).getByText("Dia inteiro")).toBeInTheDocument();
+  });
+});
+
+// #158, CA9: o contador de concluídas hoje fica só na visão do dia.
+describe("WeekView sem as concluídas hoje", () => {
+  it("mostra o progresso do dia, mas não o contador de concluídas hoje", () => {
+    const start = "2026-11-09";
+    render(
+      <WeekView
+        agenda={{
+          today: TODAY,
+          start,
+          days: buildDays(
+            start,
+            "2026-11-15",
+            [],
+            [
+              someTask({
+                id: "done",
+                title: "Feita",
+                completedAt: new Date("2026-11-10T15:00:00Z"),
+              }),
+              someTask({ id: "open", title: "Aberta" }),
+            ],
+          ),
+        }}
+      />,
+    );
+
+    const tuesday = screen.getByRole("region", { name: "ter., 10 de nov." });
+    expect(
+      within(tuesday).getByText("1 de 2 tarefas concluídas"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/concluídas? hoje/)).not.toBeInTheDocument();
   });
 });
