@@ -161,3 +161,10 @@ export async function listTasks(
     data: await service.listTasks(session.user.id, parsed.data),
   };
 }
+
+// Número ao lado de "Tarefas" no menu (#140): as tarefas abertas da caixa de entrada.
+// É uma leitura, então não chama refresh().
+export async function getInboxCount(): Promise<number> {
+  const session = await requireSession();
+  return service.countInboxTasks(session.user.id);
+}

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppNav } from "./app-nav";
-import { isActive } from "./app-nav-items";
+import { formatNavCount, isActive } from "./app-nav-items";
 
 vi.mock("next/navigation", () => ({
   usePathname: vi.fn(),
@@ -24,9 +24,9 @@ const LINKS = [
   ["Ajustes", "/ajustes"],
 ] as const;
 
-function renderAt(pathname: string) {
+function renderAt(pathname: string, inboxCount?: number) {
   vi.mocked(usePathname).mockReturnValue(pathname);
-  render(<AppNav />);
+  render(<AppNav inboxCount={inboxCount} />);
   return screen.getByRole("navigation", { name: "Principal" });
 }
 
@@ -69,6 +69,116 @@ describe("AppNav", () => {
       }
     },
   );
+});
+
+// #140: o número da caixa de entrada ao lado de "Tarefas".
+describe("contador da caixa de entrada", () => {
+  beforeEach(() => vi.mocked(usePathname).mockReset());
+
+  const OTHER_LINKS = LINKS.filter(([name]) => name !== "Tarefas");
+
+  function visibleCounts(link: HTMLElement) {
+    return Array.from(link.querySelectorAll(".font-mono"));
+  }
+
+  // CA2.
+  it.each([
+    [3, "3"],
+    [1, "1"],
+  ])(
+    "com %i, mostra o número em font-mono e o nome acessível diz o que conta",
+    (count, shown) => {
+      const nav = renderAt("/", count);
+      const link = within(nav).getByRole("link", {
+        name: `Tarefas, ${count} na caixa de entrada`,
+      });
+
+      expect(link).toHaveAttribute("href", "/tarefas");
+      // Um no selo do celular e outro no fim da linha do computador.
+      const numbers = visibleCounts(link);
+      expect(numbers).toHaveLength(2);
+      for (const number of numbers) {
+        expect(number).toHaveTextContent(shown);
+        expect(number).toHaveClass("font-mono", "tabular-nums");
+        expect(number).toHaveAttribute("aria-hidden", "true");
+      }
+      expect(numbers[0]).toHaveClass("absolute", "md:hidden");
+      expect(numbers[1]).toHaveClass("hidden", "md:inline", "ml-auto");
+      expect(within(link).getByText(/na caixa de entrada/)).toHaveClass(
+        "sr-only",
+      );
+      // Os outros seis links não mudam (o nome por string já é exato).
+      for (const [name, href] of OTHER_LINKS) {
+        expect(within(nav).getByRole("link", { name })).toHaveAttribute(
+          "href",
+          href,
+        );
+      }
+    },
+  );
+
+  // CA3.
+  it.each([[0], [undefined]])(
+    "com %s, não mostra número nem texto extra",
+    (count) => {
+      const nav = renderAt("/", count);
+      const link = within(nav).getByRole("link", { name: "Tarefas" });
+
+      expect(link).toHaveAttribute("href", "/tarefas");
+      expect(link).toHaveTextContent(/^Tarefas$/);
+      expect(visibleCounts(link)).toHaveLength(0);
+      expect(within(nav).queryByText(/na caixa de entrada/)).toBeNull();
+      expect(
+        within(nav)
+          .getAllByRole("link")
+          .map((item) => item.textContent),
+      ).toEqual(LINKS.map(([name]) => name));
+    },
+  );
+
+  // CA4.
+  it.each([
+    [1, "1"],
+    [99, "99"],
+    [100, "99+"],
+    [120, "99+"],
+  ])(
+    "com %i, mostra %s e o nome acessível tem o número exato",
+    (count, shown) => {
+      const nav = renderAt("/", count);
+      const link = within(nav).getByRole("link", {
+        name: `Tarefas, ${count} na caixa de entrada`,
+      });
+
+      for (const number of visibleCounts(link)) {
+        expect(number.textContent).toBe(shown);
+      }
+    },
+  );
+
+  // CA5: o item ativo mantém as cores de --nav-active com o número.
+  it("o item ativo com número mantém as cores de --nav-active", () => {
+    const nav = renderAt("/tarefas", 5);
+    const link = within(nav).getByRole("link", {
+      name: "Tarefas, 5 na caixa de entrada",
+    });
+
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(link).toHaveClass("bg-nav-active", "text-nav-active-foreground");
+  });
+});
+
+describe("formatNavCount", () => {
+  it.each([
+    [0, null],
+    [-1, null],
+    [1, "1"],
+    [99, "99"],
+    [100, "99+"],
+    [1234, "99+"],
+  ])("%i vira %s", (count, expected) => {
+    expect(formatNavCount(count)).toBe(expected);
+  });
 });
 
 // O usePathname não traz a query string: "/?dia=…" chega como "/" e

@@ -13,6 +13,7 @@ import {
   completeTask,
   completeTaskForApi,
   completeTaskWithNext,
+  countInboxTasks,
   createTask,
   deleteCompletedInList,
   deleteTask,
@@ -526,6 +527,52 @@ describe("serviço de tarefas", () => {
       expect(
         titles(await listTasks(OWNER, { status: "open", listId: null })),
       ).toEqual(["sem lista com data", "solta"]);
+    });
+
+    // #140, CA1: o número do menu.
+    it("countInboxTasks conta só as abertas, sem lista e sem data, do usuário", async () => {
+      expect(await countInboxTasks(OWNER)).toBe(0);
+
+      const casa = await createList(OWNER, { name: "Casa" });
+      await createTask(OWNER, { title: "solta 1" });
+      await createTask(OWNER, { title: "solta 2" });
+      await createTask(OWNER, { title: "com data", dueDate: "2026-11-20" });
+      await createTask(OWNER, { title: "com lista", listId: casa.id });
+      const done = await createTask(OWNER, { title: "concluída" });
+      await completeTask(OWNER, done.id);
+      const gone = await createTask(OWNER, { title: "excluída" });
+      await deleteTask(OWNER, gone.id);
+      await createTask(OTHER, { title: "de outro usuário" });
+
+      expect(await countInboxTasks(OWNER)).toBe(2);
+      expect(await countInboxTasks(OTHER)).toBe(1);
+    });
+
+    it("countInboxTasks acompanha a tarefa que entra e sai da caixa de entrada", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const item = await createTask(OWNER, { title: "solta" });
+      const listed = await createTask(OWNER, {
+        title: "na lista",
+        listId: casa.id,
+      });
+      expect(await countInboxTasks(OWNER)).toBe(1);
+
+      await updateTask(OWNER, item.id, { dueDate: "2026-11-20" });
+      expect(await countInboxTasks(OWNER)).toBe(0);
+
+      await updateTask(OWNER, item.id, { dueDate: null });
+      expect(await countInboxTasks(OWNER)).toBe(1);
+
+      await completeTask(OWNER, item.id);
+      expect(await countInboxTasks(OWNER)).toBe(0);
+
+      await reopenTask(OWNER, item.id);
+      expect(await countInboxTasks(OWNER)).toBe(1);
+
+      // Excluir a lista devolve à caixa de entrada as tarefas dela sem data.
+      await deleteList(OWNER, casa.id);
+      expect((await getTask(OWNER, listed.id))?.listId).toBeNull();
+      expect(await countInboxTasks(OWNER)).toBe(2);
     });
   });
 

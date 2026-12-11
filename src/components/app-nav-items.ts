@@ -29,6 +29,13 @@ export const NAV_ITEMS: ReadonlyArray<{
   { label: "Ajustes", href: "/ajustes", icon: Settings },
 ];
 
+// Texto visível do contador de um item (#140): nada com zero, o número exato até 99 e
+// "99+" acima, para caber no selo da barra do celular.
+export function formatNavCount(count: number): string | null {
+  if (count <= 0) return null;
+  return count > 99 ? "99+" : String(count);
+}
+
 // "/" só é ativo na própria raiz; os outros também nas sub-rotas ("/eventos/x").
 export function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
