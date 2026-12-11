@@ -15,7 +15,7 @@ import { REORDER_ERROR, SORT_ERROR } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
 
 import { ClearCompleted } from "./clear-completed";
-import { INBOX_PARAM, ListFilter } from "./list-filter";
+import { INBOX_PARAM, ListFilter, OVERDUE_PARAM } from "./list-filter";
 import { ListManager } from "./list-manager";
 import { groupKey, groupSizes, moveWithinGroup } from "./reorder";
 import { TaskForm } from "./task-form";
@@ -50,13 +50,15 @@ type TaskListProps = {
   lists?: List[];
   // Pendentes por id de lista, para o filtro (#147).
   listCounts?: Record<string, number>;
-  // undefined: "Todas"; null: "Sem lista"; um id: aquela lista.
+  // undefined: "Todas"; null: "Sem lista"; OVERDUE_PARAM: "Atrasadas"; um id: aquela lista.
   activeListId?: string | null;
   // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
   allDayTime?: string | null;
 };
 
-// As listas chegam na ordem da listTasks (#10), já filtradas pela lista ativa; aqui só se mostram.
+// As listas chegam na ordem da listTasks (#10), já filtradas pela lista ativa. Só o filtro
+// "Atrasadas" (#166) é aplicado aqui: ficam as abertas com data anterior a `today`, e as
+// concluídas não aparecem.
 export function TaskList({
   open,
   completed,
@@ -69,7 +71,12 @@ export function TaskList({
 }: TaskListProps) {
   // Ordem manual (SPEC-125): a lista já aparece na ordem nova enquanto o servidor salva;
   // se o salvamento falhar, a transição termina e a ordem recebida volta sozinha.
-  const [shownOpen, showOpen] = useOptimistic(open);
+  const overdueOnly = activeListId === OVERDUE_PARAM;
+  const [shownOpen, showOpen] = useOptimistic(
+    overdueOnly
+      ? open.filter((task) => task.dueDate !== null && task.dueDate < today)
+      : open,
+  );
   const [orderError, setOrderError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   // Recria a lista quando o arrasto termina fora dela, desfazendo a ordem que o dnd-kit
@@ -142,8 +149,11 @@ export function TaskList({
         <NewTask
           key={activeListId ?? String(activeListId)}
           lists={lists}
+          // "Caixa de entrada" e "Atrasadas" não são listas: a tarefa nasce sem lista.
           defaultListId={
-            activeListId === INBOX_PARAM ? null : (activeListId ?? null)
+            activeListId === INBOX_PARAM || overdueOnly
+              ? null
+              : (activeListId ?? null)
           }
           allDayTime={allDayTime}
         />
@@ -181,11 +191,13 @@ export function TaskList({
             </ul>
           </DragDropProvider>
         ) : (
-          <p className="text-muted-foreground">Nenhuma tarefa aberta.</p>
+          <p className="text-muted-foreground">
+            {overdueOnly ? "Nenhuma tarefa atrasada" : "Nenhuma tarefa aberta."}
+          </p>
         )}
       </section>
 
-      {completed.length > 0 && (
+      {!overdueOnly && completed.length > 0 && (
         <div className="space-y-2">
           {/* Fora do <summary>, para clicar não abrir nem fechar a seção (#141). Só com
               uma lista específica no filtro. */}

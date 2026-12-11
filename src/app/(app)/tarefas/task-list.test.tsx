@@ -789,3 +789,69 @@ describe("TaskList e limpar concluídas", () => {
     },
   );
 });
+
+// #166: filtro "Atrasadas".
+describe('TaskList com o filtro "Atrasadas"', () => {
+  function dated(
+    id: string,
+    title: string,
+    dueDate: string | null,
+    dueTime: string | null = null,
+  ): Task {
+    return { ...task(id, title), dueDate, dueTime };
+  }
+
+  function renderOverdue(open: Task[], completed: Task[] = []) {
+    return render(
+      <TaskList
+        open={open}
+        completed={completed}
+        today={TODAY}
+        nowTime="12:00"
+        activeListId="atrasadas"
+      />,
+    );
+  }
+
+  function openSection() {
+    return screen.getByRole("region", { name: "Tarefas abertas" });
+  }
+
+  it("mostra só as abertas com data anterior a hoje", () => {
+    renderOverdue([
+      dated("a", "Do ano passado", "2025-12-31"),
+      dated("b", "De ontem", "2026-10-29"),
+      // Hoje não é data anterior a hoje, mesmo com a hora já passada.
+      dated("c", "De hoje cedo", TODAY, "08:00"),
+      dated("d", "De amanhã", "2026-10-31"),
+      dated("e", "Sem data", null),
+    ]);
+
+    const items = within(openSection()).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Do ano passado"),
+      expect.stringContaining("De ontem"),
+    ]);
+  });
+
+  it("não mostra as concluídas", () => {
+    renderOverdue(
+      [dated("a", "De ontem", "2026-10-29")],
+      [{ ...task("z", "Feita", true), dueDate: "2026-10-29" }],
+    );
+
+    expect(screen.queryByText("Feita")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Concluídas/)).not.toBeInTheDocument();
+  });
+
+  it('sem atrasadas, mostra "Nenhuma tarefa atrasada"', () => {
+    renderOverdue([dated("d", "De amanhã", "2026-10-31")]);
+
+    expect(
+      within(openSection()).getByText("Nenhuma tarefa atrasada"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Nenhuma tarefa aberta."),
+    ).not.toBeInTheDocument();
+  });
+});

@@ -521,3 +521,29 @@ test.describe("ordenar por data e hora", () => {
       .toEqual([t15, t08]);
   });
 });
+
+// #166: o filtro "Atrasadas". O banco é dividido entre os testes, então o teste olha só as
+// tarefas que criou; a mensagem de filtro vazio é coberta pelo teste de componente.
+test('o filtro "Atrasadas" mostra só as abertas com data anterior a hoje', async ({
+  page,
+}) => {
+  const late = uniqueTitle("Atrasada");
+  const current = uniqueTitle("De hoje");
+  const undated = uniqueTitle("Sem data");
+  const today = todayInSaoPaulo();
+
+  await createTask(page, { title: late, dueDate: addDays(today, -1) });
+  await createTask(page, { title: current, dueDate: today });
+  await createTask(page, { title: undated });
+
+  await listFilterLink(page, "Atrasadas").click();
+  await expect(page).toHaveURL(/\?lista=atrasadas$/);
+  await expect(openTask(page, late)).toBeVisible();
+  await expect(openTasks(page).getByText(current)).toHaveCount(0);
+  await expect(openTasks(page).getByText(undated)).toHaveCount(0);
+
+  // Concluída, sai do filtro.
+  await page.getByRole("checkbox", { name: `Concluir ${late}` }).click();
+  await expect(openTask(page, late)).toHaveCount(0);
+  await expect(completedSection(page)).toHaveCount(0);
+});
