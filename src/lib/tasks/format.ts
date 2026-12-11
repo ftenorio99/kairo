@@ -32,18 +32,26 @@ export function formatDue(
 
 export type DueStatus = "overdue" | "today" | "upcoming";
 
-// Situação do vencimento de uma tarefa (SPEC-92). Compara só a data, como as atrasadas da
-// agenda (`listOverdueTasks`): uma tarefa de hoje com a hora já passada continua "today".
-// Concluída não tem urgência, e sem data não há o que mostrar.
+// "Agora" em America/Sao_Paulo: a data ("AAAA-MM-DD") e a hora ("HH:MM", 24 h).
+export type SaoPauloNow = { date: string; time: string };
+
+// Situação do vencimento de uma tarefa (SPEC-92; #150). Vencida se a data já passou ou, no
+// dia de hoje, se a hora é anterior ao minuto de agora (09:30 vence às 09:31). Uma tarefa de
+// hoje sem hora continua "today" e só vence no dia seguinte; isso substitui o CA8 da SPEC-92,
+// em que a de hoje com a hora já passada continuava "today". As horas "HH:MM" se comparam
+// como texto. Concluída não tem urgência, e sem data não há o que mostrar.
 export function dueStatus(
   dueDate: string | null,
-  today: string,
+  dueTime: string | null,
+  now: SaoPauloNow,
   completed: boolean,
 ): DueStatus | null {
   if (!dueDate) return null;
   if (completed) return "upcoming";
-  if (dueDate < today) return "overdue";
-  if (dueDate === today) return "today";
+  if (dueDate < now.date) return "overdue";
+  if (dueDate === now.date) {
+    return dueTime !== null && dueTime < now.time ? "overdue" : "today";
+  }
   return "upcoming";
 }
 
@@ -52,4 +60,26 @@ export function todayInSaoPaulo(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
   }).format(now);
+}
+
+const saoPauloParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+// Data e hora de agora em America/Sao_Paulo, tiradas do mesmo instante, para a data e a hora
+// não discordarem na virada do dia (#150, CA5).
+export function nowInSaoPaulo(now: Date = new Date()): SaoPauloNow {
+  const parts = Object.fromEntries(
+    saoPauloParts.formatToParts(now).map((part) => [part.type, part.value]),
+  );
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+  };
 }
