@@ -21,12 +21,16 @@ describe("csvField", () => {
   });
 
   // SPEC-185, CA7.
-  it.each(["=SOMA(A1)", "+55", "-x", "@cmd", "\tx", "\rx"])(
-    "prefixa o apóstrofo em %j",
-    (input) => {
-      expect(csvField(input, safe).replace(/^"|"$/g, "")).toMatch(/^'/);
-    },
-  );
+  it.each([
+    ["=SOMA(A1)", "'=SOMA(A1)"],
+    ["+55", "'+55"],
+    ["-x", "'-x"],
+    ["@cmd", "'@cmd"],
+    ["\tx", "'\tx"],
+    ["\rx", `"'\rx"`],
+  ])("prefixa o apóstrofo em %j", (input, expected) => {
+    expect(csvField(input, safe)).toBe(expected);
+  });
 
   it("neutraliza antes de escapar", () => {
     expect(csvField("=1,2", safe)).toBe(`"'=1,2"`);
@@ -69,6 +73,31 @@ describe("toTasksCsv", () => {
       "﻿titulo,descricao,lista,vencimento,concluida\r\n" +
         'Pagar a luz,"Linha 1\nLinha 2",Casa,2026-11-10,sim\r\n' +
         "'=cmd,,,,não\r\n",
+    );
+  });
+
+  // SPEC-185, CA7: a neutralização vale para titulo, descricao e lista.
+  it("neutraliza fórmula em titulo, descricao e lista", () => {
+    const csv = toTasksCsv([
+      {
+        title: "-a",
+        description: "+1",
+        listName: "@x",
+        dueDate: null,
+        completed: false,
+      },
+      {
+        title: "b",
+        description: "=a,b",
+        listName: "=y",
+        dueDate: null,
+        completed: false,
+      },
+    ]);
+    expect(csv).toBe(
+      "﻿titulo,descricao,lista,vencimento,concluida\r\n" +
+        "'-a,'+1,'@x,,não\r\n" +
+        `b,"'=a,b",'=y,,não\r\n`,
     );
   });
 });

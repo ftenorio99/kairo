@@ -4,7 +4,12 @@ import { getDb } from "@/db";
 import { user } from "@/db/schema";
 import { createApiToken, revokeApiToken } from "@/lib/api-tokens/service";
 import { createList, deleteList } from "@/lib/lists/service";
-import { completeTask, createTask, deleteTask } from "@/lib/tasks/service";
+import {
+  completeTask,
+  createTask,
+  deleteTask,
+  updateTask,
+} from "@/lib/tasks/service";
 import { resetAuthTables } from "@/test/db";
 
 import { GET } from "./route";
@@ -64,7 +69,7 @@ describe("GET /api/v1/tarefas/exportar", () => {
   // CA2, CA3 e CA4.
   it("exporta as tarefas ativas do dono, na ordem da API, com os valores formatados", async () => {
     const list = await createList(OWNER, { name: "Casa" });
-    await createTask(OWNER, {
+    const pay = await createTask(OWNER, {
       title: "Pagar a luz",
       description: "Vence dia 10",
       dueDate: "2026-11-10",
@@ -81,15 +86,17 @@ describe("GET /api/v1/tarefas/exportar", () => {
       dueDate: "2026-11-12",
       repeat: "daily",
     });
+    // Mexer na primeira tarefa a leva para o fim: a ordem é updated_at, não created_at.
+    await updateTask(OWNER, pay.id, { description: "Vence dia 10" });
 
     const text = await readCsv(await get("", token));
 
     expect(text).toBe(
       "﻿" +
         HEADER +
-        "Pagar a luz,Vence dia 10,Casa,2026-11-10,não\r\n" +
         "Feita,,,,sim\r\n" +
-        "Série,,,2026-11-12,não\r\n",
+        "Série,,,2026-11-12,não\r\n" +
+        "Pagar a luz,Vence dia 10,Casa,2026-11-10,não\r\n",
     );
   });
 
