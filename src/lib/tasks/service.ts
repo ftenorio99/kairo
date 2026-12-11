@@ -17,6 +17,7 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import { task, taskList } from "@/db/schema";
+import { addDays } from "@/lib/agenda/dates";
 import type { DateRange } from "@/lib/api/params";
 import type { ApiTask, ApiTaskOccurrence } from "@/lib/api/types";
 import { nextRepeatDate, repeatDatesBetween } from "@/lib/events/recurrence";
@@ -256,13 +257,14 @@ export async function countOpenTasksByList(
   return counts;
 }
 
-// Quantas tarefas não excluídas do usuário foram concluídas no dia `date` ("AAAA-MM-DD")
-// em America/Sao_Paulo, qualquer que seja o vencimento: o "N concluídas hoje" da visão do
-// dia (#158). O intervalo vai da 00:00 do dia até antes da 00:00 do dia seguinte, com o
+// Quantas tarefas não excluídas do usuário foram concluídas de `startDate` (inclusive) até
+// `endDate` (exclusive), datas "AAAA-MM-DD" em America/Sao_Paulo, qualquer que seja o
+// vencimento. O intervalo vai da 00:00 de `startDate` até antes da 00:00 de `endDate`, com o
 // fuso calculado pelo Postgres, como em monthlySpend; a coluna fica comparável direto.
-export async function countTasksCompletedOn(
+export async function countTasksCompletedBetween(
   userId: string,
-  date: string,
+  startDate: string,
+  endDate: string,
 ): Promise<number> {
   const [row] = await getDb()
     .select({ total: count() })
@@ -271,11 +273,19 @@ export async function countTasksCompletedOn(
       and(
         eq(task.userId, userId),
         isNull(task.deletedAt),
-        sql`${task.completedAt} >= (${date}::date::timestamp at time zone 'America/Sao_Paulo')`,
-        sql`${task.completedAt} < ((${date}::date + 1)::timestamp at time zone 'America/Sao_Paulo')`,
+        sql`${task.completedAt} >= (${startDate}::date::timestamp at time zone 'America/Sao_Paulo')`,
+        sql`${task.completedAt} < (${endDate}::date::timestamp at time zone 'America/Sao_Paulo')`,
       ),
     );
   return row.total;
+}
+
+// As concluídas no dia `date`: o "N concluídas hoje" da visão do dia (#158).
+export async function countTasksCompletedOn(
+  userId: string,
+  date: string,
+): Promise<number> {
+  return countTasksCompletedBetween(userId, date, addDays(date, 1));
 }
 
 // Prioridade como número, para ordenar: alta antes de média, média antes de baixa.

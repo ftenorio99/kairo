@@ -35,6 +35,9 @@ export type DayAgenda = {
   // Tarefas concluídas hoje, pela data da conclusão e com qualquer vencimento (#158).
   // 0 quando o dia não é hoje.
   completedToday: number;
+  // Tarefas concluídas na semana de hoje (segunda a domingo), pela data da conclusão (#187).
+  // 0 quando o dia não é hoje; a tela só mostra o texto em hoje.
+  completedThisWeek: number;
 };
 
 export type MonthAgenda = {

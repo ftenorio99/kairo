@@ -47,6 +47,17 @@ export function Progress({ progress }: { progress: AgendaDay["progress"] }) {
   );
 }
 
+// "7 concluídas nesta semana" ou "Nenhuma concluída nesta semana", só em hoje (#187).
+export function CompletedThisWeek({ count }: { count: number }) {
+  return (
+    <p className="text-sm text-muted-foreground font-mono tabular-nums">
+      {count === 0
+        ? "Nenhuma concluída nesta semana"
+        : `${count} ${count === 1 ? "concluída" : "concluídas"} nesta semana`}
+    </p>
+  );
+}
+
 // "3 concluídas hoje", só na visão do dia de hoje (#158); com 0, nada. Fica fora do
 // Progress porque ele some num dia sem tarefas com vencimento e também serve à semana.
 export function CompletedToday({ count }: { count: number }) {
