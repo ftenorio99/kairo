@@ -153,6 +153,7 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 - **Neutro** (ex.: nome da lista): fundo `--muted`, texto `--foreground`.
 - **Data urgente** (hoje ou atrasada): texto `--warning`, contorno da mesma cor.
 - **Selecionado:** fundo `--nav-active`, texto `--nav-active-foreground`.
+- **Contador** (pendentes de uma lista no filtro de `/tarefas`, #147): o número depois do nome, em `font-mono`, `text-xs` e algarismos tabulares, na cor do próprio chip (neutro ou selecionado). Sem número com zero e "99+" acima de 99, como o contador do menu.
 
 ### Campos de texto
 
