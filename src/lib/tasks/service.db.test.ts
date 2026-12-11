@@ -1191,6 +1191,7 @@ describe("listTasksForApi com intervalo", () => {
         dueDate: addDays(today, days),
         dueTime: "08:00",
         listId: null,
+        priority: "medium",
         repeat: "weekly",
         repeatUntil: null,
         completedAt: null,
