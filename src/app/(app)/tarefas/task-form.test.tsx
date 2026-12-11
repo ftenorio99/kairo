@@ -260,8 +260,20 @@ describe("TaskForm na edição", () => {
 
 describe("TaskForm e listas", () => {
   const LISTS: TaskList[] = [
-    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
-    { id: "l2", name: "Compras", createdAt: new Date(), updatedAt: new Date() },
+    {
+      id: "l1",
+      name: "Casa",
+      archivedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    {
+      id: "l2",
+      name: "Compras",
+      archivedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
   ];
 
   beforeEach(() => {
@@ -333,6 +345,55 @@ describe("TaskForm e listas", () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({ id: "t1", listId: null }),
+      ),
+    );
+  });
+
+  // #182: a arquivada não é oferecida, mas quem já está nela não sai ao ser editado.
+  const WITH_ARCHIVED = [LISTS[0], { ...LISTS[1], archivedAt: new Date() }];
+
+  function listOptions() {
+    return within(screen.getByLabelText("Lista"))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+  }
+
+  it("não oferece a lista arquivada na criação", () => {
+    render(<TaskForm mode="create" lists={WITH_ARCHIVED} />);
+
+    click("Mais detalhes");
+
+    expect(listOptions()).toEqual(["Sem lista", "Casa"]);
+  });
+
+  it("não oferece a arquivada ao editar uma tarefa de outra lista", () => {
+    render(
+      <TaskForm
+        mode="edit"
+        task={{ ...TASK, listId: "l1" }}
+        lists={WITH_ARCHIVED}
+      />,
+    );
+
+    expect(listOptions()).toEqual(["Sem lista", "Casa"]);
+  });
+
+  it("editar uma tarefa de lista arquivada mantém a lista", async () => {
+    render(
+      <TaskForm
+        mode="edit"
+        task={{ ...TASK, listId: "l2" }}
+        lists={WITH_ARCHIVED}
+      />,
+    );
+
+    expect(screen.getByLabelText("Lista")).toHaveValue("l2");
+    expect(listOptions()).toEqual(["Sem lista", "Casa", "Compras (arquivada)"]);
+    click("Salvar");
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "t1", listId: "l2" }),
       ),
     );
   });

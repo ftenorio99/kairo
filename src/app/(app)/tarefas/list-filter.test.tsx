@@ -11,8 +11,20 @@ import {
 } from "./list-filter";
 
 const LISTS: TaskList[] = [
-  { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
-  { id: "l2", name: "Compras", createdAt: new Date(), updatedAt: new Date() },
+  {
+    id: "l1",
+    name: "Casa",
+    archivedAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: "l2",
+    name: "Compras",
+    archivedAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
 ];
 
 function links() {
@@ -84,12 +96,14 @@ describe("ListFilter", () => {
       {
         id: "l3",
         name: "Trabalho",
+        archivedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       },
       {
         id: "l4",
         name: "Estudos",
+        archivedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -204,5 +218,28 @@ describe("ListFilter", () => {
       ]);
       for (const link of links()) expect(link.children).toHaveLength(0);
     });
+  });
+});
+
+// #182
+describe("ListFilter e arquivadas", () => {
+  const lists: TaskList[] = [LISTS[0], { ...LISTS[1], archivedAt: new Date() }];
+
+  it("esconde a lista arquivada", () => {
+    render(<ListFilter lists={lists} />);
+
+    expect(screen.getByRole("link", { name: "Casa" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Compras" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra a arquivada quando ela é o filtro ativo", () => {
+    render(<ListFilter lists={lists} activeListId="l2" />);
+
+    expect(screen.getByRole("link", { name: "Compras" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 });

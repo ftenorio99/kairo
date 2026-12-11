@@ -310,7 +310,13 @@ describe("TaskItem", () => {
 
 describe("TaskItem e listas", () => {
   const LISTS: TaskList[] = [
-    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+    {
+      id: "l1",
+      name: "Casa",
+      archivedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
   ];
 
   it("mostra o nome da lista da tarefa", () => {

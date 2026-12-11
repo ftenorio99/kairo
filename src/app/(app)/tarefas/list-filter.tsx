@@ -40,7 +40,8 @@ function pendingLabel(name: string, count: number) {
 
 // Filtro por lista (F11): links que trocam ?lista=, para o filtro sobreviver ao recarregar.
 // Só as listas do usuário mostram quantas tarefas pendentes têm (#147); "Todas", "Caixa de
-// entrada", "Sem lista" e "Atrasadas" ficam sem número.
+// entrada", "Sem lista" e "Atrasadas" ficam sem número. Uma lista arquivada (#182) só
+// aparece enquanto é o filtro ativo (aberta pelo endereço).
 export function ListFilter({
   lists,
   activeListId,
@@ -56,12 +57,14 @@ export function ListFilter({
     { key: "inbox", label: "Caixa de entrada", listId: INBOX_PARAM, count: 0 },
     { key: "none", label: "Sem lista", listId: null, count: 0 },
     { key: "overdue", label: "Atrasadas", listId: OVERDUE_PARAM, count: 0 },
-    ...lists.map((list) => ({
-      key: list.id,
-      label: list.name,
-      listId: list.id,
-      count: counts[list.id] ?? 0,
-    })),
+    ...lists
+      .filter((list) => !list.archivedAt || list.id === activeListId)
+      .map((list) => ({
+        key: list.id,
+        label: list.name,
+        listId: list.id,
+        count: counts[list.id] ?? 0,
+      })),
   ];
 
   return (

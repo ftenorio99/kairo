@@ -7,11 +7,13 @@ import * as service from "@/lib/lists/service";
 import type { TaskList } from "@/lib/lists/types";
 
 import {
+  archiveList,
   countListTasks,
   createList,
   deleteList,
   listLists,
   renameList,
+  unarchiveList,
 } from "./lists";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
@@ -25,6 +27,7 @@ vi.mock("@/lib/lists/service", async (importOriginal) => {
     deleteList: vi.fn(),
     listLists: vi.fn(),
     countListTasks: vi.fn(),
+    setListArchived: vi.fn(),
   };
 });
 
@@ -37,6 +40,7 @@ const someSession = { user: { id: USER_ID }, session: { id: "s1" } } as Awaited<
 const someList: TaskList = {
   id: "l1",
   name: "Casa",
+  archivedAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -157,5 +161,46 @@ describe("actions de listas", () => {
     expect(await countListTasks("")).toEqual(NOT_FOUND);
     expect(service.deleteList).not.toHaveBeenCalled();
     expect(service.countListTasks).not.toHaveBeenCalled();
+  });
+});
+
+// #182
+describe.each([
+  ["archiveList", archiveList, true],
+  ["unarchiveList", unarchiveList, false],
+])("%s", (_name, action, archived) => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(requireSession).mockResolvedValue(someSession);
+    vi.mocked(service.setListArchived).mockResolvedValue(someList);
+  });
+
+  it("grava para o usuário da sessão e atualiza a tela", async () => {
+    await expect(action("l1")).resolves.toEqual({ ok: true, data: someList });
+
+    expect(service.setListArchived).toHaveBeenCalledWith(
+      USER_ID,
+      "l1",
+      archived,
+    );
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("sem sessão lança e não chama o serviço", async () => {
+    vi.mocked(requireSession).mockRejectedValue(new Error("Não autenticado"));
+
+    await expect(action("l1")).rejects.toThrow("Não autenticado");
+
+    expect(service.setListArchived).not.toHaveBeenCalled();
+  });
+
+  it("devolve não encontrada para id vazio ou lista de outro", async () => {
+    vi.mocked(service.setListArchived).mockResolvedValue(null);
+
+    await expect(action("")).resolves.toEqual(NOT_FOUND);
+    await expect(action("de-outro")).resolves.toEqual(NOT_FOUND);
+
+    expect(service.setListArchived).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

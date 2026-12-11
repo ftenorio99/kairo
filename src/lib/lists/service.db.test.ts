@@ -15,6 +15,7 @@ import {
   listLists,
   listListsForApi,
   renameList,
+  setListArchived,
 } from "./service";
 
 const OWNER = "user-owner";
@@ -298,5 +299,76 @@ describe("listListsForApi", () => {
 
     expect(await listListsForApi(OWNER, null)).toEqual([]);
     expect(await listListsForApi(OWNER, since)).toEqual([]);
+  });
+});
+
+// #182
+describe("arquivar listas", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  it("arquiva e desarquiva sem mexer nas tarefas da lista", async () => {
+    const casa = await createList(OWNER, { name: "Casa" });
+    const open = await createTask(OWNER, { title: "Aberta", listId: casa.id });
+    const done = await createTask(OWNER, { title: "Feita", listId: casa.id });
+    await completeTask(OWNER, done.id);
+    const before = [await rawTask(open.id), await rawTask(done.id)];
+
+    const archived = await setListArchived(OWNER, casa.id, true);
+
+    expect(archived?.archivedAt).toBeInstanceOf(Date);
+    expect([await rawTask(open.id), await rawTask(done.id)]).toEqual(before);
+
+    const restored = await setListArchived(OWNER, casa.id, false);
+
+    expect(restored?.archivedAt).toBeNull();
+    expect([await rawTask(open.id), await rawTask(done.id)]).toEqual(before);
+  });
+
+  it("continua na listagem, com archivedAt, e aparece no 'alterados desde'", async () => {
+    const casa = await createList(OWNER, { name: "Casa" });
+    const since = await backdateList(casa.id);
+
+    await setListArchived(OWNER, casa.id, true);
+
+    const [listed] = await listLists(OWNER);
+    expect(listed.archivedAt).toBeInstanceOf(Date);
+    const [changed] = await listListsForApi(OWNER, since);
+    expect(changed.archivedAt).toEqual(listed.archivedAt);
+  });
+
+  it("arquivar de novo mantém a data do primeiro arquivamento", async () => {
+    const casa = await createList(OWNER, { name: "Casa" });
+    const first = await setListArchived(OWNER, casa.id, true);
+
+    const second = await setListArchived(OWNER, casa.id, true);
+
+    expect(second?.archivedAt).toEqual(first?.archivedAt);
+  });
+
+  it("o nome de uma arquivada continua ocupado", async () => {
+    const casa = await createList(OWNER, { name: "Casa" });
+    await setListArchived(OWNER, casa.id, true);
+
+    await expect(createList(OWNER, { name: "casa" })).rejects.toThrow(
+      ListNameTakenError,
+    );
+  });
+
+  it("não arquiva lista de outro usuário nem excluída", async () => {
+    const casa = await createList(OWNER, { name: "Casa" });
+    const removed = await createList(OWNER, { name: "Excluída" });
+    await deleteList(OWNER, removed.id);
+
+    expect(await setListArchived(OTHER, casa.id, true)).toBeNull();
+    expect(await setListArchived(OWNER, removed.id, true)).toBeNull();
+    expect((await rawList(casa.id)).archivedAt).toBeNull();
   });
 });

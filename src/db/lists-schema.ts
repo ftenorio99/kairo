@@ -11,7 +11,8 @@ import { user } from "./auth-schema";
 
 // Listas de tarefas (F11), no padrão do ADR 0004: exclusão lógica por deleted_at e
 // updated_at renovado em toda escrita. O nome é único por usuário entre as listas não
-// excluídas, sem diferença de maiúsculas.
+// excluídas, sem diferença de maiúsculas. Uma lista arquivada (#182) continua valendo para o
+// nome único: assim desarquivar nunca esbarra num nome repetido.
 export const taskList = pgTable(
   "task_list",
   {
@@ -28,6 +29,8 @@ export const taskList = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    // Arquivada (#182): sai do filtro e da escolha de lista, e as tarefas continuam nela.
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [

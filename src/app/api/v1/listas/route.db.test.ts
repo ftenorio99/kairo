@@ -51,6 +51,7 @@ describe("GET /api/v1/listas", () => {
       {
         id: casa.id,
         name: "Casa",
+        archivedAt: null,
         createdAt: expect.stringMatching(ISO_UTC),
         updatedAt: expect.stringMatching(ISO_UTC),
         deletedAt: null,

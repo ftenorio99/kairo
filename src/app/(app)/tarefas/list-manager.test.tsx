@@ -2,10 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  archiveList,
   countListTasks,
   createList,
   deleteList,
   renameList,
+  unarchiveList,
 } from "@/app/actions/lists";
 import type { TaskList } from "@/lib/lists/types";
 
@@ -18,6 +20,8 @@ vi.mock("@/app/actions/lists", () => ({
   renameList: vi.fn(),
   deleteList: vi.fn(),
   countListTasks: vi.fn(),
+  archiveList: vi.fn(),
+  unarchiveList: vi.fn(),
 }));
 
 const create = vi.mocked(createList);
@@ -28,6 +32,7 @@ const count = vi.mocked(countListTasks);
 const CASA: TaskList = {
   id: "l1",
   name: "Casa",
+  archivedAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -221,6 +226,85 @@ describe("ListManager", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível salvar. Tente de novo.",
+    );
+  });
+});
+
+// #182
+describe("ListManager e arquivadas", () => {
+  const OLD: TaskList = {
+    ...CASA,
+    id: "l2",
+    name: "Antiga",
+    archivedAt: new Date(),
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(archiveList).mockResolvedValue({ ok: true, data: CASA });
+    vi.mocked(unarchiveList).mockResolvedValue({ ok: true, data: OLD });
+  });
+
+  function archivedSection() {
+    return screen.queryByRole("region", { name: "Arquivadas" });
+  }
+
+  it("separa as arquivadas numa seção própria", async () => {
+    render(<ListManager lists={[CASA, OLD]} />);
+    await openPanel();
+
+    expect(archivedSection()).toHaveTextContent("Antiga");
+    expect(archivedSection()).not.toHaveTextContent("Casa");
+  });
+
+  it("sem arquivadas, a seção não aparece", async () => {
+    render(<ListManager lists={[CASA]} />);
+    await openPanel();
+
+    expect(archivedSection()).not.toBeInTheDocument();
+  });
+
+  it("arquiva sem pedir confirmação e fica na tela se o filtro é outro", async () => {
+    render(<ListManager lists={[CASA]} />);
+    await openPanel();
+
+    click("Arquivar");
+
+    await waitFor(() => expect(archiveList).toHaveBeenCalledWith("l1"));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("arquivar a lista do filtro ativo volta para Todas", async () => {
+    render(<ListManager lists={[CASA]} activeListId="l1" />);
+    await openPanel();
+
+    click("Arquivar");
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/tarefas"));
+  });
+
+  it("desarquiva uma lista arquivada", async () => {
+    render(<ListManager lists={[OLD]} activeListId="l2" />);
+    await openPanel();
+
+    click("Desarquivar");
+
+    await waitFor(() => expect(unarchiveList).toHaveBeenCalledWith("l2"));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("mostra o erro quando arquivar falha", async () => {
+    vi.mocked(archiveList).mockResolvedValue({
+      ok: false,
+      errors: { id: ["Lista não encontrada."] },
+    });
+    render(<ListManager lists={[CASA]} />);
+    await openPanel();
+
+    click("Arquivar");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Lista não encontrada.",
     );
   });
 });

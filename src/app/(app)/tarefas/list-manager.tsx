@@ -1,14 +1,16 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 
 import {
+  archiveList,
   countListTasks,
   createList,
   deleteList,
   renameList,
+  unarchiveList,
 } from "@/app/actions/lists";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +24,7 @@ import { SAVE_ERROR } from "./task-form";
 
 type ListManagerProps = {
   lists: TaskList[];
-  // Lista do filtro ativo: se ela for excluída, a tela volta para "Todas".
+  // Lista do filtro ativo: se ela for excluída ou arquivada, a tela volta para "Todas".
   activeListId?: string | null;
 };
 
@@ -168,14 +170,28 @@ function ListRow({
     );
   }
 
-  function confirmDelete() {
-    run(
-      () => deleteList(list.id),
-      () => {
-        if (activeListId === list.id) router.push(listHref());
-      },
-    );
+  function leaveFilter() {
+    if (activeListId === list.id) router.push(listHref());
   }
+
+  function confirmDelete() {
+    run(() => deleteList(list.id), leaveFilter);
+  }
+
+  // Sem confirmação: arquivar não apaga nada e o "Desarquivar" desfaz.
+  function toggleArchived() {
+    if (list.archivedAt) {
+      run(
+        () => unarchiveList(list.id),
+        () => {},
+      );
+    } else {
+      run(() => archiveList(list.id), leaveFilter);
+    }
+  }
+
+  const archiveLabel = list.archivedAt ? "Desarquivar" : "Arquivar";
+  const ArchiveIcon = list.archivedAt ? ArchiveRestore : Archive;
 
   if (mode === "rename") {
     return (
@@ -259,6 +275,16 @@ function ListRow({
               <Button
                 variant="ghost"
                 size="icon-sm"
+                aria-label={archiveLabel}
+                title={archiveLabel}
+                onClick={toggleArchived}
+                disabled={isPending}
+              >
+                <ArchiveIcon aria-hidden="true" className="size-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 aria-label="Excluir"
                 title="Excluir"
                 onClick={askDelete}
@@ -284,9 +310,23 @@ function ListRow({
   );
 }
 
-// Criar, renomear e excluir listas (F11, SPEC-113): botão discreto que abre no painel.
+// Criar, renomear, arquivar (#182) e excluir listas (F11, SPEC-113): botão discreto que
+// abre no painel. As arquivadas ficam numa seção própria, no fim.
 export function ListManager({ lists, activeListId }: ListManagerProps) {
   const [open, setOpen] = useState(false);
+  const archivedId = useId();
+  const active = lists.filter((list) => !list.archivedAt);
+  const archived = lists.filter((list) => list.archivedAt);
+
+  function rows(items: TaskList[]) {
+    return (
+      <ul className="space-y-2">
+        {items.map((list) => (
+          <ListRow key={list.id} list={list} activeListId={activeListId} />
+        ))}
+      </ul>
+    );
+  }
 
   return (
     <>
@@ -301,18 +341,17 @@ export function ListManager({ lists, activeListId }: ListManagerProps) {
       <Sheet open={open} onOpenChange={setOpen} title="Gerenciar listas">
         <div className="space-y-4">
           <NewListForm />
-          {lists.length > 0 ? (
-            <ul className="space-y-2">
-              {lists.map((list) => (
-                <ListRow
-                  key={list.id}
-                  list={list}
-                  activeListId={activeListId}
-                />
-              ))}
-            </ul>
-          ) : (
+          {active.length > 0 && rows(active)}
+          {lists.length === 0 && (
             <p className="text-muted-foreground">Nenhuma lista criada.</p>
+          )}
+          {archived.length > 0 && (
+            <section aria-labelledby={archivedId} className="space-y-2">
+              <h3 id={archivedId} className="font-bold">
+                Arquivadas
+              </h3>
+              {rows(archived)}
+            </section>
           )}
         </div>
       </Sheet>

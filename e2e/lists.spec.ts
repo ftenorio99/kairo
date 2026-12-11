@@ -84,6 +84,48 @@ test("cria, filtra, renomeia e exclui uma lista sem perder a tarefa", async ({
   await expect(openTask(page, inList)).not.toContainText(renamed);
 });
 
+// #182: arquivar tira a lista do filtro sem perder as tarefas, e desarquivar a traz de volta.
+test("arquiva e desarquiva uma lista sem perder a tarefa", async ({ page }) => {
+  const list = uniqueTitle("Antiga");
+  const title = uniqueTitle("Guardada");
+
+  await createList(page, list);
+  await listFilterLink(page, list).click();
+  await expect(listFilterLink(page, list)).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await createTask(page, { title });
+
+  // Arquivar com a lista no filtro: a tela volta para "Todas".
+  await (
+    await managedList(page, list)
+  )
+    .getByRole("button", { name: "Arquivar", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/tarefas$/);
+  await closeListManager(page);
+  await expect(listFilterLink(page, list)).toHaveCount(0);
+  await expect(openTask(page, title)).toContainText(list);
+
+  // Editar e salvar a tarefa não a tira da lista arquivada.
+  await openTask(page, title).getByRole("button", { name: "Editar" }).click();
+  const editForm = taskDialog(page, "Editar tarefa");
+  await editForm.getByRole("button", { name: "Salvar" }).click();
+  await expect(editForm).toHaveCount(0);
+  await page.reload();
+  await expect(openTask(page, title)).toContainText(list);
+
+  await (
+    await managedList(page, list)
+  )
+    .getByRole("button", { name: "Desarquivar" })
+    .click();
+  await closeListManager(page);
+  await listFilterLink(page, list).click();
+  await expect(openTask(page, title)).toBeVisible();
+});
+
 // #147, CA7: o número de pendentes de cada lista acompanha as mudanças feitas na tela.
 test("as pendentes de cada lista acompanham criar, concluir, reabrir, mover e excluir", async ({
   page,
@@ -206,6 +248,7 @@ test.describe("em 360 px de largura", () => {
 
     const buttons = [
       row.getByRole("button", { name: "Renomear" }),
+      row.getByRole("button", { name: "Arquivar" }),
       row.getByRole("button", { name: "Excluir" }),
       page.getByRole("button", { name: "Criar lista" }),
     ];

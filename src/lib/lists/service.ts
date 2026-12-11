@@ -37,6 +37,7 @@ function toTaskList(row: TaskListRow): TaskList {
   return {
     id: row.id,
     name: row.name,
+    archivedAt: row.archivedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -67,6 +68,8 @@ async function withNameCheck<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
+// Todas as não excluídas, inclusive as arquivadas: as telas precisam delas para mostrar o
+// nome da lista nas tarefas e decidem pelo archivedAt o que oferecer.
 export async function listLists(userId: string): Promise<TaskList[]> {
   const rows = await getDb()
     .select()
@@ -116,6 +119,26 @@ export async function renameList(
       .where(activeList(userId, id))
       .returning(),
   );
+  return row ? toTaskList(row) : null;
+}
+
+// Arquiva ou desarquiva a lista, sem mexer nas tarefas dela. Arquivar de novo mantém a
+// data do primeiro arquivamento.
+export async function setListArchived(
+  userId: string,
+  id: string,
+  archived: boolean,
+) {
+  const [row] = await getDb()
+    .update(taskList)
+    .set({
+      archivedAt: archived
+        ? sql`coalesce(${taskList.archivedAt}, now())`
+        : null,
+      updatedAt: sql`now()`,
+    })
+    .where(activeList(userId, id))
+    .returning();
   return row ? toTaskList(row) : null;
 }
 

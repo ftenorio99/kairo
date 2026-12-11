@@ -58,6 +58,32 @@ export async function renameList(
   return saveName(() => service.renameList(session.user.id, id, fields));
 }
 
+async function setArchived(
+  id: string,
+  archived: boolean,
+): Promise<ActionResult<TaskList>> {
+  const session = await requireSession();
+  const parsed = listId.safeParse(id);
+  if (!parsed.success) return NOT_FOUND;
+
+  const list = await service.setListArchived(
+    session.user.id,
+    parsed.data,
+    archived,
+  );
+  if (!list) return NOT_FOUND;
+  refresh();
+  return { ok: true, data: list };
+}
+
+export async function archiveList(id: string) {
+  return setArchived(id, true);
+}
+
+export async function unarchiveList(id: string) {
+  return setArchived(id, false);
+}
+
 export async function deleteList(id: string): Promise<ActionResult<TaskList>> {
   const session = await requireSession();
   const parsed = listId.safeParse(id);
