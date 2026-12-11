@@ -106,6 +106,11 @@ export async function reopenTask(id: string) {
   return changeTask(id, service.reopenTask);
 }
 
+// Duplica a tarefa (#198): devolve a cópia, que a tela abre no painel.
+export async function duplicateTask(id: string) {
+  return changeTask(id, service.duplicateTask);
+}
+
 export async function deleteTask(id: string) {
   return changeTask(id, service.deleteTask);
 }

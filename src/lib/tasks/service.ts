@@ -36,12 +36,13 @@ import {
   deleteTaskChecklists,
   loadChecklists,
 } from "./checklist";
-import type {
-  CreateTaskInput,
-  ListTasksInput,
-  ReorderTaskInput,
-  TaskStatus,
-  UpdateTaskInput,
+import {
+  TITLE_MAX,
+  type CreateTaskInput,
+  type ListTasksInput,
+  type ReorderTaskInput,
+  type TaskStatus,
+  type UpdateTaskInput,
 } from "./schema";
 import type { TaskExportRow } from "./csv";
 import { todayInSaoPaulo } from "./format";
@@ -185,6 +186,44 @@ export async function createTask(
       input.reminders ?? [],
     );
     return toTask(row, reminders);
+  });
+}
+
+const COPY_SUFFIX = " (cópia)";
+
+// Duplica uma tarefa (#198): uma tarefa nova e aberta, no fim do grupo do vencimento, com
+// título, descrição, lista, prioridade, data e hora da original e o checklist desmarcado.
+// Lembretes e repetição não vêm. A original não muda. Devolve null se ela não existe, é de
+// outro usuário ou foi excluída.
+export function duplicateTask(
+  userId: string,
+  id: string,
+): Promise<Task | null> {
+  return getDb().transaction(async (tx) => {
+    const [original] = await tx
+      .select()
+      .from(task)
+      .where(activeTask(userId, id));
+    if (!original) return null;
+
+    // O título com o sufixo respeita o limite: é o original que perde o fim, não o sufixo.
+    const title =
+      original.title.slice(0, TITLE_MAX - COPY_SUFFIX.length) + COPY_SUFFIX;
+    const [row] = await tx
+      .insert(task)
+      .values({
+        userId,
+        position: await endOfGroup(tx, userId, original.dueDate),
+        title,
+        description: original.description,
+        dueDate: original.dueDate,
+        dueTime: original.dueTime,
+        listId: original.listId,
+        priority: original.priority,
+      })
+      .returning();
+    const checklist = await copyChecklist(tx, userId, original.id, row.id);
+    return toTask(row, [], checklist);
   });
 }
 

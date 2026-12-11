@@ -9,6 +9,8 @@ import { ListNotFoundError, createList, deleteList } from "@/lib/lists/service";
 import { addDays } from "@/lib/agenda/dates";
 import { resetAuthTables } from "@/test/db";
 
+import { addChecklistItem, setChecklistItemDone } from "./checklist";
+
 import {
   completeTask,
   completeTaskForApi,
@@ -18,6 +20,7 @@ import {
   createTask,
   deleteCompletedInList,
   deleteTask,
+  duplicateTask,
   getTask,
   listOverdueTasks,
   listTasks,
@@ -107,6 +110,96 @@ describe("serviço de tarefas", () => {
       ).rejects.toMatchObject({
         cause: { constraint_name: "task_due_time_requires_date" },
       });
+    });
+  });
+
+  describe("duplicateTask", () => {
+    async function seedOriginal() {
+      const list = await createList(OWNER, { name: "Casa" });
+      const original = await createTask(OWNER, {
+        title: "Feira",
+        description: "Frutas",
+        dueDate: "2026-11-20",
+        dueTime: "08:30",
+        listId: list.id,
+        priority: "high",
+        repeat: "weekly",
+        reminders: [60],
+      });
+      const first = (await addChecklistItem(OWNER, original.id, "Maçã"))!;
+      await addChecklistItem(OWNER, original.id, "Pera");
+      await setChecklistItemDone(OWNER, first[0].id, true);
+      return { list, original };
+    }
+
+    it("#198 CA2 e CA3: copia os campos e o checklist desmarcado, sem lembretes nem repetição", async () => {
+      const { list, original } = await seedOriginal();
+
+      const copy = await duplicateTask(OWNER, original.id);
+
+      expect(copy).toMatchObject({
+        title: "Feira (cópia)",
+        description: "Frutas",
+        dueDate: "2026-11-20",
+        dueTime: "08:30",
+        listId: list.id,
+        priority: "high",
+        repeat: null,
+        repeatUntil: null,
+        completedAt: null,
+        reminders: [],
+      });
+      expect(copy?.id).not.toBe(original.id);
+      expect(copy?.checklist.map((i) => [i.text, i.done])).toEqual([
+        ["Maçã", false],
+        ["Pera", false],
+      ]);
+      expect((await getTask(OWNER, copy!.id))?.reminders).toEqual([]);
+    });
+
+    it("#198 CA3: sem checklist, a cópia fica sem itens", async () => {
+      const original = await createTask(OWNER, { title: "Ler" });
+      const copy = await duplicateTask(OWNER, original.id);
+      expect(copy?.checklist).toEqual([]);
+    });
+
+    it("#198 CA4: a original não muda e a cópia de uma concluída nasce aberta", async () => {
+      const { original } = await seedOriginal();
+      await completeTask(OWNER, original.id);
+      const before = await getTask(OWNER, original.id);
+
+      const copy = await duplicateTask(OWNER, original.id);
+
+      expect(copy?.completedAt).toBeNull();
+      expect(await getTask(OWNER, original.id)).toEqual(before);
+      expect(before?.checklist).toHaveLength(2);
+      expect(before?.reminders).toEqual([60]);
+    });
+
+    it("#198: a cópia vai para o fim do grupo e o título respeita o limite", async () => {
+      const original = await createTask(OWNER, {
+        title: "x".repeat(200),
+        dueDate: "2026-11-20",
+      });
+      const copy = await duplicateTask(OWNER, original.id);
+
+      expect(copy?.title).toHaveLength(200);
+      expect(copy?.title.endsWith(" (cópia)")).toBe(true);
+      const [a, b] = [await rawTask(original.id), await rawTask(copy!.id)];
+      expect(b.position).toBeGreaterThan(a.position);
+    });
+
+    it("#198 CA6: tarefa inexistente, excluída ou de outro usuário não cria nada", async () => {
+      const mine = await createTask(OWNER, { title: "Minha" });
+      const deleted = await createTask(OWNER, { title: "Apagada" });
+      await deleteTask(OWNER, deleted.id);
+
+      expect(await duplicateTask(OTHER, mine.id)).toBeNull();
+      expect(await duplicateTask(OWNER, deleted.id)).toBeNull();
+      expect(
+        await duplicateTask(OWNER, "00000000-0000-4000-8000-000000000000"),
+      ).toBeNull();
+      expect(await getDb().select().from(task)).toHaveLength(2);
     });
   });
 

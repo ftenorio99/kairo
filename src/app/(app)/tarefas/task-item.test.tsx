@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   completeTask,
   deleteTask,
+  duplicateTask,
   reopenTask,
   updateTask,
 } from "@/app/actions/tasks";
@@ -25,12 +26,14 @@ vi.mock("@/app/actions/tasks", () => ({
   completeTask: vi.fn(),
   reopenTask: vi.fn(),
   deleteTask: vi.fn(),
+  duplicateTask: vi.fn(),
 }));
 
 const complete = vi.mocked(completeTask);
 const reopen = vi.mocked(reopenTask);
 const remove = vi.mocked(deleteTask);
 const update = vi.mocked(updateTask);
+const duplicate = vi.mocked(duplicateTask);
 
 const TODAY = "2026-10-30";
 // 00:00: nenhuma tarefa de hoje com hora está vencida, salvo nos testes da #150.
@@ -127,6 +130,44 @@ describe("TaskItem", () => {
     expect(
       within(dialog).getByRole("heading", { name: "Checklist" }),
     ).toBeInTheDocument();
+  });
+
+  it("#198 CA1: o painel de detalhes tem o botão Duplicar", async () => {
+    renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+
+    expect(
+      within(dialog).getByRole("button", { name: "Duplicar" }),
+    ).toBeInTheDocument();
+  });
+
+  it("#198 CA5: duplicar abre o painel da cópia com a mensagem", async () => {
+    const copy = { ...TASK, id: "t2", title: `${TASK.title} (cópia)` };
+    duplicate.mockResolvedValue({ ok: true, data: copy });
+    const { rerender } = renderItem();
+
+    click("Editar");
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Duplicar",
+      }),
+    );
+    await waitFor(() => expect(duplicate).toHaveBeenCalledWith("t1"));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    // A lista atualizada pelo refresh() traz a cópia, que monta e abre o painel.
+    rerender(
+      <ul>
+        <TaskItem task={copy} today={TODAY} nowTime={NOW_TIME} />
+      </ul>,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+    expect(within(dialog).getByText("Tarefa duplicada.")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Título")).toHaveValue(copy.title);
   });
 
   it("mostra o título, a descrição e o vencimento formatado", () => {
