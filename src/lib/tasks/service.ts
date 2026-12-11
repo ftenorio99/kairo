@@ -227,6 +227,31 @@ export async function countInboxTasks(userId: string): Promise<number> {
   return row.total;
 }
 
+// Pendentes de cada lista do usuário no filtro de /tarefas (#147): tarefas abertas e não
+// excluídas, numa única consulta agrupada por lista. Uma lista sem pendentes não aparece
+// no resultado e vale 0.
+export async function countOpenTasksByList(
+  userId: string,
+): Promise<Record<string, number>> {
+  const rows = await getDb()
+    .select({ listId: task.listId, total: count() })
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        isNull(task.deletedAt),
+        isNull(task.completedAt),
+        isNotNull(task.listId),
+      ),
+    )
+    .groupBy(task.listId);
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    if (row.listId) counts[row.listId] = row.total;
+  }
+  return counts;
+}
+
 // Tarefas abertas ou concluídas que atendem a `where`. As concluídas saem pela conclusão
 // mais recente. As abertas saem por data (sem data no fim) e, dentro dela, na ordem manual
 // de /tarefas: posição e criação (SPEC-125; vale também na busca, SPEC-128).
