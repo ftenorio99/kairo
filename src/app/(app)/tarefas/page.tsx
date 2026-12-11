@@ -12,6 +12,7 @@ import {
   INBOX_PARAM,
   ListFilter,
   NO_LIST_PARAM,
+  OVERDUE_PARAM,
   listHref,
 } from "./list-filter";
 import { TaskList } from "./task-list";
@@ -43,7 +44,7 @@ export default function TasksPage({
 }
 
 // ?lista= ausente: todas; "entrada": a caixa de entrada; "sem-lista": só as sem lista;
-// outro valor: o id de uma lista.
+// "atrasadas": as atrasadas de todas as listas (#166); outro valor: o id de uma lista.
 function parseListParam(value: string | string[] | undefined) {
   if (typeof value !== "string") return undefined;
   return value === NO_LIST_PARAM ? null : value;
@@ -52,7 +53,9 @@ function parseListParam(value: string | string[] | undefined) {
 async function Tasks({ searchParams }: { searchParams: SearchParams }) {
   const param = parseListParam((await searchParams).lista);
   const inbox = param === INBOX_PARAM;
-  const listId = inbox ? undefined : param;
+  const overdue = param === OVERDUE_PARAM;
+  // As atrasadas vêm de todas as listas; a TaskList separa pela data.
+  const listId = inbox || overdue ? undefined : param;
 
   // As pendentes de cada lista (#147) vêm junto com as listas; uma falha nelas só tira os
   // números do filtro.
@@ -95,7 +98,7 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
       nowTime={now.time}
       lists={lists.data}
       listCounts={listCounts}
-      activeListId={inbox ? INBOX_PARAM : listId}
+      activeListId={inbox || overdue ? param : listId}
       allDayTime={settings.ok ? settings.data.allDayTime : null}
     />
   );
