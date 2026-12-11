@@ -1,0 +1,2 @@
+# Arquivos ignorados pelo git que o Claude Code copia para cada worktree nova.
+.env
