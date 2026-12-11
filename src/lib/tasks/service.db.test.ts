@@ -420,10 +420,20 @@ describe("serviço de tarefas", () => {
       ]);
     });
 
-    it("lista as concluídas da conclusão mais recente para a mais antiga", async () => {
-      const first = await createTask(OWNER, { title: "primeira" });
-      const second = await createTask(OWNER, { title: "segunda" });
-      const third = await createTask(OWNER, { title: "terceira" });
+    it("lista as concluídas da conclusão mais recente para a mais antiga, sem olhar vencimento nem criação (#172, CA5)", async () => {
+      // Os vencimentos não seguem a ordem de conclusão, em nenhum dos dois sentidos.
+      const first = await createTask(OWNER, {
+        title: "primeira",
+        dueDate: "2026-11-30",
+      });
+      const second = await createTask(OWNER, {
+        title: "segunda",
+        dueDate: "2026-11-20",
+      });
+      const third = await createTask(OWNER, {
+        title: "terceira",
+        dueDate: "2026-11-10",
+      });
       await createTask(OWNER, { title: "aberta" });
 
       await completeTask(OWNER, second.id);
