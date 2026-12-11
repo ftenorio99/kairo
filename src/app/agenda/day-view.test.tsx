@@ -86,7 +86,9 @@ describe("DayView", () => {
     render(<DayView agenda={agenda()} />);
 
     expect(screen.getByText("Nada para este dia.")).toBeInTheDocument();
-    expect(screen.queryByText(/tarefas? concluídas?$|concluídas? hoje/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/tarefas? concluídas?$|concluídas? hoje/),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Atrasadas" }),
     ).not.toBeInTheDocument();
