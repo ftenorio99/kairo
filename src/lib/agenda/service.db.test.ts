@@ -121,13 +121,13 @@ describe("serviço da agenda", () => {
       return agenda.completedThisWeek;
     }
 
-    // CA4: a semana de TODAY (terça 2026-11-10) vai de 2026-11-09 a 2026-11-16.
+    // CA4: a semana de TODAY (terça 2026-11-10) vai da segunda 2026-11-09 ao domingo 2026-11-15.
     it("segue as bordas da semana em São Paulo, de segunda a domingo", async () => {
       const instants = [
         "2026-11-09T03:00:00Z", // segunda 00:00: conta
-        "2026-11-17T02:59:59Z", // domingo 23:59:59: conta
+        "2026-11-16T02:59:59Z", // domingo 15 23:59:59: conta
         "2026-11-09T02:59:59Z", // domingo anterior 23:59:59: não
-        "2026-11-17T03:00:00Z", // segunda seguinte 00:00: não
+        "2026-11-16T03:00:00Z", // segunda seguinte 00:00: não
       ];
       for (const instant of instants) {
         const item = await createTask(OWNER, { title: instant });
