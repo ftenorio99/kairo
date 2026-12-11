@@ -101,10 +101,18 @@ export async function managedList(page: Page, name: string) {
   return manager.getByRole("listitem").filter({ hasText: name });
 }
 
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// O link de uma opção do filtro pelo nome da lista. Com pendentes, o nome acessível ganha
+// ", <n> pendente(s)" (#147), e o link continua sendo achado pelo nome exato da lista.
 export function listFilterLink(page: Page, name: string) {
   return page
     .getByRole("navigation", { name: "Filtrar por lista" })
-    .getByRole("link", { name, exact: true });
+    .getByRole("link", {
+      name: new RegExp(`^${escapeRegExp(name)}(, \\d+ pendentes?)?$`),
+    });
 }
 
 type NewEvent = {
