@@ -10,6 +10,7 @@ import {
   managedList,
   openTask,
   openTasks,
+  taskDialog,
   uniqueTitle,
 } from "./helpers";
 
@@ -81,6 +82,76 @@ test("cria, filtra, renomeia e exclui uma lista sem perder a tarefa", async ({
   await listFilterLink(page, "Sem lista").click();
   await expect(openTask(page, inList)).toBeVisible();
   await expect(openTask(page, inList)).not.toContainText(renamed);
+});
+
+// #147, CA7: o número de pendentes de cada lista acompanha as mudanças feitas na tela.
+test("as pendentes de cada lista acompanham criar, concluir, reabrir, mover e excluir", async ({
+  page,
+}) => {
+  const casa = uniqueTitle("Casa");
+  const trabalho = uniqueTitle("Trabalho");
+  const first = uniqueTitle("Varrer");
+  const second = uniqueTitle("Lavar");
+
+  // O link pelo nome acessível completo, com ou sem o número.
+  const filterLink = (name: string) =>
+    page
+      .getByRole("navigation", { name: "Filtrar por lista" })
+      .getByRole("link", { name, exact: true });
+
+  await createList(page, casa);
+  await createList(page, trabalho);
+  await expect(filterLink(casa)).toBeVisible();
+  await expect(filterLink(trabalho)).toBeVisible();
+
+  // Criar: com a lista no filtro, as tarefas nascem nela.
+  await listFilterLink(page, casa).click();
+  await expect(listFilterLink(page, casa)).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await createTask(page, { title: first });
+  await expect(filterLink(`${casa}, 1 pendente`)).toBeVisible();
+  await createTask(page, { title: second });
+  await expect(filterLink(`${casa}, 2 pendentes`)).toBeVisible();
+  await expect(filterLink(`${casa}, 2 pendentes`)).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  // Concluir e reabrir.
+  await page.getByRole("checkbox", { name: `Concluir ${first}` }).click();
+  await expect(openTask(page, first)).toHaveCount(0);
+  await expect(filterLink(`${casa}, 1 pendente`)).toBeVisible();
+
+  await page
+    .locator("details")
+    .filter({
+      has: page.locator("summary", { hasText: /^Concluídas \(\d+\)$/ }),
+    })
+    .locator("summary")
+    .click();
+  await page.getByRole("checkbox", { name: `Reabrir ${first}` }).click();
+  await expect(openTask(page, first)).toBeVisible();
+  await expect(filterLink(`${casa}, 2 pendentes`)).toBeVisible();
+
+  // Mover para outra lista pelo painel de edição.
+  await openTask(page, second).getByRole("button", { name: "Editar" }).click();
+  const editForm = taskDialog(page, "Editar tarefa");
+  await editForm.getByLabel("Lista").selectOption({ label: trabalho });
+  await editForm.getByRole("button", { name: "Salvar" }).click();
+  await expect(editForm).toHaveCount(0);
+  await expect(filterLink(`${casa}, 1 pendente`)).toBeVisible();
+  await expect(filterLink(`${trabalho}, 1 pendente`)).toBeVisible();
+
+  // Excluir a última pendente da lista: o número some.
+  const item = openTask(page, first);
+  await item.getByRole("button", { name: "Excluir" }).click();
+  await item.getByRole("button", { name: "Confirmar exclusão" }).click();
+  await expect(item).toHaveCount(0);
+  await expect(filterLink(casa)).toBeVisible();
+  await expect(filterLink(casa)).toHaveText(casa);
+  await expect(filterLink(`${trabalho}, 1 pendente`)).toBeVisible();
 });
 
 test("um filtro de lista inválido mostra 'Lista não encontrada.'", async ({
