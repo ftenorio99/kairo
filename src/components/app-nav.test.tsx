@@ -107,10 +107,12 @@ describe("contador da caixa de entrada", () => {
       expect(within(link).getByText(/na caixa de entrada/)).toHaveClass(
         "sr-only",
       );
+      // Os outros seis links não mudam (o nome por string já é exato).
       for (const [name, href] of OTHER_LINKS) {
-        expect(
-          within(nav).getByRole("link", { name, exact: true }),
-        ).toHaveAttribute("href", href);
+        expect(within(nav).getByRole("link", { name })).toHaveAttribute(
+          "href",
+          href,
+        );
       }
     },
   );
