@@ -1,5 +1,6 @@
 import { listEventsInRange } from "@/lib/events/service";
 import {
+  countTasksCompletedBetween,
   countTasksCompletedOn,
   listOverdueTasks,
   listTasksInRange,
@@ -20,17 +21,26 @@ export async function getDayAgenda(
   { date, today, nowTime }: Input & { nowTime: string },
 ): Promise<DayAgenda> {
   const isToday = date === today;
-  const [events, tasks, overdue, completedToday] = await Promise.all([
-    listEventsInRange(userId, date, date),
-    listTasksInRange(userId, date, date),
-    // As atrasadas só aparecem no dia de hoje (triagem da #17).
-    isToday ? listOverdueTasks(userId, today) : Promise.resolve([]),
-    // As concluídas hoje também (#158): fora de hoje, nem roda a contagem.
-    isToday ? countTasksCompletedOn(userId, today) : Promise.resolve(0),
-  ]);
+  const [events, tasks, overdue, completedToday, completedThisWeek] =
+    await Promise.all([
+      listEventsInRange(userId, date, date),
+      listTasksInRange(userId, date, date),
+      // As atrasadas só aparecem no dia de hoje (triagem da #17).
+      isToday ? listOverdueTasks(userId, today) : Promise.resolve([]),
+      // As concluídas hoje também (#158): fora de hoje, nem roda a contagem.
+      isToday ? countTasksCompletedOn(userId, today) : Promise.resolve(0),
+      // E as da semana de hoje, de segunda a domingo (#186).
+      isToday
+        ? countTasksCompletedBetween(
+            userId,
+            weekStart(today),
+            addDays(weekStart(today), 6),
+          )
+        : Promise.resolve(0),
+    ]);
 
   const [day] = buildDays(date, date, events, tasks);
-  return { today, nowTime, day, overdue, completedToday };
+  return { today, nowTime, day, overdue, completedToday, completedThisWeek };
 }
 
 export async function getWeekAgenda(

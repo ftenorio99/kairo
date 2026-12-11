@@ -57,3 +57,15 @@ export function CompletedToday({ count }: { count: number }) {
     </p>
   );
 }
+
+// "7 concluídas nesta semana" ou "Nenhuma concluída nesta semana" (#186): a semana de hoje,
+// de segunda a domingo. Aparece sempre na visão de hoje, inclusive com 0.
+export function CompletedThisWeek({ count }: { count: number }) {
+  return (
+    <p className="text-sm text-muted-foreground font-mono tabular-nums">
+      {count === 0
+        ? "Nenhuma concluída nesta semana"
+        : `${count} ${count === 1 ? "concluída" : "concluídas"} nesta semana`}
+    </p>
+  );
+}

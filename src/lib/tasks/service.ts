@@ -255,13 +255,15 @@ export async function countOpenTasksByList(
   return counts;
 }
 
-// Quantas tarefas não excluídas do usuário foram concluídas no dia `date` ("AAAA-MM-DD")
-// em America/Sao_Paulo, qualquer que seja o vencimento: o "N concluídas hoje" da visão do
-// dia (#158). O intervalo vai da 00:00 do dia até antes da 00:00 do dia seguinte, com o
-// fuso calculado pelo Postgres, como em monthlySpend; a coluna fica comparável direto.
-export async function countTasksCompletedOn(
+// Quantas tarefas não excluídas do usuário foram concluídas de `from` a `to` ("AAAA-MM-DD",
+// inclusive) em America/Sao_Paulo, qualquer que seja o vencimento: o "N concluídas hoje"
+// (#158) e o "N concluídas nesta semana" (#186) da visão do dia. O intervalo vai da 00:00
+// de `from` até antes da 00:00 do dia seguinte a `to`, com o fuso calculado pelo Postgres,
+// como em monthlySpend; a coluna fica comparável direto.
+export async function countTasksCompletedBetween(
   userId: string,
-  date: string,
+  from: string,
+  to: string,
 ): Promise<number> {
   const [row] = await getDb()
     .select({ total: count() })
@@ -270,11 +272,19 @@ export async function countTasksCompletedOn(
       and(
         eq(task.userId, userId),
         isNull(task.deletedAt),
-        sql`${task.completedAt} >= (${date}::date::timestamp at time zone 'America/Sao_Paulo')`,
-        sql`${task.completedAt} < ((${date}::date + 1)::timestamp at time zone 'America/Sao_Paulo')`,
+        sql`${task.completedAt} >= (${from}::date::timestamp at time zone 'America/Sao_Paulo')`,
+        sql`${task.completedAt} < ((${to}::date + 1)::timestamp at time zone 'America/Sao_Paulo')`,
       ),
     );
   return row.total;
+}
+
+// As concluídas num só dia.
+export function countTasksCompletedOn(
+  userId: string,
+  date: string,
+): Promise<number> {
+  return countTasksCompletedBetween(userId, date, date);
 }
 
 // Prioridade como número, para ordenar: alta antes de média, média antes de baixa.

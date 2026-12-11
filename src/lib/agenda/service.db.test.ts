@@ -250,6 +250,69 @@ describe("serviço da agenda", () => {
     });
   });
 
+  // #186: o contador "N concluídas nesta semana" da visão de hoje.
+  describe("getDayAgenda: concluídas na semana", () => {
+    async function doneAt(title: string, instant: string) {
+      const created = await createTask(OWNER, { title });
+      await getDb()
+        .update(task)
+        .set({ completedAt: new Date(instant) })
+        .where(eq(task.id, created.id));
+      return created;
+    }
+
+    async function completedThisWeek(today: string, date: string = today) {
+      const agenda = await getDayAgenda(OWNER, {
+        date,
+        today,
+        nowTime: "12:00",
+      });
+      return agenda.completedThisWeek;
+    }
+
+    // TODAY (terça, 10/11) está na semana de segunda 09/11 a domingo 15/11.
+    it("conta de segunda a domingo, nas bordas em São Paulo, e só do usuário", async () => {
+      await doneAt("Segunda 00:00", "2026-11-09T03:00:00Z");
+      await doneAt("Hoje", "2026-11-10T15:00:00Z");
+      await doneAt("Domingo 23:59:59", "2026-11-16T02:59:59Z");
+      // Fora da semana: domingo anterior às 23:59:59 e a segunda seguinte às 00:00.
+      await doneAt("Domingo anterior", "2026-11-09T02:59:59Z");
+      await doneAt("Segunda seguinte", "2026-11-16T03:00:00Z");
+      const theirs = await createTask(OTHER, { title: "De outro" });
+      await getDb()
+        .update(task)
+        .set({ completedAt: new Date("2026-11-10T15:00:00Z") })
+        .where(eq(task.id, theirs.id));
+
+      expect(await completedThisWeek(TODAY)).toBe(3);
+    });
+
+    it("sem concluídas na semana, devolve 0", async () => {
+      await doneAt("Semana passada", "2026-11-05T15:00:00Z");
+
+      expect(await completedThisWeek(TODAY)).toBe(0);
+    });
+
+    it("não conta as excluídas", async () => {
+      const today = todayInSaoPaulo();
+      const gone = await createTask(OWNER, { title: "Excluída" });
+      await completeTask(OWNER, gone.id, today);
+      const kept = await createTask(OWNER, { title: "Mantida" });
+      await completeTask(OWNER, kept.id, today);
+      expect(await completedThisWeek(today)).toBe(2);
+
+      await deleteTask(OWNER, gone.id);
+      expect(await completedThisWeek(today)).toBe(1);
+    });
+
+    it("um dia que não é hoje devolve 0", async () => {
+      await doneAt("Hoje", "2026-11-10T15:00:00Z");
+
+      expect(await completedThisWeek(TODAY, "2026-11-11")).toBe(0);
+      expect(await completedThisWeek(TODAY, "2026-11-03")).toBe(0);
+    });
+  });
+
   describe("getWeekAgenda", () => {
     it("devolve a semana de segunda a domingo com um evento de 3 dias em cada dia", async () => {
       await createEvent(OWNER, {

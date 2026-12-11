@@ -22,6 +22,7 @@ function agenda(overrides: Partial<DayAgenda> = {}): DayAgenda {
     day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
     overdue: [],
     completedToday: 0,
+    completedThisWeek: 0,
     ...overrides,
   };
 }
@@ -85,7 +86,7 @@ describe("DayView", () => {
     render(<DayView agenda={agenda()} />);
 
     expect(screen.getByText("Nada para este dia.")).toBeInTheDocument();
-    expect(screen.queryByText(/concluíd/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/tarefas? concluídas?/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Atrasadas" }),
     ).not.toBeInTheDocument();
@@ -498,5 +499,53 @@ describe("DayView com as concluídas hoje", () => {
     ]);
     expect(screen.queryByText(/hoje$/)).not.toBeInTheDocument();
     expect(screen.queryByText("·")).not.toBeInTheDocument();
+  });
+});
+
+// #186: "N concluídas nesta semana" na visão de hoje.
+describe("DayView com as concluídas na semana", () => {
+  it("mostra '7 concluídas nesta semana'", () => {
+    render(<DayView agenda={agenda({ completedThisWeek: 7 })} />);
+
+    expect(screen.getByText("7 concluídas nesta semana")).toBeInTheDocument();
+  });
+
+  it("mostra '1 concluída nesta semana' no singular", () => {
+    render(<DayView agenda={agenda({ completedThisWeek: 1 })} />);
+
+    expect(screen.getByText("1 concluída nesta semana")).toBeInTheDocument();
+  });
+
+  it("sem concluídas na semana, mostra 'Nenhuma concluída nesta semana'", () => {
+    render(<DayView agenda={agenda({ completedThisWeek: 0 })} />);
+
+    expect(
+      screen.getByText("Nenhuma concluída nesta semana"),
+    ).toBeInTheDocument();
+  });
+
+  it("aparece junto do contador de hoje, sem tirá-lo", () => {
+    render(
+      <DayView agenda={agenda({ completedToday: 2, completedThisWeek: 5 })} />,
+    );
+
+    expect(screen.getByText("2 concluídas hoje")).toBeInTheDocument();
+    expect(screen.getByText("5 concluídas nesta semana")).toBeInTheDocument();
+  });
+
+  it("fora de hoje, não mostra o contador da semana", () => {
+    render(
+      <DayView
+        agenda={agenda({
+          day: {
+            date: "2026-11-11",
+            items: [],
+            progress: { completed: 0, total: 0 },
+          },
+        })}
+      />,
+    );
+
+    expect(screen.queryByText(/nesta semana/)).not.toBeInTheDocument();
   });
 });

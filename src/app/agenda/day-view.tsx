@@ -5,14 +5,19 @@ import { addDays } from "@/lib/agenda/dates";
 import { formatDayTitle } from "@/lib/agenda/format";
 import type { AgendaItem, DayAgenda } from "@/lib/agenda/types";
 
-import { AgendaList, CompletedToday, Progress } from "./agenda-list";
+import {
+  AgendaList,
+  CompletedThisWeek,
+  CompletedToday,
+  Progress,
+} from "./agenda-list";
 import { AgendaViewSwitcher } from "./agenda-view-switcher";
 import { dayHref } from "./routes";
 
 const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 
-// Visão do dia (SPEC-17): título, navegação, progresso, concluídas hoje e atrasadas (as duas
-// só em hoje) e a lista.
+// Visão do dia (SPEC-17): título, navegação, progresso, concluídas hoje, concluídas na semana
+// e atrasadas (as três só em hoje) e a lista.
 // Os eventos da lista do dia podem ser editados e excluídos (SPEC-50); `allDayTime` é o
 // horário dos Ajustes para o lembrete "no dia anterior".
 export function DayView({
@@ -22,7 +27,8 @@ export function DayView({
   agenda: DayAgenda;
   allDayTime?: string | null;
 }) {
-  const { today, nowTime, day, overdue, completedToday } = agenda;
+  const { today, nowTime, day, overdue, completedToday, completedThisWeek } =
+    agenda;
   // A data e a hora de agora, do mesmo instante (#150): marcam as vencidas das duas listas.
   const now = { today, nowTime };
   // O Progress some num dia sem tarefas com vencimento.
@@ -72,6 +78,8 @@ export function DayView({
             <CompletedToday count={completedToday} />
           </div>
         )}
+        {/* O contador da semana é de hoje, como o das concluídas hoje (#186). */}
+        {day.date === today && <CompletedThisWeek count={completedThisWeek} />}
       </div>
 
       {overdueItems.length > 0 && (

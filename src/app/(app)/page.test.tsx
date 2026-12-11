@@ -22,6 +22,7 @@ function renderHome(dia?: string) {
       day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
       overdue: [],
       completedToday: 0,
+      completedThisWeek: 0,
     },
   });
   return render(<Home searchParams={Promise.resolve(dia ? { dia } : {})} />);
