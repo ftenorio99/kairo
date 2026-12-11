@@ -32,6 +32,9 @@ export type DayAgenda = {
   day: AgendaDay;
   // Só preenchido quando o dia é hoje.
   overdue: Task[];
+  // Tarefas concluídas hoje, pela data da conclusão e com qualquer vencimento (#158).
+  // 0 quando o dia não é hoje.
+  completedToday: number;
 };
 
 export type MonthAgenda = {

@@ -21,6 +21,7 @@ function agenda(overrides: Partial<DayAgenda> = {}): DayAgenda {
     nowTime: NOW_TIME,
     day: { date: TODAY, items: [], progress: { completed: 0, total: 0 } },
     overdue: [],
+    completedToday: 0,
     ...overrides,
   };
 }

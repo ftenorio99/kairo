@@ -1,9 +1,18 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/db";
 import { event, task, user } from "@/db/schema";
 import { createEvent } from "@/lib/events/service";
-import { completeTask, createTask } from "@/lib/tasks/service";
+import { createList } from "@/lib/lists/service";
+import { todayInSaoPaulo } from "@/lib/tasks/format";
+import {
+  completeTask,
+  createTask,
+  deleteCompletedInList,
+  deleteTask,
+  reopenTask,
+} from "@/lib/tasks/service";
 import { resetAuthTables } from "@/test/db";
 
 import { addDays } from "./dates";
@@ -91,6 +100,153 @@ describe("serviço da agenda", () => {
       expect(past.overdue).toEqual([]);
       // No dia do vencimento, a atrasada continua no dia.
       expect(titles(past.day.items)).toEqual(["Atrasada"]);
+    });
+  });
+
+  // #158: o contador "N concluídas hoje" da visão do dia.
+  describe("getDayAgenda: concluídas hoje", () => {
+    // Grava o completed_at direto no banco, para fixar o instante da conclusão.
+    async function completeAt(id: string, instant: string | Date) {
+      await getDb()
+        .update(task)
+        .set({ completedAt: new Date(instant) })
+        .where(eq(task.id, id));
+    }
+
+    async function completedToday(today: string, date: string = today) {
+      const agenda = await getDayAgenda(OWNER, {
+        date,
+        today,
+        nowTime: "12:00",
+      });
+      return agenda.completedToday;
+    }
+
+    // CA1
+    it("conta as concluídas hoje do usuário, qualquer que seja o vencimento", async () => {
+      // 12:00 em São Paulo do dia TODAY.
+      const noon = "2026-11-10T15:00:00Z";
+      const dueToday = await createTask(OWNER, {
+        title: "Vence hoje",
+        dueDate: TODAY,
+      });
+      const duePast = await createTask(OWNER, {
+        title: "Venceu antes",
+        dueDate: "2026-11-01",
+      });
+      const dueFuture = await createTask(OWNER, {
+        title: "Vence depois",
+        dueDate: "2026-11-20",
+      });
+      const noDue = await createTask(OWNER, { title: "Sem data" });
+      for (const item of [dueToday, duePast, dueFuture, noDue]) {
+        await completeAt(item.id, noon);
+      }
+
+      await createTask(OWNER, { title: "Aberta", dueDate: TODAY });
+      const otherDay = await createTask(OWNER, {
+        title: "Concluída ontem",
+        dueDate: TODAY,
+      });
+      await completeAt(otherDay.id, "2026-11-09T15:00:00Z");
+      const theirs = await createTask(OTHER, {
+        title: "De outro",
+        dueDate: TODAY,
+      });
+      await completeAt(theirs.id, noon);
+
+      expect(await completedToday(TODAY)).toBe(4);
+    });
+
+    // CA1: a próxima da série nasce aberta e fica de fora.
+    it("concluir uma tarefa recorrente conta 1", async () => {
+      const today = todayInSaoPaulo();
+      const series = await createTask(OWNER, {
+        title: "Regar as plantas",
+        dueDate: today,
+        repeat: "daily",
+      });
+
+      await completeTask(OWNER, series.id, today);
+
+      expect(await completedToday(today)).toBe(1);
+    });
+
+    // CA2
+    it("segue a borda do dia em São Paulo, não em UTC", async () => {
+      const lastSecond = await createTask(OWNER, { title: "23:59:59 do dia" });
+      await completeAt(lastSecond.id, "2026-11-11T02:59:59Z");
+      const dayBefore = await createTask(OWNER, {
+        title: "23:59:59 da véspera",
+      });
+      await completeAt(dayBefore.id, "2026-11-10T02:59:59Z");
+      const nextMidnight = await createTask(OWNER, {
+        title: "00:00 do dia seguinte",
+      });
+      await completeAt(nextMidnight.id, "2026-11-11T03:00:00Z");
+
+      expect(await completedToday(TODAY)).toBe(1);
+    });
+
+    // CA3
+    it("um dia que não é hoje devolve 0, mesmo com concluídas no dia pedido e hoje", async () => {
+      const onPast = await createTask(OWNER, { title: "Concluída no dia 8" });
+      await completeAt(onPast.id, "2026-11-08T15:00:00Z");
+      const onFuture = await createTask(OWNER, {
+        title: "Concluída no dia 11",
+      });
+      await completeAt(onFuture.id, "2026-11-11T15:00:00Z");
+      const onToday = await createTask(OWNER, { title: "Concluída hoje" });
+      await completeAt(onToday.id, "2026-11-10T15:00:00Z");
+
+      expect(await completedToday(TODAY)).toBe(1);
+      expect(await completedToday(TODAY, "2026-11-08")).toBe(0);
+      expect(await completedToday(TODAY, "2026-11-11")).toBe(0);
+    });
+
+    // CA4
+    it("acompanha a reabertura e a conclusão repetida", async () => {
+      const today = todayInSaoPaulo();
+      const doneNow = await createTask(OWNER, { title: "Feita agora" });
+      await completeTask(OWNER, doneNow.id, today);
+      expect(await completedToday(today)).toBe(1);
+
+      await reopenTask(OWNER, doneNow.id);
+      expect(await completedToday(today)).toBe(0);
+
+      // Concluída ontem: concluir de novo mantém a data da primeira conclusão.
+      const yesterday = await createTask(OWNER, { title: "Feita ontem" });
+      await completeAt(
+        yesterday.id,
+        new Date(Date.now() - 24 * 60 * 60 * 1000),
+      );
+      await completeTask(OWNER, yesterday.id, today);
+      expect(await completedToday(today)).toBe(0);
+
+      // Reabrir e concluir hoje a põe na contagem.
+      await reopenTask(OWNER, yesterday.id);
+      await completeTask(OWNER, yesterday.id, today);
+      expect(await completedToday(today)).toBe(1);
+    });
+
+    // CA5
+    it("não conta as excluídas, nem pelo Limpar concluídas nem por deleteTask", async () => {
+      const today = todayInSaoPaulo();
+      const casa = await createList(OWNER, { name: "Casa" });
+      const inList = await createTask(OWNER, {
+        title: "Na lista",
+        listId: casa.id,
+      });
+      const noList = await createTask(OWNER, { title: "Sem lista" });
+      await completeTask(OWNER, inList.id, today);
+      await completeTask(OWNER, noList.id, today);
+      expect(await completedToday(today)).toBe(2);
+
+      await deleteTask(OWNER, noList.id);
+      expect(await completedToday(today)).toBe(1);
+
+      await deleteCompletedInList(OWNER, casa.id);
+      expect(await completedToday(today)).toBe(0);
     });
   });
 
