@@ -47,6 +47,7 @@ export function AgendaItem({
       <EventAgendaItem
         event={item.event}
         timeLabel={item.timeLabel}
+        durationLabel={item.durationLabel}
         editable={editable}
       />
     );
@@ -57,7 +58,7 @@ export function AgendaItem({
     const hasTime = item.timeLabel !== null;
     return (
       <li className={ROW_CLASS}>
-        <TimeCell label={item.timeLabel} />
+        <TimeCell label={item.timeLabel} duration={item.durationLabel} />
         <span
           aria-hidden="true"
           className={cn(

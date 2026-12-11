@@ -50,10 +50,13 @@ function withCompatibleReminders(event: CalendarEvent): CalendarEvent {
 export function EventAgendaItem({
   event,
   timeLabel,
+  durationLabel,
   editable,
 }: {
   event: CalendarEvent;
   timeLabel: string;
+  // Duração total do evento, montada no servidor; null no dia inteiro (SPEC-142).
+  durationLabel: string | null;
   editable: Editable;
 }) {
   const [mode, setMode] = useState<Mode>({ name: "view" });
@@ -150,7 +153,7 @@ export function EventAgendaItem({
 
   return (
     <li className={cn(ROW_CLASS, "group")}>
-      <TimeCell label={timeLabel} />
+      <TimeCell label={timeLabel} duration={durationLabel} />
       <span
         aria-hidden="true"
         className={cn(

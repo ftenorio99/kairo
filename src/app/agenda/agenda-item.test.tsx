@@ -587,3 +587,127 @@ describe("AgendaItem (SPEC-93)", () => {
     ).toBeInTheDocument();
   });
 });
+
+// SPEC-142: duração do evento na célula de horário, depois do horário.
+describe("AgendaItem com a duração (SPEC-142)", () => {
+  const editable = { today: "2026-11-10", allDayTime: null };
+
+  function durationOf(item: HTMLElement) {
+    return item.querySelector('[data-slot="duration"]');
+  }
+
+  // O mesmo para o cartão editável (visão do dia, CA5) e o sem edição (semana, CA6).
+  describe.each([
+    ["CA5: na visão do dia (editável)", editable],
+    ["CA6: na visão da semana (sem edição)", undefined],
+  ])("%s", (_, editableProp) => {
+    function renderEvent(
+      event: ReturnType<typeof someEvent>,
+      timeLabel: string,
+      durationLabel: string | null,
+    ) {
+      render(
+        <ul>
+          <AgendaItem
+            item={{
+              kind: "event",
+              key: `event:${event.id}:${event.occurrenceDate}`,
+              event,
+              timeLabel,
+              durationLabel,
+            }}
+            editable={editableProp}
+          />
+        </ul>,
+      );
+      return screen.getByRole("listitem");
+    }
+
+    it("mostra a duração dentro da célula de horário, depois do horário", () => {
+      const item = renderEvent(someEvent(), "09:00–10:00", "1h");
+
+      const time = item.querySelector('[data-slot="time-cell"]')!;
+      const duration = durationOf(item)!;
+      expect(time).toContainElement(duration as HTMLElement);
+      expect(time).toHaveTextContent(/^09:00–10:00 · Duração: 1h$/);
+      expect(duration).toHaveTextContent("Duração: 1h");
+      // "Duração: " só para leitores de tela; o ponto, só para quem vê.
+      expect(within(duration as HTMLElement).getByText("Duração:")).toHaveClass(
+        "sr-only",
+      );
+      expect(within(duration as HTMLElement).getByText("·")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+    });
+
+    it("mostra a duração total nos dias de um evento que passa da meia-noite", () => {
+      const event = someEvent({
+        startDate: "2026-11-10",
+        startTime: "22:00",
+        endDate: "2026-11-11",
+        endTime: "02:00",
+      });
+      const item = renderEvent(event, "até as 02:00", "4h");
+
+      expect(item.querySelector('[data-slot="time-cell"]')).toHaveTextContent(
+        /^até as 02:00 · Duração: 4h$/,
+      );
+    });
+
+    it("evento de dia inteiro mostra só Dia inteiro, sem o elemento de duração", () => {
+      const event = someEvent({
+        allDay: true,
+        startTime: null,
+        endTime: null,
+      });
+      const item = renderEvent(event, "Dia inteiro", null);
+
+      expect(durationOf(item)).toBeNull();
+      expect(item.querySelector('[data-slot="time-cell"]')).toHaveTextContent(
+        /^Dia inteiro$/,
+      );
+      expect(screen.queryByText(/Duração/)).not.toBeInTheDocument();
+    });
+  });
+
+  it("CA8: no computador a duração vai em bloco; no celular, na linha do horário com ·", () => {
+    render(
+      <ul>
+        <AgendaItem
+          item={{
+            kind: "event",
+            key: "event:e1:2026-11-10",
+            event: someEvent(),
+            timeLabel: "09:00–10:00",
+            durationLabel: "1h",
+          }}
+        />
+      </ul>,
+    );
+
+    const duration = durationOf(screen.getByRole("listitem"))!;
+    expect(duration).toHaveClass("md:block");
+    expect(within(duration as HTMLElement).getByText("·")).toHaveClass(
+      "md:hidden",
+    );
+  });
+
+  it("tarefas não mostram o elemento de duração", () => {
+    render(
+      <ul>
+        <AgendaItem
+          item={{
+            kind: "task",
+            key: "task:t1",
+            task: someTask(),
+            timeLabel: "09:30",
+          }}
+        />
+      </ul>,
+    );
+
+    expect(durationOf(screen.getByRole("listitem"))).toBeNull();
+    expect(screen.queryByText(/Duração/)).not.toBeInTheDocument();
+  });
+});
