@@ -29,6 +29,18 @@ export function apiItemOk<T>(body: {
   return Response.json(body, { status: 200, headers: NO_STORE });
 }
 
+// Resposta em CSV da exportação (SPEC-185): a única fora do envelope JSON.
+export function csvOk(body: string, filename: string): Response {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      ...NO_STORE,
+    },
+  });
+}
+
 export function apiError(
   status: number,
   error: ApiErrorCode,
