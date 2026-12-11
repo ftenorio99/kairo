@@ -212,6 +212,14 @@ export const listTasksInput = z
 export const REORDER_ERROR = "Não foi possível salvar a nova ordem.";
 export const SORT_ERROR = "Não foi possível ordenar as tarefas.";
 
+// "Limpar concluídas" de uma lista (#141): o id da lista; a existência e o dono são
+// conferidos no serviço.
+export const CLEAR_COMPLETED_ERROR = "Não foi possível limpar as concluídas.";
+
+export const clearCompletedListId = z
+  .string({ error: "Lista não encontrada." })
+  .min(1, { error: "Lista não encontrada." });
+
 export const reorderTaskInput = z.object({
   id: taskId,
   targetId: taskId,

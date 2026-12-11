@@ -14,6 +14,7 @@ import {
   completeTaskForApi,
   completeTaskWithNext,
   createTask,
+  deleteCompletedInList,
   deleteTask,
   getTask,
   listOverdueTasks,
@@ -1751,5 +1752,187 @@ describe("ordenar por data e hora", () => {
     await add("nova 06:00", DAY, { dueTime: "06:00" });
 
     expect(await openTitles()).toEqual(["08:00", "15:00", "nova 06:00"]);
+  });
+});
+
+// #141: botão "Limpar concluídas" de uma lista.
+describe("deleteCompletedInList", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values([
+        { id: OWNER, name: "Dono", email: "dono@exemplo.com" },
+        { id: OTHER, name: "Outro", email: "outro@exemplo.com" },
+      ]);
+  });
+
+  async function done(title: string, listId: string | null = null) {
+    const created = await createTask(OWNER, { title, listId });
+    await completeTask(OWNER, created.id);
+    return created;
+  }
+
+  // Tudo o que deve ficar intacto, mais as duas concluídas da lista "Casa".
+  async function scenario() {
+    const casa = await createList(OWNER, { name: "Casa" });
+    const compras = await createList(OWNER, { name: "Compras" });
+    const theirList = await createList(OTHER, { name: "Casa" });
+
+    const done1 = await done("concluída 1", casa.id);
+    const done2 = await done("concluída 2", casa.id);
+    const open = await createTask(OWNER, { title: "aberta", listId: casa.id });
+    const otherList = await done("concluída de Compras", compras.id);
+    const noList = await done("concluída sem lista");
+    const alreadyDeleted = await done("já excluída", casa.id);
+    await deleteTask(OWNER, alreadyDeleted.id);
+    // Um deleted_at antigo e fixo, para conferir que não muda.
+    const oldDeletedAt = new Date("2026-01-01T12:00:00Z");
+    await getDb()
+      .update(task)
+      .set({ deletedAt: oldDeletedAt })
+      .where(eq(task.id, alreadyDeleted.id));
+
+    // Concluídas de outro usuário: na lista dele e, gravada direto no banco, na lista "Casa".
+    const theirs = await createTask(OTHER, {
+      title: "do outro",
+      listId: theirList.id,
+    });
+    await completeTask(OTHER, theirs.id);
+    const [theirsInCasa] = await getDb()
+      .insert(task)
+      .values({
+        userId: OTHER,
+        title: "do outro na Casa",
+        listId: casa.id,
+        completedAt: new Date("2026-11-01T12:00:00Z"),
+      })
+      .returning();
+
+    return {
+      casa,
+      compras,
+      theirList,
+      done1,
+      done2,
+      open,
+      untouched: [open, otherList, noList, theirs, theirsInCasa],
+      alreadyDeleted,
+      oldDeletedAt,
+    };
+  }
+
+  it("CA5: exclui só as concluídas e não excluídas da lista do usuário, renovando updated_at, e devolve quantas", async () => {
+    const s = await scenario();
+    const ids = [s.done1.id, s.done2.id, ...s.untouched.map((t) => t.id)];
+    for (const id of ids) await backdate(id);
+    const before = new Map(
+      await Promise.all(
+        ids.map(async (id) => [id, await rawTask(id)] as const),
+      ),
+    );
+
+    expect(await deleteCompletedInList(OWNER, s.casa.id)).toBe(2);
+
+    for (const item of [s.done1, s.done2]) {
+      const row = await rawTask(item.id);
+      expect(row.deletedAt).toBeInstanceOf(Date);
+      expect(row.updatedAt.getTime()).toBeGreaterThan(
+        before.get(item.id)!.updatedAt.getTime(),
+      );
+    }
+    for (const item of s.untouched) {
+      expect(await rawTask(item.id)).toEqual(before.get(item.id));
+    }
+    expect((await rawTask(s.alreadyDeleted.id)).deletedAt).toEqual(
+      s.oldDeletedAt,
+    );
+  });
+
+  it("CA6: as excluídas somem de listTasks e da busca e aparecem com deletedAt no alterados desde", async () => {
+    const s = await scenario();
+    const [{ at }] = await getDb().execute<{ at: Date | string }>(
+      sql`select now() as at`,
+    );
+    const since = new Date(at);
+
+    await deleteCompletedInList(OWNER, s.casa.id);
+
+    expect(
+      await listTasks(OWNER, { status: "completed", listId: s.casa.id }),
+    ).toEqual([]);
+    expect(
+      titles(await listTasks(OWNER, { status: "completed" })).sort(),
+    ).toEqual(["concluída de Compras", "concluída sem lista"]);
+    expect(
+      titles(await listTasks(OWNER, { status: "open", listId: s.casa.id })),
+    ).toEqual(["aberta"]);
+    expect((await searchTasks(OWNER, "concluida")).completed).toHaveLength(2);
+    expect(titles((await searchTasks(OWNER, "concluida 1")).completed)).toEqual(
+      [],
+    );
+
+    const changed = await listTasksForApi(OWNER, since);
+    for (const item of [s.done1, s.done2]) {
+      const found = changed.find((row) => row.id === item.id);
+      expect(found?.deletedAt).toBeInstanceOf(Date);
+    }
+    expect(
+      (await listTasksForApi(OWNER, null)).map((row) => row.id),
+    ).not.toContain(s.done1.id);
+  });
+
+  it("CA7: exclui as concluídas de uma série e mantém a tarefa aberta da série como estava", async () => {
+    const casa = await createList(OWNER, { name: "Casa" });
+    const TODAY = "2026-11-07";
+    const first = await createTask(OWNER, {
+      title: "Levar o lixo",
+      dueDate: "2026-11-02",
+      listId: casa.id,
+      repeat: "weekly",
+      repeatUntil: "2026-12-31",
+    });
+    await completeTask(OWNER, first.id, TODAY);
+    const [second] = await listTasks(OWNER, { status: "open" });
+    await completeTask(OWNER, second.id, TODAY);
+    const [current] = await listTasks(OWNER, { status: "open" });
+    await backdate(current.id);
+    const openBefore = await rawTask(current.id);
+
+    expect(await deleteCompletedInList(OWNER, casa.id)).toBe(2);
+
+    expect((await rawTask(first.id)).deletedAt).toBeInstanceOf(Date);
+    expect((await rawTask(second.id)).deletedAt).toBeInstanceOf(Date);
+    const openAfter = await rawTask(current.id);
+    expect(openAfter).toEqual(openBefore);
+    expect(openAfter).toMatchObject({
+      repeat: "weekly",
+      repeatUntil: "2026-12-31",
+      completedAt: null,
+      deletedAt: null,
+    });
+  });
+
+  it("CA8: recusa a lista vazia, inexistente, excluída ou de outro usuário sem excluir nada; sem concluídas devolve 0", async () => {
+    const s = await scenario();
+    const gone = await createList(OWNER, { name: "Velha" });
+    await deleteList(OWNER, gone.id);
+
+    for (const listId of ["", "nao-existe", gone.id, s.theirList.id]) {
+      await expect(deleteCompletedInList(OWNER, listId)).rejects.toBeInstanceOf(
+        ListNotFoundError,
+      );
+    }
+    expect((await rawTask(s.done1.id)).deletedAt).toBeNull();
+    expect((await rawTask(s.done2.id)).deletedAt).toBeNull();
+    expect(
+      (await listTasks(OTHER, { status: "completed" }))
+        .map((t) => t.title)
+        .sort(),
+    ).toEqual(["do outro", "do outro na Casa"]);
+
+    const empty = await createList(OWNER, { name: "Vazia" });
+    await createTask(OWNER, { title: "aberta da vazia", listId: empty.id });
+    expect(await deleteCompletedInList(OWNER, empty.id)).toBe(0);
   });
 });
