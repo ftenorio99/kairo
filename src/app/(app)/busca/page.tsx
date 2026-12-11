@@ -5,7 +5,7 @@ import { listLists } from "@/app/actions/lists";
 import { getReminderSettings } from "@/app/actions/reminders";
 import { search } from "@/app/actions/search";
 import { Button } from "@/components/ui/button";
-import { todayInSaoPaulo } from "@/lib/tasks/format";
+import { nowInSaoPaulo } from "@/lib/tasks/format";
 
 import { SearchField } from "./search-field";
 import { SearchResults } from "./search-results";
@@ -45,6 +45,8 @@ async function Search({ searchParams }: { searchParams: SearchParams }) {
     getReminderSettings(),
   ]);
 
+  // Um único instante dá a data e a hora de agora (#150, CA5).
+  const now = nowInSaoPaulo();
   return (
     <div className="space-y-6">
       <form role="search" action="/busca" className="flex gap-2">
@@ -56,7 +58,8 @@ async function Search({ searchParams }: { searchParams: SearchParams }) {
       {result.ok ? (
         <SearchResults
           results={result.data}
-          today={todayInSaoPaulo()}
+          today={now.date}
+          nowTime={now.time}
           lists={lists.ok ? lists.data : []}
           allDayTime={settings.ok ? settings.data.allDayTime : null}
         />

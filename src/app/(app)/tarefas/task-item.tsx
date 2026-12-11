@@ -26,6 +26,8 @@ type Mode = "view" | "edit" | "confirm-delete";
 type TaskItemProps = {
   task: Task;
   today: string;
+  // Hora de agora ("HH:MM") do mesmo instante que `today`, para o chip de vencimento (#150).
+  nowTime: string;
   lists?: TaskList[];
   allDayTime?: string | null;
   // Arrasto (SPEC-125), só nas tarefas que podem ser reordenadas: o item inteiro é o
@@ -65,6 +67,7 @@ function firstError(errors: Record<string, string[]>) {
 export function TaskItem({
   task,
   today,
+  nowTime,
   lists = [],
   allDayTime = null,
   ref,
@@ -131,6 +134,7 @@ export function TaskItem({
               dueDate={task.dueDate}
               dueTime={task.dueTime}
               today={today}
+              nowTime={nowTime}
               completed={completed}
             />
             {listName && (

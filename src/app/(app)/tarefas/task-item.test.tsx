@@ -33,6 +33,8 @@ const remove = vi.mocked(deleteTask);
 const update = vi.mocked(updateTask);
 
 const TODAY = "2026-10-30";
+// 00:00: nenhuma tarefa de hoje com hora está vencida, salvo nos testes da #150.
+const NOW_TIME = "00:00";
 
 const TASK: Task = {
   id: "t1",
@@ -67,7 +69,7 @@ function click(name: string) {
 function renderItem(task: Task = TASK) {
   return render(
     <ul>
-      <TaskItem task={task} today={TODAY} />
+      <TaskItem task={task} today={TODAY} nowTime={NOW_TIME} />
     </ul>,
   );
 }
@@ -315,6 +317,7 @@ describe("TaskItem e listas", () => {
         <TaskItem
           task={{ ...TASK, listId: "l1" }}
           today={TODAY}
+          nowTime={NOW_TIME}
           lists={LISTS}
         />
       </ul>,
@@ -332,10 +335,11 @@ describe("TaskItem e listas", () => {
   it("não mostra lista quando a tarefa não tem, ou a lista não está entre as do usuário", () => {
     render(
       <ul>
-        <TaskItem task={TASK} today={TODAY} lists={LISTS} />
+        <TaskItem task={TASK} today={TODAY} nowTime={NOW_TIME} lists={LISTS} />
         <TaskItem
           task={{ ...TASK, id: "t2", listId: "excluida" }}
           today={TODAY}
+          nowTime={NOW_TIME}
           lists={LISTS}
         />
       </ul>,
@@ -350,6 +354,7 @@ describe("TaskItem e listas", () => {
         <TaskItem
           task={{ ...TASK, listId: "l1" }}
           today={TODAY}
+          nowTime={NOW_TIME}
           lists={LISTS}
         />
       </ul>,
@@ -378,6 +383,7 @@ describe("TaskItem e a alça de reordenar", () => {
         <TaskItem
           task={TASK}
           today={TODAY}
+          nowTime={NOW_TIME}
           ref={ref}
           handle={<DragHandle title={TASK.title} handleRef={handleRef} />}
         />
@@ -396,5 +402,56 @@ describe("TaskItem e a alça de reordenar", () => {
     ).toBeTruthy();
     expect(handleRef).toHaveBeenCalledWith(handle);
     expect(ref).toHaveBeenCalledWith(screen.getByRole("listitem"));
+  });
+});
+
+// #150: a tarefa de hoje com a hora já passada fica atrasada.
+describe("TaskItem e o vencimento pela hora (#150)", () => {
+  function renderAt(task: Task, nowTime: string) {
+    return render(
+      <ul>
+        <TaskItem task={task} today={TODAY} nowTime={nowTime} />
+      </ul>,
+    );
+  }
+
+  function chip() {
+    return document.querySelector<HTMLElement>('[data-slot="due-chip"]');
+  }
+
+  it("CA6: a de hoje com a hora passada mostra Atrasada, a data e a hora, no lugar de Hoje", () => {
+    renderAt({ ...TASK, dueDate: TODAY, dueTime: "09:30" }, "09:31");
+
+    expect(chip()).toHaveAttribute("data-status", "overdue");
+    expect(chip()).toHaveTextContent("Atrasada");
+    expect(chip()).toHaveTextContent("sex., 30 de out., 09:30");
+    expect(chip()).not.toHaveTextContent("Hoje");
+  });
+
+  it("CA6: a de hoje com a hora por vir continua com Hoje e a hora", () => {
+    renderAt({ ...TASK, dueDate: TODAY, dueTime: "09:30" }, "09:30");
+
+    expect(chip()).toHaveAttribute("data-status", "today");
+    expect(chip()).toHaveTextContent("Hoje");
+    expect(chip()).toHaveTextContent("09:30");
+    expect(screen.queryByText("Atrasada")).not.toBeInTheDocument();
+  });
+
+  it("CA4: a concluída de hoje com a hora passada não fica atrasada", () => {
+    renderAt({ ...COMPLETED, dueDate: TODAY, dueTime: "09:30" }, "18:00");
+
+    expect(chip()).not.toHaveAttribute("data-status", "overdue");
+    expect(screen.queryByText("Atrasada")).not.toBeInTheDocument();
+  });
+
+  it("CA10: Atrasada é texto do item, lido pelo leitor de tela", () => {
+    renderAt({ ...TASK, dueDate: TODAY, dueTime: "09:30" }, "10:00");
+
+    const item = screen.getByRole("listitem");
+    expect(within(item).getByText("Atrasada")).toBeVisible();
+    expect(within(item).getByText("Atrasada")).not.toHaveAttribute(
+      "aria-hidden",
+    );
+    expect(item).toHaveTextContent(/Atrasada/);
   });
 });

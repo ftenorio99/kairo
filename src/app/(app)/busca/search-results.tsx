@@ -15,6 +15,8 @@ type SearchResultsProps = {
   // null: sem texto para buscar.
   results: Results | null;
   today: string;
+  // Hora de agora ("HH:MM"), do mesmo instante que `today`, para o chip das tarefas (#150).
+  nowTime: string;
   lists?: TaskList[];
   allDayTime?: string | null;
 };
@@ -25,6 +27,7 @@ type SearchResultsProps = {
 export function SearchResults({
   results,
   today,
+  nowTime,
   lists = [],
   allDayTime = null,
 }: SearchResultsProps) {
@@ -42,7 +45,7 @@ export function SearchResults({
     );
   }
 
-  const row = { today, lists, allDayTime };
+  const row = { today, nowTime, lists, allDayTime };
   return (
     <div className="space-y-6">
       <Section title="Tarefas" tasks={tasks.open} events={[]} {...row} />
@@ -62,6 +65,7 @@ function Section({
   tasks,
   events,
   today,
+  nowTime,
   lists,
   allDayTime,
 }: {
@@ -69,6 +73,7 @@ function Section({
   tasks: Task[];
   events: CalendarEvent[];
   today: string;
+  nowTime: string;
   lists: TaskList[];
   allDayTime: string | null;
 }) {
@@ -82,6 +87,7 @@ function Section({
             key={`task-${task.id}`}
             task={task}
             today={today}
+            nowTime={nowTime}
             lists={lists}
             allDayTime={allDayTime}
           />
