@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
 
 import {
   closeListManager,
@@ -10,6 +11,7 @@ import {
   managedList,
   openTask,
   openTasks,
+  taskDialog,
   uniqueTitle,
 } from "./helpers";
 
@@ -100,6 +102,221 @@ test("um filtro de lista inválido mostra 'Lista não encontrada.'", async ({
   );
 });
 
+// #148: as pendentes ao lado de cada lista. Cada teste cria listas com nome único.
+
+// O nome acessível do link da lista com `total` tarefas abertas.
+async function expectPending(page: Page, list: string, total: number) {
+  const suffix =
+    total === 0 ? "" : `, ${total} ${total === 1 ? "pendente" : "pendentes"}`;
+  await expect(listFilterLink(page, list)).toHaveAccessibleName(
+    `${list}${suffix}`,
+  );
+}
+
+async function selectFilter(page: Page, name: string) {
+  await listFilterLink(page, name).click();
+  // Trocar de filtro recria o formulário: espera a navegação antes de digitar.
+  await expect(listFilterLink(page, name)).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+}
+
+async function moveTask(page: Page, title: string, list: string) {
+  await openTask(page, title).getByRole("button", { name: "Editar" }).click();
+  const dialog = taskDialog(page, "Editar tarefa");
+  await dialog.getByLabel("Lista").selectOption({ label: list });
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+async function deleteOpenTask(page: Page, title: string) {
+  const item = openTask(page, title);
+  await item.getByRole("button", { name: "Excluir" }).click();
+  await item.getByRole("button", { name: "Confirmar exclusão" }).click();
+  await expect(openTask(page, title)).toHaveCount(0);
+}
+
+// CA5.
+test("o número acompanha criar, concluir, reabrir e excluir, sem recarregar", async ({
+  page,
+}) => {
+  const list = uniqueTitle("Contagem");
+  const first = uniqueTitle("Primeira");
+  const second = uniqueTitle("Segunda");
+  await createList(page, list);
+  await selectFilter(page, list);
+  // Uma marca na janela some se a página recarregar.
+  await page.evaluate(() => {
+    (window as unknown as { kairoNoReload: boolean }).kairoNoReload = true;
+  });
+
+  await createTask(page, { title: first });
+  await expectPending(page, list, 1);
+  await createTask(page, { title: second });
+  await expectPending(page, list, 2);
+
+  await page.getByRole("checkbox", { name: `Concluir ${first}` }).click();
+  await expectPending(page, list, 1);
+  await page.getByRole("checkbox", { name: `Reabrir ${first}` }).click();
+  await expectPending(page, list, 2);
+
+  await deleteOpenTask(page, first);
+  await expectPending(page, list, 1);
+  await deleteOpenTask(page, second);
+  await expectPending(page, list, 0);
+
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { kairoNoReload?: boolean }).kairoNoReload,
+    ),
+  ).toBe(true);
+});
+
+// CA6.
+test("mover a tarefa atualiza a lista de origem e a de destino", async ({
+  page,
+}) => {
+  const origin = uniqueTitle("Origem");
+  const target = uniqueTitle("Destino");
+  const moved = uniqueTitle("Movida");
+  await createList(page, origin);
+  await createList(page, target);
+  await selectFilter(page, origin);
+  await createTask(page, { title: moved });
+  await createTask(page, { title: uniqueTitle("Fica") });
+  await expectPending(page, origin, 2);
+  await expectPending(page, target, 0);
+
+  await moveTask(page, moved, target);
+  await expectPending(page, origin, 1);
+  await expectPending(page, target, 1);
+
+  await selectFilter(page, target);
+  await moveTask(page, moved, "Sem lista");
+  await expectPending(page, origin, 1);
+  await expectPending(page, target, 0);
+});
+
+// CA8.
+test("o filtro selecionado não muda os números das listas", async ({
+  page,
+}) => {
+  const one = uniqueTitle("Uma");
+  const two = uniqueTitle("Duas");
+  await createList(page, one);
+  await createList(page, two);
+  await selectFilter(page, one);
+  await createTask(page, { title: uniqueTitle("A") });
+  await expectPending(page, one, 1);
+  await selectFilter(page, two);
+  await createTask(page, { title: uniqueTitle("B") });
+  await createTask(page, { title: uniqueTitle("C") });
+
+  await expectPending(page, one, 1);
+  await expectPending(page, two, 2);
+  await selectFilter(page, "Caixa de entrada");
+  await expectPending(page, one, 1);
+  await expectPending(page, two, 2);
+});
+
+// CA9: o outro usuário é criado direto no banco, com uma lista e uma tarefa dele e uma
+// tarefa dele apontando para a lista do usuário de teste.
+test("listas e tarefas de outro usuário não aparecem nem contam", async ({
+  page,
+}) => {
+  const url = process.env.E2E_DATABASE_URL;
+  if (!url) throw new Error("E2E_DATABASE_URL não definida");
+  const mine = uniqueTitle("Minha");
+  const theirs = uniqueTitle("Alheia");
+  const otherId = randomUUID();
+  const theirListId = randomUUID();
+  await createList(page, mine);
+  await selectFilter(page, mine);
+  await createTask(page, { title: uniqueTitle("Minha tarefa") });
+
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`insert into "user" (id, name, email)
+      values (${otherId}, 'Outro', ${`${otherId}@kairo.test`})`;
+    await sql`insert into task_list (id, user_id, name)
+      values (${theirListId}, ${otherId}, ${theirs})`;
+    await sql`insert into task (id, user_id, title, list_id)
+      values (${randomUUID()}, ${otherId}, 'alheia', ${theirListId})`;
+    await sql`insert into task (id, user_id, title, list_id)
+      select ${randomUUID()}, ${otherId}, 'intrusa', id from task_list
+      where name = ${mine}`;
+
+    await page.goto("/tarefas");
+    await expectPending(page, mine, 1);
+    await expect(page.getByText(theirs)).toHaveCount(0);
+
+    await page.goto(`/tarefas?lista=${theirListId}`);
+    await expect(page.getByText("Lista não encontrada.")).toBeVisible();
+    await expectPending(page, mine, 1);
+    await expect(page.getByText(theirs)).toHaveCount(0);
+  } finally {
+    // As listas e tarefas dele saem em cascata.
+    await sql`delete from "user" where id = ${otherId}`;
+    await sql.end();
+  }
+});
+
+// CA10.
+test("nome com HTML aparece como texto e tarefa sem título não conta", async ({
+  page,
+}) => {
+  const name = uniqueTitle("<img src=x onerror=alert(1)>");
+  const dialogs: string[] = [];
+  page.on("dialog", async (dialog) => {
+    dialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await createList(page, name);
+  await selectFilter(page, name);
+  await createTask(page, { title: uniqueTitle("Com título") });
+  await expectPending(page, name, 1);
+  await expect(page.locator('img[src="x"]')).toHaveCount(0);
+
+  const form = page.getByRole("region", { name: "Nova tarefa" });
+  await form.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(form.getByText("Informe o título.")).toBeVisible();
+  await expectPending(page, name, 1);
+  expect(dialogs).toEqual([]);
+});
+
+// CA12.
+test("um duplo clique em Adicionar cria uma tarefa só", async ({ page }) => {
+  const list = uniqueTitle("Duplo");
+  const title = uniqueTitle("Uma vez");
+  await createList(page, list);
+  await selectFilter(page, list);
+
+  const form = page.getByRole("region", { name: "Nova tarefa" });
+  await form.getByLabel("Título").fill(title);
+  await form.getByRole("button", { name: "Adicionar", exact: true }).dblclick();
+
+  await expect(openTask(page, title)).toHaveCount(1);
+  await expectPending(page, list, 1);
+  await page.reload();
+  await expect(openTask(page, title)).toHaveCount(1);
+  await expectPending(page, list, 1);
+});
+
+// CA11.
+test.describe("sem sessão", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("/tarefas leva para o login sem mostrar listas", async ({ page }) => {
+    await page.goto("/tarefas");
+
+    await expect(page).toHaveURL("/login");
+    await expect(
+      page.getByRole("navigation", { name: "Filtrar por lista" }),
+    ).toHaveCount(0);
+  });
+});
+
 test.describe("em 360 px de largura", () => {
   test.use({ viewport: { width: 360, height: 800 } });
 
@@ -124,6 +341,10 @@ test.describe("em 360 px de largura", () => {
       "page",
     );
     await createTask(page, { title: uniqueTitle("Celular") });
+
+    // #148, CA13: com o número ao lado do nome longo, nada rola para o lado.
+    await expectPending(page, name, 1);
+    await expectNoHorizontalScroll(page);
 
     const filterBox = await listFilterLink(page, name).boundingBox();
     expect(filterBox).not.toBeNull();
