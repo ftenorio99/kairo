@@ -14,6 +14,7 @@ import { useShortcutRequest } from "@/lib/shortcuts/use-shortcut-request";
 import { REORDER_ERROR, SORT_ERROR } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
 
+import { ClearCompleted } from "./clear-completed";
 import { INBOX_PARAM, ListFilter } from "./list-filter";
 import { ListManager } from "./list-manager";
 import { groupKey, groupSizes, moveWithinGroup } from "./reorder";
@@ -174,22 +175,33 @@ export function TaskList({
       </section>
 
       {completed.length > 0 && (
-        <details className="space-y-2">
-          <summary className="cursor-pointer border-y border-border bg-muted px-3 py-2 font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring">
-            Concluídas ({completed.length})
-          </summary>
-          <ul className="mt-2 space-y-2">
-            {completed.map((task) => (
-              <TaskItem
-                key={task.id}
-                task={task}
-                today={today}
-                lists={lists}
-                allDayTime={allDayTime}
-              />
-            ))}
-          </ul>
-        </details>
+        <div className="space-y-2">
+          {/* Fora do <summary>, para clicar não abrir nem fechar a seção (#141). Só com
+              uma lista específica no filtro. */}
+          {typeof activeListId === "string" && activeListId !== INBOX_PARAM && (
+            <ClearCompleted
+              key={activeListId}
+              listId={activeListId}
+              count={completed.length}
+            />
+          )}
+          <details className="space-y-2">
+            <summary className="cursor-pointer border-y border-border bg-muted px-3 py-2 font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring">
+              Concluídas ({completed.length})
+            </summary>
+            <ul className="mt-2 space-y-2">
+              {completed.map((task) => (
+                <TaskItem
+                  key={task.id}
+                  task={task}
+                  today={today}
+                  lists={lists}
+                  allDayTime={allDayTime}
+                />
+              ))}
+            </ul>
+          </details>
+        </div>
       )}
     </div>
   );
