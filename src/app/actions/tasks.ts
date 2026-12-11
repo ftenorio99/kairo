@@ -168,3 +168,10 @@ export async function getInboxCount(): Promise<number> {
   const session = await requireSession();
   return service.countInboxTasks(session.user.id);
 }
+
+// Pendentes de cada lista no filtro de /tarefas (#147), por id da lista; as listas sem
+// pendentes ficam de fora. É uma leitura, então não chama refresh().
+export async function getOpenCountsByList(): Promise<Record<string, number>> {
+  const session = await requireSession();
+  return service.countOpenTasksByList(session.user.id);
+}
