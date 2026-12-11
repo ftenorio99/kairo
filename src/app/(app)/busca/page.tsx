@@ -50,7 +50,8 @@ async function Search({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className="space-y-6">
       <form role="search" action="/busca" className="flex gap-2">
-        <SearchField key={q} defaultValue={q.trim()} />
+        {/* Sem key={q}: remontar o campo ao limpar a busca tiraria o foco dele (#162). */}
+        <SearchField defaultValue={q.trim()} />
         <Button type="submit" className="h-9">
           Buscar
         </Button>

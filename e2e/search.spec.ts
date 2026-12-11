@@ -99,3 +99,71 @@ test("na busca, a tarefa urgente mostra o chip e editar abre o painel", async ({
     page.getByRole("dialog", { name: "Editar evento" }),
   ).toBeVisible();
 });
+
+// #162, CA4: limpar tira os resultados e a URL perde o ?q=, sem o campo perder o foco.
+test("limpar a busca tira os resultados e mantém o foco no campo", async ({
+  page,
+}) => {
+  const taskTitle = uniqueTitle("Apagar texto");
+  const suffix = taskTitle.split(" ").at(-1)!;
+
+  await page.goto("/tarefas");
+  await createTask(page, { title: taskTitle });
+  await page.goto(`/busca?q=${suffix}`);
+
+  const tasks = page.getByRole("region", { name: "Tarefas", exact: true });
+  await expect(tasks.getByText(taskTitle)).toBeVisible();
+
+  const search = page.getByRole("search");
+  const field = search.getByRole("searchbox", {
+    name: "Buscar tarefas e eventos",
+  });
+  const clear = search.getByRole("button", { name: "Limpar busca" });
+  await clear.click();
+
+  // A mensagem só aparece quando a tela já atualizou: o foco é conferido depois disso.
+  await expect(
+    page.getByText("Digite um texto para buscar tarefas e eventos."),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/busca$/);
+  await expect(tasks).toHaveCount(0);
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await expect(clear).toHaveCount(0);
+});
+
+// #162, CA5: o botão é alcançado com Tab, acionado com Enter e não envia o formulário.
+test("o botão de limpar funciona pelo teclado sem enviar a busca", async ({
+  page,
+}) => {
+  const submitted: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).searchParams.get("q")) {
+      submitted.push(request.url());
+    }
+  });
+
+  await page.goto("/busca");
+  const search = page.getByRole("search");
+  const field = search.getByRole("searchbox", {
+    name: "Buscar tarefas e eventos",
+  });
+  const clear = search.getByRole("button", { name: "Limpar busca" });
+
+  // O fill pode chegar antes de o React assumir o campo: repete até o botão aparecer.
+  await expect(async () => {
+    await field.fill("");
+    await field.fill("texto antigo");
+    await expect(clear).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
+  await field.press("Tab");
+  await expect(clear).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveURL(/\/busca$/);
+  expect(submitted).toEqual([]);
+});
