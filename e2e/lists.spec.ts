@@ -158,6 +158,8 @@ test("o número acompanha criar, concluir, reabrir e excluir, sem recarregar", a
 
   await page.getByRole("checkbox", { name: `Concluir ${first}` }).click();
   await expectPending(page, list, 1);
+  // As concluídas ficam numa seção recolhida.
+  await page.locator("summary", { hasText: "Concluídas" }).click();
   await page.getByRole("checkbox", { name: `Reabrir ${first}` }).click();
   await expectPending(page, list, 2);
 
