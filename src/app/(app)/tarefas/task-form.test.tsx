@@ -544,3 +544,105 @@ describe("TaskForm com repetição", () => {
     );
   });
 });
+
+describe("TaskForm e o contador da descrição", () => {
+  const WARNING = "A descrição está perto do limite de 5000 caracteres.";
+
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+  });
+
+  function fill(length: number) {
+    type("Descrição", "a".repeat(length));
+  }
+
+  it("CA1: mostra o contador na criação com os detalhes abertos", () => {
+    render(<TaskForm mode="create" />);
+    expect(screen.queryByText("0 / 5000")).not.toBeInTheDocument();
+
+    click("Mais detalhes");
+
+    expect(screen.getByText("0 / 5000")).toBeInTheDocument();
+  });
+
+  it("CA1: na edição, conta a descrição já salva", () => {
+    render(<TaskForm mode="edit" task={TASK} />);
+
+    expect(
+      screen.getByText(`${TASK.description!.length} / 5000`),
+    ).toBeInTheDocument();
+  });
+
+  it("CA2: atualiza a cada mudança e zera depois de criar a tarefa", async () => {
+    create.mockResolvedValue(success);
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+    type("Título", "Comprar pão");
+
+    type("Descrição", "abc");
+    expect(screen.getByText("3 / 5000")).toBeInTheDocument();
+    type("Descrição", "ab");
+    expect(screen.getByText("2 / 5000")).toBeInTheDocument();
+    fill(120);
+    expect(screen.getByText("120 / 5000")).toBeInTheDocument();
+    click("Adicionar");
+
+    expect(await screen.findByText("0 / 5000")).toBeInTheDocument();
+  });
+
+  it("CA3: usa a cor de aviso a partir de 90% do limite", () => {
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+
+    fill(4499);
+    expect(screen.getByText("4499 / 5000")).toHaveClass(
+      "text-muted-foreground",
+    );
+    expect(screen.getByText("4499 / 5000")).not.toHaveClass("text-warning");
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+
+    fill(4500);
+    expect(screen.getByText("4500 / 5000")).toHaveClass("text-warning");
+
+    fill(5001);
+    expect(screen.getByText("5001 / 5000")).toHaveClass("text-warning");
+
+    fill(4499);
+    expect(screen.getByText("4499 / 5000")).not.toHaveClass("text-warning");
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  });
+
+  it("CA4: avisa o leitor de tela com um texto fixo a partir de 90%", () => {
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+    const status = screen.getByRole("status");
+    expect(status).toHaveClass("sr-only");
+
+    fill(4499);
+    expect(status).toBeEmptyDOMElement();
+    fill(4500);
+    expect(status).toHaveTextContent(WARNING);
+    fill(4501);
+    expect(status).toHaveTextContent(WARNING);
+    fill(4499);
+    expect(status).toBeEmptyDOMElement();
+  });
+
+  it("CA5: aceita passar do limite e associa o contador e o erro ao campo", async () => {
+    const error = "A descrição tem no máximo 5000 caracteres.";
+    update.mockResolvedValue({ ok: false, errors: { description: [error] } });
+    render(<TaskForm mode="edit" task={TASK} />);
+    const field = screen.getByLabelText("Descrição");
+    expect(field).not.toHaveAttribute("maxlength");
+
+    fill(5001);
+    expect(screen.getByText("5001 / 5000")).toBeInTheDocument();
+    expect(field).toHaveAccessibleDescription("5001 / 5000");
+    click("Salvar");
+
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(field).toHaveAccessibleDescription(`${error} 5001 / 5000`);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+  });
+});

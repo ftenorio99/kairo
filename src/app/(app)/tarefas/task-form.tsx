@@ -12,9 +12,14 @@ import { NO_REPEAT_LABEL, REPEAT_OPTIONS } from "@/lib/events/recurrence";
 import type { Repeat } from "@/lib/events/types";
 import type { TaskList } from "@/lib/lists/types";
 import type { ReminderValue } from "@/lib/reminders/types";
+import { DESCRIPTION_MAX } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
+import { cn } from "@/lib/utils";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
+
+// A partir de 90% do limite, o contador da descrição muda de cor e avisa (#164).
+const DESCRIPTION_WARNING_AT = DESCRIPTION_MAX * 0.9;
 
 type Field =
   | "title"
@@ -189,6 +194,8 @@ export function TaskForm({
   }
 
   const generalError = failure ?? errors.id?.[0];
+  const nearDescriptionLimit = description.length >= DESCRIPTION_WARNING_AT;
+  const descriptionCountId = `${id}-description-count`;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3" noValidate>
@@ -212,10 +219,31 @@ export function TaskForm({
             <Label htmlFor={`${id}-description`}>Descrição</Label>
             <Textarea
               {...fieldProps("description")}
+              // O contador descreve o campo junto com o erro, quando houver.
+              aria-describedby={[
+                fieldProps("description")["aria-describedby"],
+                descriptionCountId,
+              ]
+                .filter(Boolean)
+                .join(" ")}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               readOnly={isPending}
             />
+            <p
+              id={descriptionCountId}
+              className={cn(
+                "font-mono text-xs tabular-nums",
+                nearDescriptionLimit ? "text-warning" : "text-muted-foreground",
+              )}
+            >
+              {description.length} / {DESCRIPTION_MAX}
+            </p>
+            {/* Sempre montado e com texto fixo: o leitor de tela anuncia uma vez só. */}
+            <p role="status" className="sr-only">
+              {nearDescriptionLimit &&
+                `A descrição está perto do limite de ${DESCRIPTION_MAX} caracteres.`}
+            </p>
             {fieldError("description")}
           </div>
           <div className="flex flex-wrap gap-3">
