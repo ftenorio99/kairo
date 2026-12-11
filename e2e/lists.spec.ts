@@ -83,6 +83,29 @@ test("cria, filtra, renomeia e exclui uma lista sem perder a tarefa", async ({
   await expect(openTask(page, inList)).not.toContainText(renamed);
 });
 
+// #146: o número de pendentes muda sem recarregar a página.
+test("o filtro mostra quantas tarefas pendentes a lista tem", async ({
+  page,
+}) => {
+  const list = uniqueTitle("Pendentes");
+  const title = uniqueTitle("Contada");
+  await createList(page, list);
+  await expect(listFilterLink(page, list)).toHaveAccessibleName(list);
+
+  await listFilterLink(page, list).click();
+  await expect(listFilterLink(page, list)).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await createTask(page, { title });
+  await expect(listFilterLink(page, list)).toHaveAccessibleName(
+    `${list}, 1 pendente`,
+  );
+
+  await page.getByRole("checkbox", { name: `Concluir ${title}` }).click();
+  await expect(listFilterLink(page, list)).toHaveAccessibleName(list);
+});
+
 test("um filtro de lista inválido mostra 'Lista não encontrada.'", async ({
   page,
 }) => {

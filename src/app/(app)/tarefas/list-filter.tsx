@@ -12,6 +12,8 @@ type ListFilterProps = {
   lists: TaskList[];
   // undefined: "Todas"; INBOX_PARAM: "Caixa de entrada"; null: "Sem lista"; um id: aquela lista.
   activeListId?: string | null;
+  // Tarefas abertas por id de lista (#146).
+  pendingByList?: Record<string, number>;
 };
 
 // Chips retangulares (docs/design.md, "Chips e filtros"): neutro nas opções e selecionado
@@ -25,8 +27,18 @@ export function listHref(listId?: string | null) {
 }
 
 // Filtro por lista (F11): links que trocam ?lista=, para o filtro sobreviver ao recarregar.
-export function ListFilter({ lists, activeListId }: ListFilterProps) {
-  const options: { key: string; label: string; listId?: string | null }[] = [
+// Só as listas mostram quantas pendentes têm, e só quando têm alguma (#146).
+export function ListFilter({
+  lists,
+  activeListId,
+  pendingByList = {},
+}: ListFilterProps) {
+  const options: {
+    key: string;
+    label: string;
+    listId?: string | null;
+    pending?: number;
+  }[] = [
     { key: "all", label: "Todas", listId: undefined },
     { key: "inbox", label: "Caixa de entrada", listId: INBOX_PARAM },
     { key: "none", label: "Sem lista", listId: null },
@@ -34,6 +46,7 @@ export function ListFilter({ lists, activeListId }: ListFilterProps) {
       key: list.id,
       label: list.name,
       listId: list.id,
+      pending: pendingByList[list.id],
     })),
   ];
 
@@ -47,7 +60,22 @@ export function ListFilter({ lists, activeListId }: ListFilterProps) {
               className={LINK_CLASS}
               aria-current={option.listId === activeListId ? "page" : undefined}
             >
-              {option.label}
+              {option.pending ? (
+                <>
+                  {/* O nome acessível vem inteiro do sr-only, como no contador do menu. */}
+                  <span aria-hidden="true">
+                    {option.label}
+                    <span className="ml-2 font-mono text-xs tabular-nums">
+                      {option.pending}
+                    </span>
+                  </span>
+                  <span className="sr-only">
+                    {`${option.label}, ${option.pending} ${option.pending === 1 ? "pendente" : "pendentes"}`}
+                  </span>
+                </>
+              ) : (
+                option.label
+              )}
             </Link>
           </li>
         ))}

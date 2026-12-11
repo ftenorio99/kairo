@@ -227,6 +227,26 @@ export async function countInboxTasks(userId: string): Promise<number> {
   return row.total;
 }
 
+// Quantas tarefas abertas há em cada lista do usuário, pelo id da lista: o número ao lado
+// do nome no filtro de /tarefas (#146). Uma lista sem abertas não aparece no resultado.
+export async function countOpenTasksByList(
+  userId: string,
+): Promise<Record<string, number>> {
+  const rows = await getDb()
+    .select({ listId: task.listId, total: count() })
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        isNull(task.deletedAt),
+        isNull(task.completedAt),
+        isNotNull(task.listId),
+      ),
+    )
+    .groupBy(task.listId);
+  return Object.fromEntries(rows.map((row) => [row.listId, row.total]));
+}
+
 // Tarefas abertas ou concluídas que atendem a `where`. As concluídas saem pela conclusão
 // mais recente. As abertas saem por data (sem data no fim) e, dentro dela, na ordem manual
 // de /tarefas: posição e criação (SPEC-125; vale também na busca, SPEC-128).

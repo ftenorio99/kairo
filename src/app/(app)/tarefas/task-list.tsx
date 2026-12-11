@@ -48,6 +48,8 @@ type TaskListProps = {
   lists?: List[];
   // undefined: "Todas"; null: "Sem lista"; um id: aquela lista.
   activeListId?: string | null;
+  // Tarefas abertas por id de lista, para o filtro (#146).
+  pendingByList?: Record<string, number>;
   // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
   allDayTime?: string | null;
 };
@@ -59,6 +61,7 @@ export function TaskList({
   today,
   lists = [],
   activeListId,
+  pendingByList,
   allDayTime = null,
 }: TaskListProps) {
   // Ordem manual (SPEC-125): a lista já aparece na ordem nova enquanto o servidor salva;
@@ -112,7 +115,11 @@ export function TaskList({
     <div className="space-y-8">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <ListFilter lists={lists} activeListId={activeListId} />
+          <ListFilter
+            lists={lists}
+            activeListId={activeListId}
+            pendingByList={pendingByList}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"

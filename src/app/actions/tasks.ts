@@ -168,3 +168,9 @@ export async function getInboxCount(): Promise<number> {
   const session = await requireSession();
   return service.countInboxTasks(session.user.id);
 }
+
+// Pendentes de cada lista no filtro de /tarefas (#146). Também é só leitura.
+export async function getOpenCountByList(): Promise<Record<string, number>> {
+  const session = await requireSession();
+  return service.countOpenTasksByList(session.user.id);
+}

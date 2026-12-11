@@ -101,10 +101,14 @@ export async function managedList(page: Page, name: string) {
   return manager.getByRole("listitem").filter({ hasText: name });
 }
 
+// O nome acessível de uma lista com pendentes termina em ", N pendente(s)" (#146).
 export function listFilterLink(page: Page, name: string) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page
     .getByRole("navigation", { name: "Filtrar por lista" })
-    .getByRole("link", { name, exact: true });
+    .getByRole("link", {
+      name: new RegExp(`^${escaped}(, \\d+ pendentes?)?$`),
+    });
 }
 
 type NewEvent = {

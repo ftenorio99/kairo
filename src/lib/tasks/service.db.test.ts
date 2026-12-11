@@ -14,6 +14,7 @@ import {
   completeTaskForApi,
   completeTaskWithNext,
   countInboxTasks,
+  countOpenTasksByList,
   createTask,
   deleteCompletedInList,
   deleteTask,
@@ -573,6 +574,56 @@ describe("serviço de tarefas", () => {
       await deleteList(OWNER, casa.id);
       expect((await getTask(OWNER, listed.id))?.listId).toBeNull();
       expect(await countInboxTasks(OWNER)).toBe(2);
+    });
+  });
+
+  // #146: o número ao lado de cada lista no filtro.
+  describe("countOpenTasksByList", () => {
+    it("conta por lista só as abertas e não excluídas do usuário", async () => {
+      const home = await createList(OWNER, { name: "Casa" });
+      const work = await createList(OWNER, { name: "Trabalho" });
+      await createList(OWNER, { name: "Vazia" });
+      const theirs = await createList(OTHER, { name: "Casa" });
+      await createTask(OWNER, { title: "a", listId: home.id });
+      await createTask(OWNER, {
+        title: "b",
+        listId: home.id,
+        dueDate: "2026-11-20",
+      });
+      await createTask(OWNER, { title: "c", listId: work.id });
+      const done = await createTask(OWNER, { title: "d", listId: work.id });
+      await completeTask(OWNER, done.id);
+      const gone = await createTask(OWNER, { title: "e", listId: work.id });
+      await deleteTask(OWNER, gone.id);
+      await createTask(OWNER, { title: "sem lista" });
+      await createTask(OTHER, { title: "de outro", listId: theirs.id });
+
+      expect(await countOpenTasksByList(OWNER)).toEqual({
+        [home.id]: 2,
+        [work.id]: 1,
+      });
+      expect(await countOpenTasksByList(OTHER)).toEqual({ [theirs.id]: 1 });
+    });
+
+    it("acompanha a criação, a conclusão, a reabertura, a mudança de lista e a exclusão", async () => {
+      const home = await createList(OWNER, { name: "Casa" });
+      const work = await createList(OWNER, { name: "Trabalho" });
+      expect(await countOpenTasksByList(OWNER)).toEqual({});
+
+      const item = await createTask(OWNER, { title: "a", listId: home.id });
+      expect(await countOpenTasksByList(OWNER)).toEqual({ [home.id]: 1 });
+
+      await completeTask(OWNER, item.id);
+      expect(await countOpenTasksByList(OWNER)).toEqual({});
+
+      await reopenTask(OWNER, item.id);
+      expect(await countOpenTasksByList(OWNER)).toEqual({ [home.id]: 1 });
+
+      await updateTask(OWNER, item.id, { listId: work.id });
+      expect(await countOpenTasksByList(OWNER)).toEqual({ [work.id]: 1 });
+
+      await deleteTask(OWNER, item.id);
+      expect(await countOpenTasksByList(OWNER)).toEqual({});
     });
   });
 

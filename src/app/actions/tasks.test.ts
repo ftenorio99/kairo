@@ -13,6 +13,7 @@ import {
   deleteCompletedTasks,
   deleteTask,
   getInboxCount,
+  getOpenCountByList,
   listTasks,
   reopenTask,
   reorderTask,
@@ -30,6 +31,7 @@ vi.mock("@/lib/tasks/service", () => ({
   listTasks: vi.fn(),
   reorderTask: vi.fn(),
   countInboxTasks: vi.fn(),
+  countOpenTasksByList: vi.fn(),
   deleteCompletedInList: vi.fn(),
 }));
 
@@ -276,6 +278,24 @@ describe("actions de tarefas", () => {
 
       expect(await getInboxCount()).toBe(3);
       expect(service.countInboxTasks).toHaveBeenCalledWith(USER_ID);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+  });
+
+  // #146: pendentes de cada lista no filtro.
+  describe("getOpenCountByList", () => {
+    it("sem sessão, lança e não chama o serviço", async () => {
+      vi.mocked(requireSession).mockRejectedValue(new Error("Não autenticado"));
+
+      await expect(getOpenCountByList()).rejects.toThrow("Não autenticado");
+      expect(service.countOpenTasksByList).not.toHaveBeenCalled();
+    });
+
+    it("devolve a contagem do usuário da sessão, sem refresh", async () => {
+      vi.mocked(service.countOpenTasksByList).mockResolvedValue({ l1: 2 });
+
+      expect(await getOpenCountByList()).toEqual({ l1: 2 });
+      expect(service.countOpenTasksByList).toHaveBeenCalledWith(USER_ID);
       expect(refresh).not.toHaveBeenCalled();
     });
   });

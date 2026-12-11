@@ -68,4 +68,47 @@ describe("ListFilter", () => {
     );
     expect(all.className).not.toMatch(/rounded/);
   });
+
+  // #146: pendentes ao lado do nome de cada lista.
+  it("mostra o número de pendentes só na lista que tem alguma", () => {
+    render(<ListFilter lists={LISTS} pendingByList={{ l1: 3 }} />);
+
+    const [, , , home, shopping] = links();
+    expect(home).toHaveAccessibleName("Casa, 3 pendentes");
+    expect(within(home).getByText("3")).toHaveClass("font-mono tabular-nums");
+    expect(shopping).toHaveAccessibleName("Compras");
+    expect(shopping).toHaveTextContent(/^Compras$/);
+  });
+
+  it("usa o singular com uma pendente", () => {
+    render(<ListFilter lists={LISTS} pendingByList={{ l2: 1 }} />);
+
+    expect(
+      screen.getByRole("link", { name: "Compras, 1 pendente" }),
+    ).toHaveAttribute("href", "/tarefas?lista=l2");
+  });
+
+  it("não mostra número com zero nem em Todas, Caixa de entrada e Sem lista", () => {
+    render(<ListFilter lists={LISTS} pendingByList={{ l1: 0 }} />);
+
+    expect(links().map((link) => link.textContent)).toEqual([
+      "Todas",
+      "Caixa de entrada",
+      "Sem lista",
+      "Casa",
+      "Compras",
+    ]);
+  });
+
+  it("atualiza o número quando a contagem muda", () => {
+    const { rerender } = render(
+      <ListFilter lists={LISTS} pendingByList={{ l1: 2 }} />,
+    );
+
+    rerender(<ListFilter lists={LISTS} pendingByList={{ l2: 1 }} />);
+
+    const [, , , home, shopping] = links();
+    expect(home).toHaveAccessibleName("Casa");
+    expect(shopping).toHaveAccessibleName("Compras, 1 pendente");
+  });
 });

@@ -153,6 +153,7 @@ Retangulares, com contorno de 1 px em `--border` e texto pequeno em peso 500.
 - **Neutro** (ex.: nome da lista): fundo `--muted`, texto `--foreground`.
 - **Data urgente** (hoje ou atrasada): texto `--warning`, contorno da mesma cor.
 - **Selecionado:** fundo `--nav-active`, texto `--nav-active-foreground`.
+- **Pendentes por lista:** no filtro de `/tarefas`, o chip de cada lista mostra ao lado do nome quantas tarefas abertas ela tem, em `font-mono` com `tabular-nums`, na cor do texto do chip. Sem pendentes, não aparece número. `Todas`, `Caixa de entrada` e `Sem lista` não têm número. O nome acessível do link é "Nome, N pendentes" (issue #146).
 
 ### Campos de texto
 
@@ -210,3 +211,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-21: padding responsivo das telas no desktop, fio inferior na captura rápida, cabeçalho com botão fechar no `Sheet` e densidade de Semana/Mês (issue #114, [SPEC-114](../specs/SPEC-114.md)).
 - 2026-11-22: botões de ação rápida (`Editar`/`Renomear` e `Excluir`) nos cartões e no gerenciador de listas trocados para ícones `Pencil` e `Trash2` em `size="icon-sm"` com `aria-label` e `title` (issue #118).
 - 2026-12-10: contador da caixa de entrada ao lado de `Tarefas` na navegação (issue #140).
+- 2026-12-10: número de tarefas pendentes ao lado de cada lista no filtro de `/tarefas` (issue #146).
