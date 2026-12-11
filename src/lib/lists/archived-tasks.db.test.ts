@@ -1,7 +1,14 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getDb } from "@/db";
-import { pushSubscription, reminderDelivery, user } from "@/db/schema";
+import {
+  pushSubscription,
+  reminder,
+  reminderDelivery,
+  task,
+  user,
+} from "@/db/schema";
 import type { SendFn } from "@/lib/push/types";
 import { runReminderTick } from "@/lib/reminders/scheduler";
 import {
@@ -21,6 +28,8 @@ import { archiveList, createList } from "./service";
 const OWNER = "user-owner";
 // Tarefa das 14:00 (São Paulo, 17:00 UTC) com 15 minutos → disparo às 16:45 UTC.
 const DUE_DATE = "2026-11-10";
+// Gravação do item e do lembrete, antes do disparo (o agendador ignora o que foi salvo depois).
+const SAVED = new Date("2026-11-10T10:00:00Z");
 const JUST_AFTER = new Date("2026-11-10T16:45:20Z");
 
 describe("tarefas de uma lista arquivada", () => {
@@ -46,6 +55,14 @@ describe("tarefas de uma lista arquivada", () => {
       dueTime: "14:00",
       reminders: [15],
     });
+    await getDb()
+      .update(task)
+      .set({ updatedAt: SAVED })
+      .where(eq(task.id, open.id));
+    await getDb()
+      .update(reminder)
+      .set({ updatedAt: SAVED })
+      .where(eq(reminder.taskId, open.id));
     await archiveList(OWNER, casa.id);
 
     const all = await listTasks(OWNER, { status: "open" });
