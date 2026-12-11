@@ -7,24 +7,31 @@ import { completeTask, reopenTask } from "@/app/actions/tasks";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DueChip } from "@/app/(app)/tarefas/due-chip";
 import type { AgendaItem as Item } from "@/lib/agenda/types";
+import { dueStatus } from "@/lib/tasks/format";
 
 import { ROW_CLASS, TimeCell } from "./agenda-row";
 import { EventAgendaItem, type Editable } from "./event-agenda-item";
+
+// Data e hora de agora (America/Sao_Paulo), tiradas do mesmo instante no servidor (#150).
+export type AgendaNow = { today: string; nowTime: string };
 
 const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
 // Um item da agenda. O rótulo de horário chega pronto do servidor; só a caixa da
 // tarefa roda no cliente (concluir e reabrir, as actions da #10). Com `editable`, só na lista
-// "Itens do dia", o evento ganha Editar e Excluir (SPEC-50).
+// "Itens do dia", o evento ganha Editar e Excluir (SPEC-50). Com `now`, só na visão do dia, a
+// tarefa vencida ganha o chip "Atrasada" (#150).
 export function AgendaItem({
   item,
   editable,
-  overdueToday,
+  now,
+  overdue = false,
 }: {
   item: Item;
   editable?: Editable;
-  // Na seção "Atrasadas", o dia de hoje: a tarefa ganha o chip "Atrasada" (SPEC-93, CA3).
-  overdueToday?: string;
+  now?: AgendaNow;
+  // Na seção "Atrasadas": a tarefa ganha o chip "Atrasada", com a data (SPEC-93, CA3).
+  overdue?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -88,7 +95,7 @@ export function AgendaItem({
   const completed = task.completedAt !== null;
 
   // SPEC-113, CA2: nas atrasadas, a data vem no DueChip e não há coluna vazia de 12ch.
-  if (overdueToday) {
+  if (overdue && now) {
     return (
       <li className="flex items-start gap-3 border bg-card p-3">
         <Checkbox
@@ -111,7 +118,8 @@ export function AgendaItem({
           <DueChip
             dueDate={task.dueDate}
             dueTime={task.dueTime}
-            today={overdueToday}
+            today={now.today}
+            nowTime={now.nowTime}
             completed={completed}
           />
           {error && (
@@ -124,6 +132,16 @@ export function AgendaItem({
     );
   }
 
+  // #150, CA7 a CA9: na lista "Itens do dia", só a tarefa vencida ganha chip; a coluna de
+  // horário já mostra a hora, e um "Hoje" em cada tarefa seria ruído.
+  const isOverdue =
+    now !== undefined &&
+    dueStatus(
+      task.dueDate,
+      task.dueTime,
+      { date: now.today, time: now.nowTime },
+      completed,
+    ) === "overdue";
   const hasTime = item.timeLabel !== null;
   return (
     <li className={ROW_CLASS}>
@@ -153,6 +171,15 @@ export function AgendaItem({
         >
           {task.title}
         </p>
+        {isOverdue && now && (
+          <DueChip
+            dueDate={task.dueDate}
+            dueTime={task.dueTime}
+            today={now.today}
+            nowTime={now.nowTime}
+            completed={completed}
+          />
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

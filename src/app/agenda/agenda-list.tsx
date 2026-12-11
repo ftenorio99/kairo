@@ -1,18 +1,22 @@
 import type { AgendaDay, AgendaItem as Item } from "@/lib/agenda/types";
 
-import { AgendaItem } from "./agenda-item";
+import { AgendaItem, type AgendaNow } from "./agenda-item";
 import type { Editable } from "./event-agenda-item";
 
 export function AgendaList({
   items,
   empty,
   editable,
-  overdueToday,
+  now,
+  overdue,
 }: {
   items: Item[];
   empty: string;
   editable?: Editable;
-  overdueToday?: string;
+  // Só na visão do dia: a data e a hora de agora, para o chip "Atrasada" (#150).
+  now?: AgendaNow;
+  // Seção "Atrasadas" (SPEC-93, CA3).
+  overdue?: boolean;
 }) {
   if (items.length === 0) {
     return <p className="text-muted-foreground">{empty}</p>;
@@ -24,7 +28,8 @@ export function AgendaList({
           key={item.key}
           item={item}
           editable={editable}
-          overdueToday={overdueToday}
+          now={now}
+          overdue={overdue}
         />
       ))}
     </ul>

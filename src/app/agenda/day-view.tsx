@@ -21,7 +21,9 @@ export function DayView({
   agenda: DayAgenda;
   allDayTime?: string | null;
 }) {
-  const { today, day, overdue } = agenda;
+  const { today, nowTime, day, overdue } = agenda;
+  // A data e a hora de agora, do mesmo instante (#150): marcam as vencidas das duas listas.
+  const now = { today, nowTime };
 
   // As atrasadas mostram a data do vencimento no chip "Atrasada", como em /tarefas
   // (SPEC-93, CA3); a coluna de horário fica vazia.
@@ -58,7 +60,7 @@ export function DayView({
       {overdueItems.length > 0 && (
         <section aria-label="Atrasadas" className="space-y-2">
           <h3 className="font-medium">Atrasadas ({overdueItems.length})</h3>
-          <AgendaList items={overdueItems} empty="" overdueToday={today} />
+          <AgendaList items={overdueItems} empty="" now={now} overdue />
         </section>
       )}
 
@@ -67,6 +69,7 @@ export function DayView({
           items={day.items}
           empty="Nada para este dia."
           editable={{ today, allDayTime }}
+          now={now}
         />
       </section>
     </div>
