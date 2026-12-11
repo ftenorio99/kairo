@@ -259,6 +259,7 @@ describe("listListsForApi", () => {
 
     expect(names(lists)).toEqual(["Trabalho", "Casa"]);
     expect(Object.keys(lists[0]).sort()).toEqual([
+      "archivedAt",
       "createdAt",
       "deletedAt",
       "id",
