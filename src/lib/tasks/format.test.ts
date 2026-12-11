@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { dueStatus, formatDue, todayInSaoPaulo } from "./format";
+import {
+  dueStatus,
+  formatDue,
+  timeInSaoPaulo,
+  todayInSaoPaulo,
+} from "./format";
 
 const TODAY = "2026-10-30";
 
@@ -39,26 +44,53 @@ describe("todayInSaoPaulo", () => {
   });
 });
 
-// SPEC-92, CA7 a CA9: só a data conta, e a concluída nunca é urgente.
-describe("dueStatus", () => {
-  it("é atrasada com o vencimento antes de hoje", () => {
-    expect(dueStatus("2026-10-29", TODAY, false)).toBe("overdue");
+describe("timeInSaoPaulo", () => {
+  it("usa a hora de São Paulo, não a de UTC", () => {
+    expect(timeInSaoPaulo(new Date("2026-11-01T02:05:00Z"))).toBe("23:05");
   });
 
-  it("é de hoje com o vencimento no próprio dia", () => {
-    expect(dueStatus(TODAY, TODAY, false)).toBe("today");
+  it("mostra a meia-noite como 00:00", () => {
+    expect(timeInSaoPaulo(new Date("2026-11-01T03:00:00Z"))).toBe("00:00");
+  });
+});
+
+// SPEC-92, CA7 a CA9, e #151.
+describe("dueStatus", () => {
+  const NOW = "12:00";
+  const status = (
+    dueDate: string | null,
+    dueTime: string | null = null,
+    completed = false,
+  ) => dueStatus(dueDate, dueTime, TODAY, NOW, completed);
+
+  it("está vencida com a data antes de hoje, com ou sem hora", () => {
+    expect(status("2026-10-29")).toBe("overdue");
+    expect(status("2026-10-29", "23:59")).toBe("overdue");
+  });
+
+  it("está vencida quando é de hoje e a hora já passou", () => {
+    expect(status(TODAY, "11:59")).toBe("overdue");
+  });
+
+  it("é de hoje enquanto a hora não passou", () => {
+    expect(status(TODAY, "12:00")).toBe("today");
+    expect(status(TODAY, "12:01")).toBe("today");
+  });
+
+  it("é de hoje, não vencida, quando não tem hora", () => {
+    expect(dueStatus(TODAY, null, TODAY, "23:59", false)).toBe("today");
   });
 
   it("é futura com o vencimento depois de hoje", () => {
-    expect(dueStatus("2026-10-31", TODAY, false)).toBe("upcoming");
+    expect(status("2026-10-31", "00:00")).toBe("upcoming");
   });
 
   it("não tem situação sem data", () => {
-    expect(dueStatus(null, TODAY, false)).toBeNull();
+    expect(status(null)).toBeNull();
   });
 
-  it("não é urgente quando a tarefa está concluída", () => {
-    expect(dueStatus("2026-10-01", TODAY, true)).toBe("upcoming");
-    expect(dueStatus(TODAY, TODAY, true)).toBe("upcoming");
+  it("nunca está vencida quando concluída", () => {
+    expect(status("2026-10-01", null, true)).toBe("upcoming");
+    expect(status(TODAY, "08:00", true)).toBe("upcoming");
   });
 });

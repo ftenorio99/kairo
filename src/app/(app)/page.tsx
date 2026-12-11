@@ -5,6 +5,7 @@ import { getReminderSettings } from "@/app/actions/reminders";
 
 import { DayView } from "@/app/agenda/day-view";
 import { DAY_PARAM } from "@/app/agenda/routes";
+import { timeInSaoPaulo } from "@/lib/tasks/format";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -40,6 +41,7 @@ async function Day({ searchParams }: { searchParams: SearchParams }) {
   return (
     <DayView
       agenda={result.data}
+      nowTime={timeInSaoPaulo()}
       allDayTime={settings.ok ? settings.data.allDayTime : null}
     />
   );

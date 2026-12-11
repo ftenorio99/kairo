@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { listLists } from "@/app/actions/lists";
 import { getReminderSettings } from "@/app/actions/reminders";
 import { listTasks } from "@/app/actions/tasks";
-import { todayInSaoPaulo } from "@/lib/tasks/format";
+import { timeInSaoPaulo, todayInSaoPaulo } from "@/lib/tasks/format";
 
 import { loadListCounts } from "./list-counts";
 import {
@@ -85,11 +85,15 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
 
   if (!open.ok || !completed.ok) return <LoadError />;
 
+  // O mesmo instante para o dia e a hora.
+  const now = new Date();
+
   return (
     <TaskList
       open={open.data}
       completed={completed.data}
-      today={todayInSaoPaulo()}
+      today={todayInSaoPaulo(now)}
+      nowTime={timeInSaoPaulo(now)}
       lists={lists.data}
       listCounts={listCounts}
       activeListId={inbox ? INBOX_PARAM : listId}

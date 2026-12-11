@@ -11,7 +11,7 @@ function chip() {
 
 // SPEC-92, CA7 a CA10.
 describe("DueChip", () => {
-  it("CA7: marca a atrasada em âmbar, com o texto e a data", () => {
+  it("CA7: marca a vencida em âmbar, com o texto e a data", () => {
     render(
       <DueChip
         dueDate="2026-10-28"
@@ -21,25 +21,57 @@ describe("DueChip", () => {
       />,
     );
 
-    expect(chip()).toHaveTextContent("Atrasada");
+    expect(chip()).toHaveTextContent("Vencida");
     expect(chip()).toHaveTextContent("qua., 28 de out.");
     expect(chip()).toHaveClass("text-warning", "border-warning");
   });
 
-  it("CA8: marca a de hoje em âmbar, com a hora, mesmo já passada", () => {
+  it("CA8: marca a de hoje em âmbar, com a hora ainda por vir", () => {
     render(
       <DueChip
         dueDate={TODAY}
         dueTime="07:00"
         today={TODAY}
+        nowTime="06:00"
         completed={false}
       />,
     );
 
     expect(chip()).toHaveTextContent("Hoje");
     expect(chip()).toHaveTextContent("07:00");
-    expect(chip()).not.toHaveTextContent("Atrasada");
+    expect(chip()).not.toHaveTextContent("Vencida");
     expect(chip()).toHaveClass("text-warning", "border-warning");
+  });
+
+  it("#151: marca como vencida a de hoje com a hora já passada", () => {
+    render(
+      <DueChip
+        dueDate={TODAY}
+        dueTime="07:00"
+        today={TODAY}
+        nowTime="07:01"
+        completed={false}
+      />,
+    );
+
+    expect(chip()).toHaveTextContent("Vencida");
+    expect(chip()).toHaveTextContent("07:00");
+    expect(chip()).toHaveClass("text-warning", "border-warning");
+  });
+
+  it("#151: a de hoje sem hora não está vencida", () => {
+    render(
+      <DueChip
+        dueDate={TODAY}
+        dueTime={null}
+        today={TODAY}
+        nowTime="23:59"
+        completed={false}
+      />,
+    );
+
+    expect(chip()).toHaveTextContent("Hoje");
+    expect(chip()).not.toHaveTextContent("Vencida");
   });
 
   it("CA9: deixa neutra a data futura", () => {
@@ -62,7 +94,7 @@ describe("DueChip", () => {
       <DueChip dueDate="2026-10-01" dueTime={null} today={TODAY} completed />,
     );
 
-    expect(chip()).not.toHaveTextContent("Atrasada");
+    expect(chip()).not.toHaveTextContent("Vencida");
     expect(chip()).not.toHaveClass("text-warning");
   });
 

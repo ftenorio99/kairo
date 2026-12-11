@@ -1,7 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { buildDays } from "@/lib/agenda/build";
 import type { DayAgenda } from "@/lib/agenda/types";
+import type { Task } from "@/lib/tasks/types";
 
 import { DayView } from "./day-view";
 import { someEvent, someTask } from "./fixtures";
@@ -153,7 +155,7 @@ describe("DayView", () => {
     );
   });
 
-  it('SPEC-93 CA3: mostra as atrasadas com o chip "Atrasada" e a data do vencimento', () => {
+  it('SPEC-93 CA3: mostra as atrasadas com o chip "Vencida" e a data do vencimento', () => {
     render(
       <DayView
         agenda={agenda({
@@ -170,8 +172,40 @@ describe("DayView", () => {
     ).toBeInTheDocument();
     expect(within(overdue).getByText("Pagar boleto")).toBeInTheDocument();
     const chip = overdue.querySelector('[data-slot="due-chip"]');
-    expect(chip).toHaveTextContent("Atrasada");
+    expect(chip).toHaveTextContent("Vencida");
     expect(chip).toHaveTextContent("sex., 6 de nov.");
     expect(chip).toHaveClass("text-warning", "border-warning");
+  });
+
+  // #151: destaque nas tarefas vencidas da lista "Itens do dia".
+  function renderDay(date: string, tasks: Task[], nowTime = "12:00") {
+    const [day] = buildDays(date, date, [], tasks);
+    render(<DayView agenda={agenda({ day })} nowTime={nowTime} />);
+    return screen.getByRole("region", { name: "Itens do dia" });
+  }
+
+  it("#151: marca como vencida só a tarefa de hoje com a hora já passada", () => {
+    const list = renderDay(TODAY, [
+      someTask({ id: "a", title: "Passada", dueTime: "11:00" }),
+      someTask({ id: "b", title: "Mais tarde", dueTime: "13:00" }),
+      someTask({ id: "c", title: "Sem hora" }),
+    ]);
+
+    const marked = within(list).getByText("Vencida").closest("li");
+    expect(marked).toHaveTextContent("Passada");
+  });
+
+  it("#151: marca as tarefas abertas de um dia que já passou", () => {
+    const list = renderDay("2026-11-09", [someTask({ dueDate: "2026-11-09" })]);
+
+    expect(within(list).getByText("Vencida")).toBeInTheDocument();
+  });
+
+  it("#151: nunca marca a tarefa concluída", () => {
+    const list = renderDay("2026-11-09", [
+      someTask({ dueDate: "2026-11-09", completedAt: new Date() }),
+    ]);
+
+    expect(within(list).queryByText("Vencida")).not.toBeInTheDocument();
   });
 });

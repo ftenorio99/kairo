@@ -207,7 +207,7 @@ describe("TaskItem", () => {
 
   it("SPEC-92 CA7: marca o vencimento atrasado com o chip em âmbar", () => {
     renderItem({ ...TASK, dueDate: "2026-10-29", dueTime: null });
-    expect(screen.getByText("Atrasada")).toBeInTheDocument();
+    expect(screen.getByText("Vencida")).toBeInTheDocument();
   });
 
   it("SPEC-92 CA11: a concluída fica tachada, regular e com opacidade de 45%", () => {

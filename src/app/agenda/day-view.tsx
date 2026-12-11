@@ -17,13 +17,16 @@ const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 export function DayView({
   agenda,
   allDayTime = null,
+  nowTime = "00:00",
 }: {
   agenda: DayAgenda;
+  // Hora atual ("HH:MM"), para marcar as tarefas de hoje que já venceram (#151).
+  nowTime?: string;
   allDayTime?: string | null;
 }) {
   const { today, day, overdue } = agenda;
 
-  // As atrasadas mostram a data do vencimento no chip "Atrasada", como em /tarefas
+  // As atrasadas mostram a data do vencimento no chip "Vencida", como em /tarefas
   // (SPEC-93, CA3); a coluna de horário fica vazia.
   const overdueItems: AgendaItem[] = overdue.map((task) => ({
     kind: "task",
@@ -67,6 +70,7 @@ export function DayView({
           items={day.items}
           empty="Nada para este dia."
           editable={{ today, allDayTime }}
+          now={{ today, time: nowTime }}
         />
       </section>
     </div>
