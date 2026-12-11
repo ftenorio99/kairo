@@ -12,6 +12,7 @@ import {
   INBOX_PARAM,
   ListFilter,
   NO_LIST_PARAM,
+  OVERDUE_PARAM,
   listHref,
 } from "./list-filter";
 import { TaskList } from "./task-list";
@@ -43,7 +44,7 @@ export default function TasksPage({
 }
 
 // ?lista= ausente: todas; "entrada": a caixa de entrada; "sem-lista": só as sem lista;
-// outro valor: o id de uma lista.
+// "atrasadas": as abertas com data anterior a hoje; outro valor: o id de uma lista.
 function parseListParam(value: string | string[] | undefined) {
   if (typeof value !== "string") return undefined;
   return value === NO_LIST_PARAM ? null : value;
@@ -52,7 +53,8 @@ function parseListParam(value: string | string[] | undefined) {
 async function Tasks({ searchParams }: { searchParams: SearchParams }) {
   const param = parseListParam((await searchParams).lista);
   const inbox = param === INBOX_PARAM;
-  const listId = inbox ? undefined : param;
+  const overdue = param === OVERDUE_PARAM;
+  const listId = inbox || overdue ? undefined : param;
 
   // As pendentes de cada lista (#147) vêm junto com as listas; uma falha nelas só tira os
   // números do filtro.
@@ -79,23 +81,31 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
 
   const [open, completed, settings] = await Promise.all([
     listTasks({ status: "open", listId, inbox }),
-    listTasks({ status: "completed", listId, inbox }),
+    // O filtro "Atrasadas" não mostra concluídas (#167, CA4).
+    overdue ? null : listTasks({ status: "completed", listId, inbox }),
     getReminderSettings(),
   ]);
 
-  if (!open.ok || !completed.ok) return <LoadError />;
+  if (!open.ok || (completed && !completed.ok)) return <LoadError />;
 
   // Um único instante dá a data e a hora de agora (#150, CA5).
   const now = nowInSaoPaulo();
+  // Só a data conta (#167, CA3): a de hoje com a hora já passada fica fora, diferente do
+  // chip "Atrasada" (dueStatus).
+  const shownOpen = overdue
+    ? open.data.filter(
+        (task) => task.dueDate !== null && task.dueDate < now.date,
+      )
+    : open.data;
   return (
     <TaskList
-      open={open.data}
-      completed={completed.data}
+      open={shownOpen}
+      completed={completed?.data ?? []}
       today={now.date}
       nowTime={now.time}
       lists={lists.data}
       listCounts={listCounts}
-      activeListId={inbox ? INBOX_PARAM : listId}
+      activeListId={inbox || overdue ? param : listId}
       allDayTime={settings.ok ? settings.data.allDayTime : null}
     />
   );

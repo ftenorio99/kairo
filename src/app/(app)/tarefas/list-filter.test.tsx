@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskList } from "@/lib/lists/types";
 
-import { INBOX_PARAM, ListFilter, listHref } from "./list-filter";
+import {
+  INBOX_PARAM,
+  ListFilter,
+  OVERDUE_PARAM,
+  listHref,
+} from "./list-filter";
 
 const LISTS: TaskList[] = [
   { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
@@ -26,13 +31,14 @@ describe("listHref", () => {
     expect(listHref()).toBe("/tarefas");
     expect(listHref(null)).toBe("/tarefas?lista=sem-lista");
     expect(listHref(INBOX_PARAM)).toBe("/tarefas?lista=entrada");
+    expect(listHref(OVERDUE_PARAM)).toBe("/tarefas?lista=atrasadas");
     expect(listHref("l1")).toBe("/tarefas?lista=l1");
   });
 });
 
 describe("ListFilter", () => {
   // SPEC-71, CA6: a Caixa de entrada entre Todas e Sem lista.
-  it("mostra Todas, Caixa de entrada, Sem lista e as listas, nessa ordem e com os links certos", () => {
+  it("mostra Todas, Caixa de entrada, Sem lista, Atrasadas e as listas, nessa ordem e com os links certos", () => {
     render(<ListFilter lists={LISTS} />);
 
     expect(
@@ -41,6 +47,7 @@ describe("ListFilter", () => {
       ["Todas", "/tarefas"],
       ["Caixa de entrada", "/tarefas?lista=entrada"],
       ["Sem lista", "/tarefas?lista=sem-lista"],
+      ["Atrasadas", "/tarefas?lista=atrasadas"],
       ["Casa", "/tarefas?lista=l1"],
       ["Compras", "/tarefas?lista=l2"],
     ]);
@@ -50,6 +57,8 @@ describe("ListFilter", () => {
     [undefined, "Todas"],
     [INBOX_PARAM, "Caixa de entrada"],
     [null, "Sem lista"],
+    // #167, CA1.
+    [OVERDUE_PARAM, "Atrasadas"],
     ["l2", "Compras"],
   ])("marca a opção ativa com aria-current (%s)", (activeListId, label) => {
     render(<ListFilter lists={LISTS} activeListId={activeListId} />);
@@ -139,15 +148,26 @@ describe("ListFilter", () => {
     });
 
     // CA5: contagens com chaves que não são listas não aparecem nas três opções fixas.
-    it("Todas, Caixa de entrada e Sem lista nunca mostram número", () => {
+    it("Todas, Caixa de entrada, Sem lista e Atrasadas nunca mostram número", () => {
       render(
         <ListFilter
           lists={MANY}
-          counts={{ ...COUNTS, entrada: 5, "sem-lista": 3, null: 2 }}
+          counts={{
+            ...COUNTS,
+            entrada: 5,
+            "sem-lista": 3,
+            atrasadas: 4,
+            null: 2,
+          }}
         />,
       );
 
-      for (const name of ["Todas", "Caixa de entrada", "Sem lista"]) {
+      for (const name of [
+        "Todas",
+        "Caixa de entrada",
+        "Sem lista",
+        "Atrasadas",
+      ]) {
         const link = filterLink(name);
         expect(link).toHaveTextContent(new RegExp(`^${name}$`));
         expect(link.children).toHaveLength(0);
@@ -167,6 +187,7 @@ describe("ListFilter", () => {
         ["/tarefas", null],
         ["/tarefas?lista=entrada", null],
         ["/tarefas?lista=sem-lista", null],
+        ["/tarefas?lista=atrasadas", null],
         ["/tarefas?lista=l1", null],
         ["/tarefas?lista=l2", null],
         ["/tarefas?lista=l3", null],
@@ -182,6 +203,7 @@ describe("ListFilter", () => {
         "Todas",
         "Caixa de entrada",
         "Sem lista",
+        "Atrasadas",
         "Casa",
         "Compras",
         "Trabalho",

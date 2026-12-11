@@ -789,3 +789,81 @@ describe("TaskList e limpar concluídas", () => {
     },
   );
 });
+
+// #167: o filtro "Atrasadas".
+describe("TaskList e o filtro Atrasadas", () => {
+  const LISTS = [
+    { id: "l1", name: "Casa", createdAt: new Date(), updatedAt: new Date() },
+  ];
+
+  function renderOverdue(props: Partial<ComponentProps<typeof TaskList>> = {}) {
+    return render(
+      <TaskList
+        open={[]}
+        completed={[]}
+        today={TODAY}
+        nowTime={NOW_TIME}
+        lists={LISTS}
+        activeListId="atrasadas"
+        {...props}
+      />,
+    );
+  }
+
+  it("CA4: não mostra a seção Concluídas nem o botão de limpar", () => {
+    renderOverdue({ completed: [task("c", "Feita", true)] });
+
+    expect(screen.queryByText(/Concluídas/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Feita")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Limpar concluídas" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('CA5: sem atrasadas, mostra "Nenhuma tarefa atrasada"', () => {
+    renderOverdue();
+
+    expect(screen.getByText("Nenhuma tarefa atrasada")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Nenhuma tarefa aberta."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("CA5: nos outros filtros a mensagem não muda", () => {
+    for (const activeListId of [undefined, null, "entrada", "l1"]) {
+      const view = renderOverdue({ activeListId });
+      expect(screen.getByText("Nenhuma tarefa aberta.")).toBeInTheDocument();
+      expect(
+        screen.queryByText("Nenhuma tarefa atrasada"),
+      ).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it("CA6: a tarefa criada sem escolher lista fica sem lista", async () => {
+    const create = vi.mocked(createTask);
+    create.mockReset();
+    create.mockResolvedValue({ ok: true, data: task("n", "Ligar") });
+    renderOverdue();
+
+    const row = screen.getByRole("region", { name: "Nova tarefa" });
+    fireEvent.change(within(row).getByLabelText("Título"), {
+      target: { value: "Ligar" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Adicionar" }));
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({ title: "Ligar" }),
+    );
+  });
+
+  it("CA6: o painel de nova tarefa abre sem lista escolhida", async () => {
+    renderOverdue();
+
+    const row = screen.getByRole("region", { name: "Nova tarefa" });
+    fireEvent.click(within(row).getByRole("button", { name: "Mais detalhes" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Nova tarefa" });
+    expect(within(dialog).getByLabelText("Lista")).toHaveValue("");
+  });
+});

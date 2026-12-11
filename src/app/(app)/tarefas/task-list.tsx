@@ -15,7 +15,7 @@ import { REORDER_ERROR, SORT_ERROR } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
 
 import { ClearCompleted } from "./clear-completed";
-import { INBOX_PARAM, ListFilter } from "./list-filter";
+import { INBOX_PARAM, ListFilter, OVERDUE_PARAM } from "./list-filter";
 import { ListManager } from "./list-manager";
 import { groupKey, groupSizes, moveWithinGroup } from "./reorder";
 import { TaskForm } from "./task-form";
@@ -50,7 +50,7 @@ type TaskListProps = {
   lists?: List[];
   // Pendentes por id de lista, para o filtro (#147).
   listCounts?: Record<string, number>;
-  // undefined: "Todas"; null: "Sem lista"; um id: aquela lista.
+  // undefined: "Todas"; null: "Sem lista"; OVERDUE_PARAM: "Atrasadas"; um id: aquela lista.
   activeListId?: string | null;
   // Horário dos Ajustes para o lembrete "no dia anterior" (SPEC-26).
   allDayTime?: string | null;
@@ -76,6 +76,7 @@ export function TaskList({
   // já tinha mostrado durante o movimento.
   const [dropRound, setDropRound] = useState(0);
   const sizes = groupSizes(shownOpen);
+  const overdue = activeListId === OVERDUE_PARAM;
 
   function handleDragEnd({ operation, canceled }: DragEndEvent) {
     // Esc devolve a tarefa ao lugar; o próprio dnd-kit desfaz o movimento.
@@ -143,7 +144,9 @@ export function TaskList({
           key={activeListId ?? String(activeListId)}
           lists={lists}
           defaultListId={
-            activeListId === INBOX_PARAM ? null : (activeListId ?? null)
+            activeListId === INBOX_PARAM || overdue
+              ? null
+              : (activeListId ?? null)
           }
           allDayTime={allDayTime}
         />
@@ -181,11 +184,13 @@ export function TaskList({
             </ul>
           </DragDropProvider>
         ) : (
-          <p className="text-muted-foreground">Nenhuma tarefa aberta.</p>
+          <p className="text-muted-foreground">
+            {overdue ? "Nenhuma tarefa atrasada" : "Nenhuma tarefa aberta."}
+          </p>
         )}
       </section>
 
-      {completed.length > 0 && (
+      {!overdue && completed.length > 0 && (
         <div className="space-y-2">
           {/* Fora do <summary>, para clicar não abrir nem fechar a seção (#141). Só com
               uma lista específica no filtro. */}

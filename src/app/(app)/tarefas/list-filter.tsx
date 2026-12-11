@@ -8,10 +8,13 @@ export const NO_LIST_PARAM = "sem-lista";
 // Valor de ?lista= da caixa de entrada: tarefas sem lista e sem data (SPEC-71). Os ids das
 // listas são UUIDs, então o valor não se confunde com uma lista.
 export const INBOX_PARAM = "entrada";
+// Valor de ?lista= das atrasadas: tarefas abertas com data anterior a hoje (#167).
+export const OVERDUE_PARAM = "atrasadas";
 
 type ListFilterProps = {
   lists: TaskList[];
-  // undefined: "Todas"; INBOX_PARAM: "Caixa de entrada"; null: "Sem lista"; um id: aquela lista.
+  // undefined: "Todas"; INBOX_PARAM: "Caixa de entrada"; null: "Sem lista";
+  // OVERDUE_PARAM: "Atrasadas"; um id: aquela lista.
   activeListId?: string | null;
   // Pendentes por id de lista (#147); uma lista ausente vale 0 e fica sem número.
   counts?: Record<string, number>;
@@ -37,7 +40,7 @@ function pendingLabel(name: string, count: number) {
 
 // Filtro por lista (F11): links que trocam ?lista=, para o filtro sobreviver ao recarregar.
 // Só as listas do usuário mostram quantas tarefas pendentes têm (#147); "Todas", "Caixa de
-// entrada" e "Sem lista" ficam sem número.
+// entrada", "Sem lista" e "Atrasadas" ficam sem número.
 export function ListFilter({
   lists,
   activeListId,
@@ -52,6 +55,7 @@ export function ListFilter({
     { key: "all", label: "Todas", listId: undefined, count: 0 },
     { key: "inbox", label: "Caixa de entrada", listId: INBOX_PARAM, count: 0 },
     { key: "none", label: "Sem lista", listId: null, count: 0 },
+    { key: "overdue", label: "Atrasadas", listId: OVERDUE_PARAM, count: 0 },
     ...lists.map((list) => ({
       key: list.id,
       label: list.name,
