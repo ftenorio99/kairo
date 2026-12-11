@@ -1,8 +1,9 @@
 "use client";
 
 import { cn } from "cn";
-import { GripVertical, Pencil, Trash2 } from "lucide-react";
+import { Copy, GripVertical, Pencil, Trash2 } from "lucide-react";
 import {
+  useEffect,
   useRef,
   useState,
   useTransition,
@@ -10,7 +11,12 @@ import {
   type Ref,
 } from "react";
 
-import { completeTask, deleteTask, reopenTask } from "@/app/actions/tasks";
+import {
+  completeTask,
+  deleteTask,
+  duplicateTask,
+  reopenTask,
+} from "@/app/actions/tasks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet } from "@/components/ui/sheet";
@@ -26,6 +32,13 @@ import {
 import { DueChip } from "./due-chip";
 import { TaskChecklist } from "./task-checklist";
 import { SAVE_ERROR, TaskForm } from "./task-form";
+
+export const DUPLICATED = "Tarefa duplicada.";
+
+// A cópia (#198) é um item novo da lista, que só existe depois do refresh da action: o id
+// dela fica aqui para o item, ao montar, abrir o próprio painel com a mensagem.
+const DUPLICATE_EVENT = "kairo:task-duplicated";
+let openAfterDuplicate: string | null = null;
 
 type Mode = "view" | "edit" | "confirm-delete";
 
@@ -89,6 +102,21 @@ export function TaskItem({
   // O foco volta ao "Editar" quando o painel fecha (SPEC-92, CA3 e CA5).
   const editRef = useRef<HTMLButtonElement>(null);
 
+  const [duplicated, setDuplicated] = useState(false);
+
+  // Abre o painel se a cópia já montou antes do id chegar, ou se montar depois.
+  useEffect(() => {
+    function openIfCopy() {
+      if (openAfterDuplicate !== task.id) return;
+      openAfterDuplicate = null;
+      setDuplicated(true);
+      setMode("edit");
+    }
+    openIfCopy();
+    window.addEventListener(DUPLICATE_EVENT, openIfCopy);
+    return () => window.removeEventListener(DUPLICATE_EVENT, openIfCopy);
+  }, [task.id]);
+
   const completed = task.completedAt !== null;
   // Só as abertas de prioridade alta têm indicador (F12).
   const highPriority = !completed && task.priority === "high";
@@ -106,6 +134,22 @@ export function TaskItem({
       try {
         const result = await action();
         if (!result.ok) setError(firstError(result.errors));
+      } catch {
+        setError(SAVE_ERROR);
+      }
+    });
+  }
+
+  function duplicate() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await duplicateTask(task.id);
+        if (result.ok) {
+          openAfterDuplicate = result.data.id;
+          window.dispatchEvent(new Event(DUPLICATE_EVENT));
+          setMode("view");
+        } else setError(firstError(result.errors));
       } catch {
         setError(SAVE_ERROR);
       }
@@ -285,6 +329,20 @@ export function TaskItem({
             {formatCreatedAt(task.createdAt, today)}
           </time>
         </p>
+        {duplicated && (
+          <p role="status" className="text-sm">
+            {DUPLICATED}
+          </p>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={duplicate}
+          disabled={isPending}
+        >
+          <Copy aria-hidden="true" className="size-4" />
+          Duplicar
+        </Button>
         <TaskForm
           mode="edit"
           task={task}
