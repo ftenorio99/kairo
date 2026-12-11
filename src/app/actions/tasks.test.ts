@@ -10,6 +10,7 @@ import type { Task } from "@/lib/tasks/types";
 import {
   completeTask,
   createTask,
+  deleteCompletedTasks,
   deleteTask,
   getInboxCount,
   listTasks,
@@ -29,6 +30,7 @@ vi.mock("@/lib/tasks/service", () => ({
   listTasks: vi.fn(),
   reorderTask: vi.fn(),
   countInboxTasks: vi.fn(),
+  deleteCompletedInList: vi.fn(),
 }));
 
 const USER_ID = "u1";
@@ -274,6 +276,62 @@ describe("actions de tarefas", () => {
 
       expect(await getInboxCount()).toBe(3);
       expect(service.countInboxTasks).toHaveBeenCalledWith(USER_ID);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+  });
+
+  // #141: "Limpar concluídas" de uma lista.
+  describe("deleteCompletedTasks", () => {
+    const listMissing = {
+      ok: false,
+      errors: { listId: ["Lista não encontrada."] },
+    };
+
+    it("sem sessão, lança e não chama o serviço", async () => {
+      vi.mocked(requireSession).mockRejectedValue(new Error("Não autenticado"));
+
+      await expect(deleteCompletedTasks("l1")).rejects.toThrow(
+        "Não autenticado",
+      );
+      expect(service.deleteCompletedInList).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("passa o usuário da sessão e a lista ao serviço, devolve a quantidade e chama refresh", async () => {
+      vi.mocked(service.deleteCompletedInList).mockResolvedValue(3);
+
+      expect(await deleteCompletedTasks("l1")).toEqual({ ok: true, data: 3 });
+      expect(service.deleteCompletedInList).toHaveBeenCalledWith(USER_ID, "l1");
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+
+    it("CA8: lista do usuário sem concluídas devolve 0", async () => {
+      vi.mocked(service.deleteCompletedInList).mockResolvedValue(0);
+
+      expect(await deleteCompletedTasks("l1")).toEqual({ ok: true, data: 0 });
+    });
+
+    it("CA8: um id vazio é recusado sem chamar o serviço nem refresh", async () => {
+      expect(await deleteCompletedTasks("")).toEqual(listMissing);
+      expect(service.deleteCompletedInList).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("CA8: lista inexistente ou de outro usuário é recusada sem refresh", async () => {
+      vi.mocked(service.deleteCompletedInList).mockRejectedValue(
+        new ListNotFoundError(),
+      );
+
+      expect(await deleteCompletedTasks("de-outro")).toEqual(listMissing);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("outros erros do serviço continuam lançando, sem refresh", async () => {
+      vi.mocked(service.deleteCompletedInList).mockRejectedValue(
+        new Error("banco fora"),
+      );
+
+      await expect(deleteCompletedTasks("l1")).rejects.toThrow("banco fora");
       expect(refresh).not.toHaveBeenCalled();
     });
   });

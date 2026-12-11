@@ -593,6 +593,32 @@ export function deleteTask(userId: string, id: string) {
   return updateActive(userId, id, { deletedAt: sql`now()` });
 }
 
+// Botão "Limpar concluídas" de /tarefas (#141): exclui, num update só, as concluídas e não
+// excluídas da lista `listId` do usuário, renovando updated_at para o "alterados desde"
+// (ADR 0016). As abertas, inclusive a tarefa aberta de uma série recorrente, ficam. Como em
+// deleteTask, os lembretes não são apagados. Lança ListNotFoundError se a lista não for do
+// usuário ou estiver excluída. Devolve quantas tarefas excluiu.
+export async function deleteCompletedInList(
+  userId: string,
+  listId: string,
+): Promise<number> {
+  await assertOwnList(userId, listId);
+
+  const rows = await getDb()
+    .update(task)
+    .set({ deletedAt: sql`now()`, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(task.userId, userId),
+        eq(task.listId, listId),
+        isNotNull(task.completedAt),
+        isNull(task.deletedAt),
+      ),
+    )
+    .returning({ id: task.id });
+  return rows.length;
+}
+
 // Item da API (ADR 0016): os campos da tarefa, sem os lembretes, mais deletedAt.
 function toApiTask(item: Task, deletedAt: Date | null): ApiTask {
   return {

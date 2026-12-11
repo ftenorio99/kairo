@@ -28,6 +28,30 @@ export function formatEventRange(event: Schedule, today: string): string {
   return `${formatDue(event.startDate, event.startTime, today)} – ${formatDue(event.endDate, event.endTime, today)}`;
 }
 
+// Instante de uma data e hora locais em minutos, lido como UTC: a diferença entre dois deles
+// não passa por fuso nem horário de verão (ADR 0006). Inválido, NaN.
+function localMinutes(date: string, time: string) {
+  return Date.parse(`${date}T${time}:00Z`) / 60_000;
+}
+
+// Duração de um evento com hora no cartão da agenda (SPEC-142): "30 min", "1h", "1h30",
+// "26h30" (24h ou mais continua em horas). Dia inteiro, sem hora ou com o fim igual ou
+// anterior ao início, null.
+export function formatEventDuration(event: Schedule): string | null {
+  if (event.allDay || !event.startTime || !event.endTime) return null;
+  const total =
+    localMinutes(event.endDate, event.endTime) -
+    localMinutes(event.startDate, event.startTime);
+  if (!Number.isFinite(total) || total <= 0) return null;
+
+  if (total < 60) return `${total} min`;
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return minutes === 0
+    ? `${hours}h`
+    : `${hours}h${String(minutes).padStart(2, "0")}`;
+}
+
 const REPEAT_SUMMARY: Record<Repeat, string> = {
   daily: "Repete todo dia",
   weekly: "Repete toda semana",

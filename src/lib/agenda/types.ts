@@ -4,8 +4,16 @@ import type { Task } from "@/lib/tasks/types";
 // Um item da agenda num dia. A key ("task:<id>:<data>" ou "event:<id>:<ocorrência>:<data>")
 // é única por dia, porque um evento de vários dias aparece em cada dia que ocupa e duas
 // ocorrências de uma série podem dividir o mesmo dia.
+// No evento, `durationLabel` é a duração total ("1h30"), igual em todos os dias; null no
+// dia inteiro (SPEC-142).
 export type AgendaItem =
-  | { kind: "event"; key: string; event: CalendarEvent; timeLabel: string }
+  | {
+      kind: "event";
+      key: string;
+      event: CalendarEvent;
+      timeLabel: string;
+      durationLabel: string | null;
+    }
   | { kind: "task"; key: string; task: Task; timeLabel: string | null };
 
 export type AgendaDay = {

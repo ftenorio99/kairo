@@ -1,3 +1,4 @@
+import { formatEventDuration } from "@/lib/events/format";
 import type { CalendarEvent } from "@/lib/events/types";
 import type { Task } from "@/lib/tasks/types";
 
@@ -34,6 +35,8 @@ function eventEntry(event: CalendarEvent, day: string): Sortable {
     key: `event:${event.id}:${event.occurrenceDate}:${day}`,
     event,
     timeLabel: eventTimeLabel(event, day),
+    // A duração total do evento, a mesma em cada dia que ele ocupa (SPEC-142).
+    durationLabel: formatEventDuration(event),
   };
   const createdAt = event.createdAt.getTime();
 

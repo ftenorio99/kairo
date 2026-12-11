@@ -99,6 +99,7 @@ describe("DayView", () => {
                 key: "event:e1",
                 event: someEvent(),
                 timeLabel: "09:00–10:00",
+                durationLabel: "1h",
               },
               {
                 kind: "task",
@@ -121,6 +122,35 @@ describe("DayView", () => {
       expect.stringContaining("Pagar a conta"),
     ]);
     expect(screen.getByText("1 de 3 tarefas concluídas")).toBeInTheDocument();
+  });
+
+  it("SPEC-142 CA5: o evento com hora mostra a duração em Itens do dia", () => {
+    render(
+      <DayView
+        agenda={agenda({
+          day: {
+            date: TODAY,
+            items: [
+              {
+                kind: "event",
+                key: "event:e1",
+                event: someEvent({ startTime: "09:30", endTime: "10:30" }),
+                timeLabel: "09:30–10:30",
+                durationLabel: "1h",
+              },
+            ],
+            progress: { completed: 0, total: 0 },
+          },
+        })}
+      />,
+    );
+
+    const list = screen.getByRole("region", { name: "Itens do dia" });
+    const duration = list.querySelector('[data-slot="duration"]');
+    expect(duration).toHaveTextContent("Duração: 1h");
+    expect(list.querySelector('[data-slot="time-cell"]')).toContainElement(
+      duration as HTMLElement,
+    );
   });
 
   it('SPEC-93 CA3: mostra as atrasadas com o chip "Atrasada" e a data do vencimento', () => {

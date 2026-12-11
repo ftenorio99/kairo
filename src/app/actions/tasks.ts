@@ -6,6 +6,7 @@ import type { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
 import { LIST_NOT_FOUND, ListNotFoundError } from "@/lib/lists/service";
 import {
+  clearCompletedListId,
   createTaskInput,
   fieldErrors,
   listTasksInput,
@@ -124,6 +125,28 @@ export async function sortTasksByDueTime(): Promise<ActionResult<null>> {
   await service.sortTasksByDueTime(session.user.id);
   refresh();
   return { ok: true, data: null };
+}
+
+// Botão "Limpar concluídas" de /tarefas (#141): exclui as concluídas da lista e devolve
+// quantas. Uma lista vazia, inexistente ou de outro usuário vira o erro do campo listId.
+export async function deleteCompletedTasks(
+  listId: string,
+): Promise<ActionResult<number>> {
+  const session = await requireSession();
+  const parsed = clearCompletedListId.safeParse(listId);
+  if (!parsed.success) return LIST_MISSING;
+
+  try {
+    const deleted = await service.deleteCompletedInList(
+      session.user.id,
+      parsed.data,
+    );
+    refresh();
+    return { ok: true, data: deleted };
+  } catch (error) {
+    if (error instanceof ListNotFoundError) return LIST_MISSING;
+    throw error;
+  }
 }
 
 export async function listTasks(
