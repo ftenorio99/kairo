@@ -114,7 +114,8 @@ describe("checklist da tarefa", () => {
     expect(items.map((item) => item.text)).toEqual(["A", "C", "D", "E"]);
     const [listed] = await listTasks(OWNER, { status: "open" });
     expect(listed.checklist).toEqual(items);
-    const { open } = await searchTasks(OWNER, "Mudança");
+    // O texto buscado chega normalizado: minúsculas e sem acentos.
+    const { open } = await searchTasks(OWNER, "mudanca");
     expect(open[0].checklist).toEqual(items);
   });
 
