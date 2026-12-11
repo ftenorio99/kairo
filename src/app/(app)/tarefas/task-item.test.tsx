@@ -455,3 +455,58 @@ describe("TaskItem e o vencimento pela hora (#150)", () => {
     expect(item).toHaveTextContent(/Atrasada/);
   });
 });
+
+// #160: a data de criação aparece só no painel "Editar tarefa".
+describe("TaskItem e a data de criação (#160)", () => {
+  // O `createdAt` do fixture, 10:00 em UTC, é 07:00 em São Paulo.
+  const CREATED = "criada em 30/10 às 07:00";
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  async function openPanel(task: Task) {
+    renderItem(task);
+    click("Editar");
+    return screen.findByRole("dialog", { name: "Editar tarefa" });
+  }
+
+  it("CA4: o painel da tarefa aberta mostra a criação num <time>, fora do formulário", async () => {
+    update.mockResolvedValue(success);
+    const dialog = await openPanel(TASK);
+
+    const time = within(dialog).getByText(CREATED);
+    expect(time.tagName).toBe("TIME");
+    expect(time).toHaveAttribute("dateTime", TASK.createdAt.toISOString());
+    expect(time.closest("form")).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(update.mock.calls[0][0]).not.toHaveProperty("createdAt");
+  });
+
+  it("CA5: o painel da tarefa concluída mostra o mesmo texto", async () => {
+    const dialog = await openPanel(COMPLETED);
+
+    expect(within(dialog).getByText(CREATED)).toBeInTheDocument();
+  });
+
+  it("CA6: com o painel fechado, o item não mostra a criação", () => {
+    renderItem();
+
+    expect(screen.queryByText(/criada em/)).not.toBeInTheDocument();
+  });
+
+  it("CA7: a ocorrência recorrente mostra o createdAt dela mesma", async () => {
+    const dialog = await openPanel({
+      ...TASK,
+      id: "t2",
+      repeat: "weekly",
+      createdAt: new Date("2026-10-23T18:45:00Z"),
+    });
+
+    expect(
+      within(dialog).getByText("criada em 23/10 às 15:45"),
+    ).toBeInTheDocument();
+  });
+});

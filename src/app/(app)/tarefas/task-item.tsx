@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet } from "@/components/ui/sheet";
 import { formatRepeat } from "@/lib/events/format";
 import type { TaskList } from "@/lib/lists/types";
+import { formatCreatedAt } from "@/lib/tasks/format";
 import type { ActionResult, Task } from "@/lib/tasks/types";
 
 import { DueChip } from "./due-chip";
@@ -232,6 +233,11 @@ export function TaskItem({
         title="Editar tarefa"
         finalFocus={editRef}
       >
+        <p className="text-sm text-muted-foreground">
+          <time dateTime={task.createdAt.toISOString()} className="font-mono">
+            {formatCreatedAt(task.createdAt, today)}
+          </time>
+        </p>
         <TaskForm
           mode="edit"
           task={task}

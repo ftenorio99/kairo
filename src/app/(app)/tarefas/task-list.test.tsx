@@ -222,6 +222,8 @@ describe("TaskList e listas", () => {
     expect(within(dialog).getByLabelText("Título")).toHaveValue("Comprar pão");
     expect(within(dialog).getByLabelText("Lista")).toHaveValue("l1");
     expect(within(dialog).getByLabelText("Data")).toBeInTheDocument();
+    // #160, CA6: o painel de criação não tem data de criação.
+    expect(within(dialog).queryByText(/criada em/)).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
 
