@@ -36,12 +36,13 @@ import {
   deleteTaskChecklists,
   loadChecklists,
 } from "./checklist";
-import type {
-  CreateTaskInput,
-  ListTasksInput,
-  ReorderTaskInput,
-  TaskStatus,
-  UpdateTaskInput,
+import {
+  TITLE_MAX,
+  type CreateTaskInput,
+  type ListTasksInput,
+  type ReorderTaskInput,
+  type TaskStatus,
+  type UpdateTaskInput,
 } from "./schema";
 import type { TaskExportRow } from "./csv";
 import { todayInSaoPaulo } from "./format";
@@ -700,6 +701,46 @@ export function deleteTask(userId: string, id: string): Promise<Task | null> {
     const [deleted] = await withReminders(tx, [row]);
     await deleteTaskChecklists(tx, [row.id]);
     return deleted;
+  });
+}
+
+// Sufixo do título da cópia (#197).
+export const COPY_SUFFIX = " (cópia)";
+
+// Duplica a tarefa (#197): uma tarefa nova e aberta, no fim do grupo do vencimento, com o
+// título acrescido de " (cópia)" (a parte do original é cortada se a soma passar de
+// TITLE_MAX) e a mesma descrição, lista, prioridade, data e hora. O checklist vem com os
+// itens desmarcados; os lembretes e a repetição não vêm, e a original não é alterada.
+// Devolve null se a tarefa não existe, é de outro usuário ou foi excluída.
+export function duplicateTask(
+  userId: string,
+  id: string,
+): Promise<Task | null> {
+  return getDb().transaction(async (tx) => {
+    // for share: uma exclusão simultânea espera, e a cópia não nasce de uma tarefa excluída.
+    const [source] = await tx
+      .select()
+      .from(task)
+      .where(activeTask(userId, id))
+      .for("share");
+    if (!source) return null;
+
+    const [row] = await tx
+      .insert(task)
+      .values({
+        userId,
+        position: await endOfGroup(tx, userId, source.dueDate),
+        title:
+          source.title.slice(0, TITLE_MAX - COPY_SUFFIX.length) + COPY_SUFFIX,
+        description: source.description,
+        listId: source.listId,
+        priority: source.priority,
+        dueDate: source.dueDate,
+        dueTime: source.dueTime,
+      })
+      .returning();
+    const checklist = await copyChecklist(tx, userId, source.id, row.id);
+    return toTask(row, [], checklist);
   });
 }
 

@@ -110,6 +110,11 @@ export async function deleteTask(id: string) {
   return changeTask(id, service.deleteTask);
 }
 
+// Botão "Duplicar" do painel da tarefa (#197): devolve a cópia.
+export async function duplicateTask(id: string) {
+  return changeTask(id, service.duplicateTask);
+}
+
 // Checklist da tarefa (#180): cada action grava na hora e devolve os itens atualizados.
 const ITEM_NOT_FOUND: ActionResult<never> = {
   ok: false,

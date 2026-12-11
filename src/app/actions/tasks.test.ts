@@ -15,6 +15,7 @@ import {
   deleteChecklistItem,
   deleteCompletedTasks,
   deleteTask,
+  duplicateTask,
   getInboxCount,
   getOpenCountsByList,
   listTasks,
@@ -37,6 +38,7 @@ vi.mock("@/lib/tasks/service", () => ({
   completeTask: vi.fn(),
   reopenTask: vi.fn(),
   deleteTask: vi.fn(),
+  duplicateTask: vi.fn(),
   listTasks: vi.fn(),
   reorderTask: vi.fn(),
   countInboxTasks: vi.fn(),
@@ -74,6 +76,7 @@ const calls = [
   ["completeTask", () => completeTask("t1")],
   ["reopenTask", () => reopenTask("t1")],
   ["deleteTask", () => deleteTask("t1")],
+  ["duplicateTask", () => duplicateTask("t1")],
   ["listTasks", () => listTasks()],
 ] as const;
 

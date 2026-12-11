@@ -1,16 +1,23 @@
 "use client";
 
 import { cn } from "cn";
-import { GripVertical, Pencil, Trash2 } from "lucide-react";
+import { Copy, GripVertical, Pencil, Trash2 } from "lucide-react";
 import {
+  useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
   type ReactNode,
   type Ref,
 } from "react";
 
-import { completeTask, deleteTask, reopenTask } from "@/app/actions/tasks";
+import {
+  completeTask,
+  deleteTask,
+  duplicateTask,
+  reopenTask,
+} from "@/app/actions/tasks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet } from "@/components/ui/sheet";
@@ -24,6 +31,12 @@ import {
 } from "@/lib/tasks/types";
 
 import { DueChip } from "./due-chip";
+import {
+  consumeOpenRequest,
+  getOpenRequest,
+  requestOpen,
+  subscribeOpenRequest,
+} from "./open-request";
 import { TaskChecklist } from "./task-checklist";
 import { SAVE_ERROR, TaskForm } from "./task-form";
 
@@ -68,6 +81,8 @@ export function DragHandle({
   );
 }
 
+export const DUPLICATED = "Tarefa duplicada.";
+
 function firstError(errors: Record<string, string[]>) {
   return errors.id?.[0] ?? Object.values(errors)[0]?.[0] ?? SAVE_ERROR;
 }
@@ -85,6 +100,7 @@ export function TaskItem({
 }: TaskItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   // O foco volta ao "Editar" quando o painel fecha (SPEC-92, CA3 e CA5).
   const editRef = useRef<HTMLButtonElement>(null);
@@ -99,6 +115,46 @@ export function TaskItem({
   // Progresso do checklist (#180); sem itens, não há chip.
   const totalItems = task.checklist.length;
   const doneItems = task.checklist.filter((item) => item.done).length;
+
+  // A cópia de uma duplicação (#197) chega como este item, depois do refresh(): ele abre o
+  // painel dela e mostra a confirmação.
+  const openRequest = useSyncExternalStore(
+    subscribeOpenRequest,
+    getOpenRequest,
+    () => null,
+  );
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  if (openRequest === task.id && openedFor !== task.id) {
+    setOpenedFor(task.id);
+    setNotice(DUPLICATED);
+    setMode("edit");
+  }
+  useEffect(() => {
+    if (openedFor === task.id) consumeOpenRequest(task.id);
+  }, [openedFor, task.id]);
+
+  function closePanel() {
+    setMode("view");
+    setNotice(null);
+  }
+
+  function duplicate() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await duplicateTask(task.id);
+        if (result.ok) {
+          // O painel da original fecha; o da cópia abre quando ela aparecer na lista.
+          setMode("view");
+          requestOpen(result.data.id);
+        } else {
+          setError(firstError(result.errors));
+        }
+      } catch {
+        setError(SAVE_ERROR);
+      }
+    });
+  }
 
   function run(action: () => Promise<ActionResult<Task>>) {
     setError(null);
@@ -275,7 +331,7 @@ export function TaskItem({
       <Sheet
         open={mode === "edit"}
         onOpenChange={(open) => {
-          if (!open) setMode("view");
+          if (!open) closePanel();
         }}
         title="Editar tarefa"
         finalFocus={editRef}
@@ -285,13 +341,33 @@ export function TaskItem({
             {formatCreatedAt(task.createdAt, today)}
           </time>
         </p>
+        {notice && (
+          <p role="status" className="text-sm font-medium">
+            {notice}
+          </p>
+        )}
+        {error && mode === "edit" && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={duplicate}
+          disabled={isPending}
+        >
+          <Copy aria-hidden="true" className="size-4" />
+          Duplicar
+        </Button>
         <TaskForm
           mode="edit"
           task={task}
           lists={lists}
           allDayTime={allDayTime}
-          onDone={() => setMode("view")}
-          onCancel={() => setMode("view")}
+          onDone={closePanel}
+          onCancel={closePanel}
         />
         <TaskChecklist taskId={task.id} items={task.checklist} />
       </Sheet>

@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   completeTask,
   deleteTask,
+  duplicateTask,
   reopenTask,
   updateTask,
 } from "@/app/actions/tasks";
@@ -25,12 +26,14 @@ vi.mock("@/app/actions/tasks", () => ({
   completeTask: vi.fn(),
   reopenTask: vi.fn(),
   deleteTask: vi.fn(),
+  duplicateTask: vi.fn(),
 }));
 
 const complete = vi.mocked(completeTask);
 const reopen = vi.mocked(reopenTask);
 const remove = vi.mocked(deleteTask);
 const update = vi.mocked(updateTask);
+const duplicate = vi.mocked(duplicateTask);
 
 const TODAY = "2026-10-30";
 // 00:00: nenhuma tarefa de hoje com hora está vencida, salvo nos testes da #150.
@@ -342,6 +345,122 @@ describe("TaskItem", () => {
     fail(new Error("Não autenticado"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(SAVE_ERROR);
+  });
+});
+
+describe("TaskItem e duplicar (#197)", () => {
+  const COPY: Task = { ...TASK, id: "t2", title: `${TASK.title} (cópia)` };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("o painel de edição tem o botão Duplicar", async () => {
+    renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+
+    expect(
+      within(dialog).getByRole("button", { name: "Duplicar" }),
+    ).toBeInTheDocument();
+  });
+
+  it("duplica a tarefa do painel, fecha o painel dela e não mostra a mensagem na original", async () => {
+    duplicate.mockResolvedValue({ ok: true, data: COPY });
+    renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Duplicar" }));
+
+    await waitFor(() => expect(duplicate).toHaveBeenCalledWith("t1"));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Editar tarefa" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Tarefa duplicada.")).not.toBeInTheDocument();
+  });
+
+  it("a cópia abre o próprio painel com a mensagem Tarefa duplicada.", async () => {
+    duplicate.mockResolvedValue({ ok: true, data: COPY });
+    const { rerender } = renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Duplicar" }));
+    await waitFor(() => expect(duplicate).toHaveBeenCalled());
+
+    // Depois do refresh(), a cópia chega à lista como outro item.
+    rerender(
+      <ul>
+        <TaskItem task={COPY} today={TODAY} nowTime={NOW_TIME} />
+      </ul>,
+    );
+
+    const copyDialog = await screen.findByRole("dialog", {
+      name: "Editar tarefa",
+    });
+    expect(within(copyDialog).getByLabelText("Título")).toHaveValue(COPY.title);
+    expect(within(copyDialog).getByText("Tarefa duplicada.")).toHaveAttribute(
+      "role",
+      "status",
+    );
+  });
+
+  it("a mensagem some quando o painel da cópia fecha", async () => {
+    duplicate.mockResolvedValue({ ok: true, data: COPY });
+    const { rerender } = renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Duplicar" }));
+    await waitFor(() => expect(duplicate).toHaveBeenCalled());
+    rerender(
+      <ul>
+        <TaskItem task={COPY} today={TODAY} nowTime={NOW_TIME} />
+      </ul>,
+    );
+    await screen.findByText("Tarefa duplicada.");
+
+    click("Cancelar");
+    await waitFor(() =>
+      expect(screen.queryByText("Tarefa duplicada.")).not.toBeInTheDocument(),
+    );
+    click("Editar");
+
+    await screen.findByRole("dialog", { name: "Editar tarefa" });
+    expect(screen.queryByText("Tarefa duplicada.")).not.toBeInTheDocument();
+  });
+
+  it("um erro ao duplicar mantém o painel aberto, com o alerta", async () => {
+    duplicate.mockResolvedValue(notFound);
+    renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Duplicar" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Tarefa não encontrada.",
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Editar tarefa" }),
+    ).toBeInTheDocument();
+  });
+
+  it("mostra o erro genérico quando a action lança", async () => {
+    duplicate.mockRejectedValue(new Error("falhou"));
+    renderItem();
+
+    click("Editar");
+    const dialog = await screen.findByRole("dialog", { name: "Editar tarefa" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Duplicar" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      SAVE_ERROR,
+    );
   });
 });
 
