@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTask, updateTask } from "@/app/actions/tasks";
@@ -22,6 +28,7 @@ const TASK: Task = {
   dueDate: "2026-11-13",
   dueTime: "09:30",
   listId: null,
+  priority: "medium",
   repeat: null,
   repeatUntil: null,
   completedAt: null,
@@ -79,6 +86,7 @@ describe("TaskForm na criação", () => {
         reminders: [],
         repeat: null,
         repeatUntil: null,
+        priority: "medium",
       }),
     );
     await waitFor(() =>
@@ -107,6 +115,7 @@ describe("TaskForm na criação", () => {
         reminders: [],
         repeat: null,
         repeatUntil: null,
+        priority: "medium",
       }),
     );
   });
@@ -212,6 +221,7 @@ describe("TaskForm na edição", () => {
         listId: null,
         repeat: null,
         repeatUntil: null,
+        priority: "medium",
       }),
     );
     expect(onDone).toHaveBeenCalled();
@@ -278,7 +288,9 @@ describe("TaskForm e listas", () => {
     click("Mais detalhes");
     expect(screen.getByLabelText("Lista")).toHaveValue("l2");
     expect(
-      screen.getAllByRole("option").map((option) => option.textContent),
+      within(screen.getByLabelText("Lista"))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
     ).toEqual(["Sem lista", "Casa", "Compras"]);
 
     type("Título", "Varrer");
@@ -437,6 +449,60 @@ describe("TaskForm com lembretes", () => {
     render(<TaskForm mode="edit" task={{ ...TASK, reminders: [1440, 60] }} />);
     expect(screen.getByLabelText("Lembrete 1")).toHaveValue("1440");
     expect(screen.getByLabelText("Lembrete 2")).toHaveValue("60");
+  });
+});
+
+// #176, CA4: o campo "Prioridade".
+describe("TaskForm com prioridade", () => {
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+  });
+
+  function choose(value: string) {
+    fireEvent.change(screen.getByLabelText("Prioridade"), {
+      target: { value },
+    });
+  }
+
+  it("na criação, começa em Média, envia a escolhida e volta para Média", async () => {
+    create.mockResolvedValue(success);
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+
+    const field = screen.getByLabelText<HTMLSelectElement>("Prioridade");
+    expect(field).toHaveValue("medium");
+    expect([...field.options].map((option) => option.text)).toEqual([
+      "Alta",
+      "Média",
+      "Baixa",
+    ]);
+
+    type("Título", "Comprar pão");
+    choose("high");
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ priority: "high" }),
+      ),
+    );
+    await waitFor(() => expect(field).toHaveValue("medium"));
+  });
+
+  it("na edição, mostra a prioridade gravada e salva a nova", async () => {
+    update.mockResolvedValue(success);
+    render(<TaskForm mode="edit" task={{ ...TASK, priority: "low" }} />);
+    expect(screen.getByLabelText("Prioridade")).toHaveValue("low");
+
+    choose("high");
+    click("Salvar");
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ priority: "high" }),
+      ),
+    );
   });
 });
 

@@ -43,6 +43,7 @@ const TASK: Task = {
   dueDate: "2026-11-13",
   dueTime: "09:30",
   listId: null,
+  priority: "medium",
   repeat: null,
   repeatUntil: null,
   completedAt: null,
@@ -160,6 +161,7 @@ describe("TaskItem", () => {
         listId: null,
         repeat: null,
         repeatUntil: null,
+        priority: "medium",
       }),
     );
     await waitFor(() =>
@@ -368,6 +370,28 @@ describe("TaskItem e listas", () => {
 
 // SPEC-125, CA5: a alça vem só quando a lista a passa, às tarefas que podem ser
 // reordenadas.
+// #176, CA5: o indicador de prioridade alta.
+describe("TaskItem e a prioridade", () => {
+  const chip = () => document.querySelector('[data-slot="priority-chip"]');
+
+  it("a aberta de prioridade alta mostra Alta, com o nome acessível", () => {
+    renderItem({ ...TASK, dueDate: null, dueTime: null, priority: "high" });
+
+    expect(chip()).toHaveTextContent("Prioridade: Alta");
+    expect(screen.getByText("Prioridade:")).toHaveClass("sr-only");
+  });
+
+  it.each([
+    ["aberta média", TASK],
+    ["aberta baixa", { ...TASK, priority: "low" as const }],
+    ["concluída alta", { ...COMPLETED, priority: "high" as const }],
+  ])("a tarefa %s não mostra indicador", (_, task) => {
+    renderItem(task);
+
+    expect(chip()).toBeNull();
+  });
+});
+
 describe("TaskItem e a alça de reordenar", () => {
   it("sem as ligações do arrasto, não mostra a alça", () => {
     renderItem();

@@ -13,7 +13,12 @@ import type { Repeat } from "@/lib/events/types";
 import type { TaskList } from "@/lib/lists/types";
 import type { ReminderValue } from "@/lib/reminders/types";
 import { DESCRIPTION_MAX } from "@/lib/tasks/schema";
-import type { Task } from "@/lib/tasks/types";
+import {
+  PRIORITY_LABELS,
+  TASK_PRIORITIES,
+  type Task,
+  type TaskPriority,
+} from "@/lib/tasks/types";
 import { cn } from "@/lib/utils";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
@@ -28,6 +33,7 @@ type Field =
   | "dueTime"
   | "repeat"
   | "repeatUntil"
+  | "priority"
   | "listId";
 
 type TaskFormProps = {
@@ -70,6 +76,9 @@ export function TaskForm({
   const [description, setDescription] = useState(task?.description ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [dueTime, setDueTime] = useState(task?.dueTime ?? "");
+  const [priority, setPriority] = useState<TaskPriority>(
+    task?.priority ?? "medium",
+  );
   // "" é "Não repete"; o Até vazio é sem fim (SPEC-51).
   const [repeat, setRepeat] = useState<Repeat | "">(task?.repeat ?? "");
   const [repeatUntil, setRepeatUntil] = useState(task?.repeatUntil ?? "");
@@ -127,6 +136,7 @@ export function TaskForm({
       reminders: dueDate ? reminders : [],
       repeat: (dueDate && repeat) || null,
       repeatUntil: (dueDate && repeat && repeatUntil) || null,
+      priority,
     };
     // Na criação, sem lista é o mesmo que não mandar o campo. Com os detalhes fechados,
     // vale a lista do filtro ativo.
@@ -164,6 +174,7 @@ export function TaskForm({
           setReminders([]);
           setRepeat("");
           setRepeatUntil("");
+          setPriority("medium");
           setListId(defaultListId ?? "");
           titleRef.current?.focus();
         }
@@ -319,6 +330,25 @@ export function TaskForm({
               error={errors.reminders?.[0]}
             />
           )}
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-priority`}>Prioridade</Label>
+            <select
+              {...fieldProps("priority")}
+              className={SELECT_CLASS}
+              value={priority}
+              onChange={(change) =>
+                setPriority(change.target.value as TaskPriority)
+              }
+              disabled={isPending}
+            >
+              {TASK_PRIORITIES.map((value) => (
+                <option key={value} value={value}>
+                  {PRIORITY_LABELS[value]}
+                </option>
+              ))}
+            </select>
+            {fieldError("priority")}
+          </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-listId`}>Lista</Label>
             <select
