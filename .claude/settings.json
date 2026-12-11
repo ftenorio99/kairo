@@ -11,5 +11,15 @@
     "symlinkDirectories": [
       "node_modules"
     ]
+  },
+  "sandbox": {
+    "credentials": {
+      "files": [
+        {
+          "path": "~/.config/gh/hosts.yml",
+          "mode": "deny"
+        }
+      ]
+    }
   }
 }
