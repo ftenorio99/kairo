@@ -244,3 +244,53 @@ describe("buildDays com ocorrências", () => {
     expect(new Set(day.items.map((item) => item.key)).size).toBe(2);
   });
 });
+
+// SPEC-142, CA4: a duração total vai em cada dia que o evento ocupa; o timeLabel não muda.
+describe("buildDays com a duração", () => {
+  function durations(items: AgendaItem[]) {
+    return items.map((item) => [
+      titleOf(item),
+      item.timeLabel,
+      item.kind === "event" ? item.durationLabel : "sem campo",
+    ]);
+  }
+
+  it("CA4: evento com hora de 3 dias leva a duração total em todos os dias", () => {
+    const days = buildDays(
+      "2026-11-10",
+      "2026-11-12",
+      [event("Congresso", ["2026-11-10", "22:00"], ["2026-11-12", "02:00"])],
+      [task("Tarefa", "2026-11-11", "09:00")],
+    );
+
+    expect(durations(days[0].items)).toEqual([
+      ["Congresso", "a partir das 22:00", "28h"],
+    ]);
+    expect(durations(days[1].items)).toEqual([
+      ["Congresso", "o dia todo", "28h"],
+      ["Tarefa", "09:00", "sem campo"],
+    ]);
+    expect(durations(days[2].items)).toEqual([
+      ["Congresso", "até as 02:00", "28h"],
+    ]);
+    // As tarefas não ganham o campo.
+    expect(days[1].items[1]).not.toHaveProperty("durationLabel");
+  });
+
+  it("CA4: evento do mesmo dia e de dia inteiro", () => {
+    const [day] = buildDays(
+      DAY,
+      DAY,
+      [
+        event("Feriado", [DAY, null], [DAY, null]),
+        event("Reunião", [DAY, "09:30"], [DAY, "10:00"]),
+      ],
+      [],
+    );
+
+    expect(durations(day.items)).toEqual([
+      ["Feriado", "Dia inteiro", null],
+      ["Reunião", "09:30–10:00", "30 min"],
+    ]);
+  });
+});

@@ -8,7 +8,15 @@ export const ROW_CLASS =
 
 // O horário em mono, alinhado como coluna de tabela no computador. No celular, ocupa a
 // primeira linha acima do conteúdo e some quando vazio.
-export function TimeCell({ label }: { label: string | null }) {
+// A duração do evento (SPEC-142) vem depois do horário, na mesma célula: no computador, numa
+// linha própria, para caber nos 12 caracteres; no celular, na mesma linha, depois de " · ".
+export function TimeCell({
+  label,
+  duration,
+}: {
+  label: string | null;
+  duration?: string | null;
+}) {
   return (
     <span
       data-slot="time-cell"
@@ -18,6 +26,15 @@ export function TimeCell({ label }: { label: string | null }) {
       )}
     >
       {label}
+      {duration && (
+        <span data-slot="duration" className="md:block">
+          <span aria-hidden="true" className="md:hidden">
+            {" · "}
+          </span>
+          <span className="sr-only">Duração: </span>
+          {duration}
+        </span>
+      )}
     </span>
   );
 }

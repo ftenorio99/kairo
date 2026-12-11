@@ -116,6 +116,26 @@ describe("MonthView", () => {
     expect(narrow).toHaveTextContent("5");
   });
 
+  // SPEC-142, CA7: a visão do mês continua só com o horário, sem a duração.
+  it("mostra o horário do evento sem a duração", () => {
+    const events = [
+      someEvent({
+        title: "Dentista",
+        startDate: "2026-11-13",
+        startTime: "09:00",
+        endDate: "2026-11-13",
+        endTime: "10:00",
+      }),
+    ];
+    render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY, events)} />);
+
+    const friday = cell("sex., 13 de nov., 1 item");
+    const [item] = friday.querySelectorAll('[data-size="wide"] li');
+    expect(item).toHaveTextContent("09:00–10:00 Dentista");
+    expect(friday).not.toHaveTextContent("1h");
+    expect(friday.querySelector('[data-slot="duration"]')).toBeNull();
+  });
+
   it("um dia com 1 item, com hora e concluído, e um dia vazio", () => {
     const done = someTask({
       title: "Pagar a luz",

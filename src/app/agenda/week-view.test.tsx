@@ -147,3 +147,54 @@ describe("WeekView sem edição", () => {
     expect(other).not.toHaveClass("border-l-rule");
   });
 });
+
+// SPEC-142, CA6: o cartão da semana mostra a duração do evento com hora, montada no servidor.
+describe("WeekView com a duração", () => {
+  it("mostra a duração total do evento com hora, e nada no de dia inteiro", () => {
+    const start = "2026-11-09";
+    render(
+      <WeekView
+        agenda={{
+          today: TODAY,
+          start,
+          days: buildDays(
+            start,
+            "2026-11-15",
+            [
+              someEvent({
+                id: "e2",
+                title: "Plantão",
+                startDate: "2026-11-10",
+                startTime: "22:00",
+                endDate: "2026-11-11",
+                endTime: "02:00",
+              }),
+              someEvent({
+                id: "e3",
+                title: "Feriado",
+                allDay: true,
+                startDate: "2026-11-12",
+                startTime: null,
+                endDate: "2026-11-12",
+                endTime: null,
+              }),
+            ],
+            [],
+          ),
+        }}
+      />,
+    );
+
+    const tuesday = screen.getByRole("region", { name: "ter., 10 de nov." });
+    const wednesday = screen.getByRole("region", { name: "qua., 11 de nov." });
+    const thursday = screen.getByRole("region", { name: "qui., 12 de nov." });
+    expect(tuesday.querySelector('[data-slot="time-cell"]')).toHaveTextContent(
+      "a partir das 22:00 · Duração: 4h",
+    );
+    expect(
+      wednesday.querySelector('[data-slot="time-cell"]'),
+    ).toHaveTextContent("até as 02:00 · Duração: 4h");
+    expect(thursday.querySelector('[data-slot="duration"]')).toBeNull();
+    expect(within(thursday).getByText("Dia inteiro")).toBeInTheDocument();
+  });
+});

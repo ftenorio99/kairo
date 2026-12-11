@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { addOneHour, formatEventRange, formatRepeat } from "./format";
+import {
+  addOneHour,
+  formatEventDuration,
+  formatEventRange,
+  formatRepeat,
+} from "./format";
 
 const TODAY = "2026-11-10";
 
@@ -136,5 +141,139 @@ describe("formatRepeat", () => {
     expect(formatRepeat({ repeat: "yearly", repeatUntil: "2030-01-05" })).toBe(
       "Repete todo ano, até 05/01/2030",
     );
+  });
+});
+
+// SPEC-142: duração do evento no cartão da agenda.
+describe("formatEventDuration", () => {
+  // Evento que começa em 13/11 às 00:00 e dura `minutes` minutos.
+  function lasting(minutes: number) {
+    const end = new Date(Date.UTC(2026, 10, 13, 0, minutes));
+    return {
+      allDay: false,
+      startDate: "2026-11-13",
+      startTime: "00:00",
+      endDate: end.toISOString().slice(0, 10),
+      endTime: end.toISOString().slice(11, 16),
+    };
+  }
+
+  it.each([
+    [1, "1 min"],
+    [30, "30 min"],
+    [59, "59 min"],
+    [60, "1h"],
+    [61, "1h01"],
+    [90, "1h30"],
+    [1439, "23h59"],
+    [1440, "24h"],
+    [1590, "26h30"],
+  ])("CA1: %i minutos viram %s", (minutes, label) => {
+    expect(formatEventDuration(lasting(minutes))).toBe(label);
+  });
+
+  it("CA1: evento do mesmo dia", () => {
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: "09:30",
+        endDate: "2026-11-13",
+        endTime: "10:30",
+      }),
+    ).toBe("1h");
+  });
+
+  it("CA2: evento que passa da meia-noite mostra a duração total", () => {
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: "22:00",
+        endDate: "2026-11-14",
+        endTime: "02:00",
+      }),
+    ).toBe("4h");
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: "09:00",
+        endDate: "2026-11-14",
+        endTime: "11:30",
+      }),
+    ).toBe("26h30");
+  });
+
+  it("CA2: não muda com o horário de verão nem com a virada do mês", () => {
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-10-31",
+        startTime: "23:00",
+        endDate: "2026-11-01",
+        endTime: "01:00",
+      }),
+    ).toBe("2h");
+  });
+
+  it("CA3: evento de dia inteiro não tem duração", () => {
+    expect(
+      formatEventDuration({
+        allDay: true,
+        startDate: "2026-11-13",
+        startTime: null,
+        endDate: "2026-11-15",
+        endTime: null,
+      }),
+    ).toBeNull();
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: "09:00",
+        endDate: "2026-11-13",
+        endTime: null,
+      }),
+    ).toBeNull();
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: null,
+        endDate: "2026-11-13",
+        endTime: "10:00",
+      }),
+    ).toBeNull();
+  });
+
+  it("CA3: fim igual ou anterior ao início devolve null, sem lançar", () => {
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: "10:00",
+        endDate: "2026-11-13",
+        endTime: "10:00",
+      }),
+    ).toBeNull();
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-11-14",
+        startTime: "09:00",
+        endDate: "2026-11-13",
+        endTime: "10:00",
+      }),
+    ).toBeNull();
+    expect(
+      formatEventDuration({
+        allDay: false,
+        startDate: "2026-11-13",
+        startTime: "hora",
+        endDate: "2026-11-13",
+        endTime: "10:00",
+      }),
+    ).toBeNull();
   });
 });
