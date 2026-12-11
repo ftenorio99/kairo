@@ -252,6 +252,28 @@ export async function countOpenTasksByList(
   return counts;
 }
 
+// Quantas tarefas não excluídas do usuário foram concluídas no dia `date` ("AAAA-MM-DD")
+// em America/Sao_Paulo, qualquer que seja o vencimento: o "N concluídas hoje" da visão do
+// dia (#158). O intervalo vai da 00:00 do dia até antes da 00:00 do dia seguinte, com o
+// fuso calculado pelo Postgres, como em monthlySpend; a coluna fica comparável direto.
+export async function countTasksCompletedOn(
+  userId: string,
+  date: string,
+): Promise<number> {
+  const [row] = await getDb()
+    .select({ total: count() })
+    .from(task)
+    .where(
+      and(
+        eq(task.userId, userId),
+        isNull(task.deletedAt),
+        sql`${task.completedAt} >= (${date}::date::timestamp at time zone 'America/Sao_Paulo')`,
+        sql`${task.completedAt} < ((${date}::date + 1)::timestamp at time zone 'America/Sao_Paulo')`,
+      ),
+    );
+  return row.total;
+}
+
 // Tarefas abertas ou concluídas que atendem a `where`. As concluídas saem pela conclusão
 // mais recente. As abertas saem por data (sem data no fim) e, dentro dela, na ordem manual
 // de /tarefas: posição e criação (SPEC-125; vale também na busca, SPEC-128).

@@ -46,3 +46,14 @@ export function Progress({ progress }: { progress: AgendaDay["progress"] }) {
     </p>
   );
 }
+
+// "3 concluídas hoje", só na visão do dia de hoje (#158); com 0, nada. Fica fora do
+// Progress porque ele some num dia sem tarefas com vencimento e também serve à semana.
+export function CompletedToday({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <p className="text-sm text-muted-foreground font-mono tabular-nums">
+      {count} {count === 1 ? "concluída hoje" : "concluídas hoje"}
+    </p>
+  );
+}
