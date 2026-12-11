@@ -83,3 +83,13 @@ export function nowInSaoPaulo(now: Date = new Date()): SaoPauloNow {
     time: `${parts.hour}:${parts.minute}`,
   };
 }
+
+// Quando a tarefa foi criada, em America/Sao_Paulo (#160). Ex.: "criada em 11/12 às 10:20".
+// O ano só aparece quando difere do ano de `today`.
+export function formatCreatedAt(createdAt: Date, today: string): string {
+  const { date, time } = nowInSaoPaulo(createdAt);
+  const [year, month, day] = date.split("-");
+  const yearSuffix = year === today.slice(0, 4) ? "" : `/${year}`;
+
+  return `criada em ${day}/${month}${yearSuffix} às ${time}`;
+}
