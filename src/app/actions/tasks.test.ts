@@ -4,12 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireSession } from "@/lib/auth/session";
 import { ListNotFoundError } from "@/lib/lists/service";
+import * as checklist from "@/lib/tasks/checklist";
 import * as service from "@/lib/tasks/service";
 import type { Task } from "@/lib/tasks/types";
 
 import {
+  addChecklistItem,
   completeTask,
   createTask,
+  deleteChecklistItem,
   deleteCompletedTasks,
   deleteTask,
   getInboxCount,
@@ -17,10 +20,16 @@ import {
   listTasks,
   reopenTask,
   reorderTask,
+  setChecklistItemDone,
   updateTask,
 } from "./tasks";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+vi.mock("@/lib/tasks/checklist", () => ({
+  addChecklistItem: vi.fn(),
+  setChecklistItemDone: vi.fn(),
+  deleteChecklistItem: vi.fn(),
+}));
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
 vi.mock("@/lib/tasks/service", () => ({
   createTask: vi.fn(),
@@ -53,6 +62,7 @@ const someTask: Task = {
   repeatUntil: null,
   completedAt: null,
   reminders: [],
+  checklist: [],
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -355,5 +365,80 @@ describe("actions de tarefas", () => {
       await expect(deleteCompletedTasks("l1")).rejects.toThrow("banco fora");
       expect(refresh).not.toHaveBeenCalled();
     });
+  });
+
+  describe("checklist (#180)", () => {
+    const items = [{ id: "i1", text: "Encaixotar", done: false }];
+    const writes = [
+      [
+        "addChecklistItem",
+        () => addChecklistItem({ taskId: "t1", text: "  Encaixotar  " }),
+        [USER_ID, "t1", "Encaixotar"],
+        { taskId: ["Tarefa não encontrada."] },
+      ],
+      [
+        "setChecklistItemDone",
+        () => setChecklistItemDone({ id: "i1", done: true }),
+        [USER_ID, "i1", true],
+        { id: ["Item não encontrado."] },
+      ],
+      [
+        "deleteChecklistItem",
+        () => deleteChecklistItem("i1"),
+        [USER_ID, "i1"],
+        { id: ["Item não encontrado."] },
+      ],
+    ] as const;
+
+    it.each(writes)(
+      "%s passa a entrada validada ao serviço e chama refresh",
+      async (name, call, args) => {
+        vi.mocked(checklist[name]).mockResolvedValue(items);
+
+        expect(await call()).toEqual({ ok: true, data: items });
+
+        expect(checklist[name]).toHaveBeenCalledWith(...args);
+        expect(refresh).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each(writes)(
+      "CA8: %s sem alvo devolve o erro, sem refresh",
+      async (name, call, _args, errors) => {
+        vi.mocked(checklist[name]).mockResolvedValue(null);
+
+        expect(await call()).toEqual({ ok: false, errors });
+
+        expect(refresh).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(writes)(
+      "%s sem sessão lança e não chama o serviço",
+      async (name, call) => {
+        vi.mocked(requireSession).mockRejectedValue(
+          new Error("Não autenticado"),
+        );
+
+        await expect(call()).rejects.toThrow("Não autenticado");
+
+        expect(checklist[name]).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ["   ", "Informe o item."],
+      ["a".repeat(201), "O item tem no máximo 200 caracteres."],
+    ])(
+      "CA2: recusa o texto inválido sem gravar (%#)",
+      async (text, message) => {
+        expect(await addChecklistItem({ taskId: "t1", text })).toEqual({
+          ok: false,
+          errors: { text: [message] },
+        });
+        expect(checklist.addChecklistItem).not.toHaveBeenCalled();
+        expect(refresh).not.toHaveBeenCalled();
+      },
+    );
   });
 });

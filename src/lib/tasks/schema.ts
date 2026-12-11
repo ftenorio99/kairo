@@ -234,6 +234,32 @@ export const reorderTaskInput = z.object({
   placement: z.enum(["before", "after"], { error: "Posição inválida." }),
 });
 
+// Checklist da tarefa (#180). O texto é gravado sem os espaços das pontas.
+export const CHECKLIST_ITEM_MAX = 200;
+export const CHECKLIST_ITEM_NOT_FOUND = "Item não encontrado.";
+
+export const checklistItemText = z
+  .string({ error: "Informe o item." })
+  .trim()
+  .min(1, { error: "Informe o item." })
+  .max(CHECKLIST_ITEM_MAX, {
+    error: `O item tem no máximo ${CHECKLIST_ITEM_MAX} caracteres.`,
+  });
+
+export const addChecklistItemInput = z.object({
+  taskId,
+  text: checklistItemText,
+});
+
+export const checklistItemId = z
+  .string({ error: CHECKLIST_ITEM_NOT_FOUND })
+  .min(1, { error: CHECKLIST_ITEM_NOT_FOUND });
+
+export const setChecklistItemDoneInput = z.object({
+  id: checklistItemId,
+  done: z.boolean({ error: "Valor inválido." }),
+});
+
 export type CreateTaskInput = z.output<typeof createTaskInput>;
 export type UpdateTaskInput = z.output<typeof updateTaskInput>;
 export type TaskStatus = z.output<typeof taskStatus>;

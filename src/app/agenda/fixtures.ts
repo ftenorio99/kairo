@@ -20,6 +20,7 @@ export function someTask(overrides: Partial<Task> = {}): Task {
     repeatUntil: null,
     completedAt: null,
     reminders: [],
+    checklist: [],
     createdAt: CREATED,
     updatedAt: CREATED,
     ...overrides,

@@ -13,6 +13,13 @@ export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   low: "Baixa",
 };
 
+// Item do checklist de uma tarefa (#180).
+export type ChecklistItem = {
+  id: string;
+  text: string;
+  done: boolean;
+};
+
 // Tarefa como as telas recebem: dueDate em "AAAA-MM-DD" e dueTime em "HH:MM", ambos locais.
 export type Task = {
   id: string;
@@ -30,6 +37,8 @@ export type Task = {
   completedAt: Date | null;
   // Lembretes ativos, na ordem em que disparam (SPEC-26).
   reminders: ReminderValue[];
+  // Itens não excluídos do checklist, na ordem em que foram criados (#180).
+  checklist: ChecklistItem[];
   createdAt: Date;
   updatedAt: Date;
 };

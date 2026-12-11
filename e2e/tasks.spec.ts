@@ -278,6 +278,53 @@ test("o painel de edição fecha com Esc ou ao salvar e devolve o foco", async (
   ).toBeFocused();
 });
 
+// #180, CA3, CA6 e CA13.
+test("quebra uma tarefa em itens de checklist e mostra o progresso", async ({
+  page,
+}) => {
+  const title = uniqueTitle("Checklist");
+  await createTask(page, { title });
+  const item = openTask(page, title);
+  const progress = item.locator('[data-slot="checklist-progress"]');
+  const dialog = taskDialog(page, "Editar tarefa");
+  await expect(progress).toHaveCount(0);
+
+  await item.getByRole("button", { name: "Editar" }).click();
+  // O que não foi salvo no formulário da tarefa fica depois do Enter no checklist.
+  await dialog.getByLabel("Título").fill("Título não salvo");
+  const field = dialog.getByLabel("Novo item");
+  for (const text of ["Um", "Dois", "Três"]) {
+    await field.fill(text);
+    await field.press("Enter");
+    await expect(
+      dialog.getByRole("checkbox", { name: `Marcar ${text}` }),
+    ).toBeVisible();
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+  }
+  await expect(dialog.getByLabel("Título")).toHaveValue("Título não salvo");
+  for (const text of ["Um", "Dois"]) {
+    await dialog.getByRole("checkbox", { name: `Marcar ${text}` }).click();
+    await expect(
+      dialog.getByRole("checkbox", { name: `Desmarcar ${text}` }),
+    ).toBeChecked();
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(progress).toContainText("2/3");
+  await expect(progress).toContainText("2 de 3 itens concluídos");
+
+  await item.getByRole("button", { name: "Editar" }).click();
+  await dialog.getByRole("button", { name: "Excluir item Um" }).click();
+  await expect(dialog.getByText("Um", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(progress).toContainText("1/2");
+
+  await item.getByRole("button", { name: "Excluir" }).click();
+  await item.getByRole("button", { name: "Confirmar exclusão" }).click();
+  await expect(item).toHaveCount(0);
+});
+
 test.describe("em 360 px de largura", () => {
   test.use({ viewport: { width: 360, height: 800 } });
 

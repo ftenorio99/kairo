@@ -5,19 +5,24 @@ import type { z } from "zod";
 
 import { requireSession } from "@/lib/auth/session";
 import { LIST_NOT_FOUND, ListNotFoundError } from "@/lib/lists/service";
+import * as checklist from "@/lib/tasks/checklist";
 import {
+  addChecklistItemInput,
+  CHECKLIST_ITEM_NOT_FOUND,
+  checklistItemId,
   clearCompletedListId,
   createTaskInput,
   fieldErrors,
   listTasksInput,
   REORDER_ERROR,
   reorderTaskInput,
+  setChecklistItemDoneInput,
   taskId,
   updateTaskInput,
 } from "@/lib/tasks/schema";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 import * as service from "@/lib/tasks/service";
-import type { ActionResult, Task } from "@/lib/tasks/types";
+import type { ActionResult, ChecklistItem, Task } from "@/lib/tasks/types";
 
 // Server Actions das tarefas (docs/adr/0004-padrao-de-dados-e-mutacoes.md): cada uma
 // exige a sessão antes de tudo (ADR 0003), valida a entrada e delega ao serviço.
@@ -103,6 +108,62 @@ export async function reopenTask(id: string) {
 
 export async function deleteTask(id: string) {
   return changeTask(id, service.deleteTask);
+}
+
+// Checklist da tarefa (#180): cada action grava na hora e devolve os itens atualizados.
+const ITEM_NOT_FOUND: ActionResult<never> = {
+  ok: false,
+  errors: { id: [CHECKLIST_ITEM_NOT_FOUND] },
+};
+
+function savedChecklist(
+  items: ChecklistItem[] | null,
+  missing: ActionResult<never>,
+): ActionResult<ChecklistItem[]> {
+  if (!items) return missing;
+  refresh();
+  return { ok: true, data: items };
+}
+
+export async function addChecklistItem(
+  input: z.input<typeof addChecklistItemInput>,
+): Promise<ActionResult<ChecklistItem[]>> {
+  const session = await requireSession();
+  const parsed = addChecklistItemInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
+
+  const { taskId, text } = parsed.data;
+  return savedChecklist(
+    await checklist.addChecklistItem(session.user.id, taskId, text),
+    { ok: false, errors: { taskId: ["Tarefa não encontrada."] } },
+  );
+}
+
+export async function setChecklistItemDone(
+  input: z.input<typeof setChecklistItemDoneInput>,
+): Promise<ActionResult<ChecklistItem[]>> {
+  const session = await requireSession();
+  const parsed = setChecklistItemDoneInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
+
+  const { id, done } = parsed.data;
+  return savedChecklist(
+    await checklist.setChecklistItemDone(session.user.id, id, done),
+    ITEM_NOT_FOUND,
+  );
+}
+
+export async function deleteChecklistItem(
+  id: string,
+): Promise<ActionResult<ChecklistItem[]>> {
+  const session = await requireSession();
+  const parsed = checklistItemId.safeParse(id);
+  if (!parsed.success) return ITEM_NOT_FOUND;
+
+  return savedChecklist(
+    await checklist.deleteChecklistItem(session.user.id, parsed.data),
+    ITEM_NOT_FOUND,
+  );
 }
 
 // Ordem manual de /tarefas (SPEC-125). O serviço recusa um alvo fora do grupo da tarefa.

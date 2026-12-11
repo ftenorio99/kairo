@@ -31,6 +31,11 @@ import {
 } from "@/lib/reminders/service";
 import type { ReminderValue } from "@/lib/reminders/types";
 
+import {
+  copyChecklist,
+  deleteTaskChecklists,
+  loadChecklists,
+} from "./checklist";
 import type {
   CreateTaskInput,
   ListTasksInput,
@@ -40,7 +45,7 @@ import type {
 } from "./schema";
 import type { TaskExportRow } from "./csv";
 import { todayInSaoPaulo } from "./format";
-import type { Task } from "./types";
+import type { ChecklistItem, Task } from "./types";
 
 // Camada de serviço das tarefas: recebe o userId e não conhece sessão (docs/adr/0004-padrao-de-dados-e-mutacoes.md).
 // Toda consulta filtra pelo dono e pelas não excluídas; toda escrita renova updated_at,
@@ -50,7 +55,11 @@ import type { Task } from "./types";
 
 type TaskRow = typeof task.$inferSelect;
 
-function toTask(row: TaskRow, reminders: ReminderValue[] = []): Task {
+function toTask(
+  row: TaskRow,
+  reminders: ReminderValue[] = [],
+  checklist: ChecklistItem[] = [],
+): Task {
   return {
     id: row.id,
     title: row.title,
@@ -64,6 +73,7 @@ function toTask(row: TaskRow, reminders: ReminderValue[] = []): Task {
     repeatUntil: row.repeatUntil,
     completedAt: row.completedAt,
     reminders,
+    checklist,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -87,27 +97,15 @@ async function updateRow(
   return row ?? null;
 }
 
-// Junta os lembretes ativos às tarefas, em uma consulta só.
+// Junta os lembretes ativos e os itens de checklist às tarefas, em uma consulta para cada.
 async function withReminders(db: Executor, rows: TaskRow[]): Promise<Task[]> {
-  const reminders = await loadReminders(
-    db,
-    "task",
-    rows.map((row) => row.id),
+  const ids = rows.map((row) => row.id);
+  // Em sequência: dentro de uma transação há uma conexão só.
+  const reminders = await loadReminders(db, "task", ids);
+  const checklists = await loadChecklists(db, ids);
+  return rows.map((row) =>
+    toTask(row, reminders.get(row.id) ?? [], checklists.get(row.id) ?? []),
   );
-  return rows.map((row) => toTask(row, reminders.get(row.id) ?? []));
-}
-
-// Mudanças que não mexem no vencimento, nos lembretes nem na posição (excluir).
-async function updateActive(
-  userId: string,
-  id: string,
-  values: PgUpdateSetSource<typeof task>,
-) {
-  const db = getDb();
-  const row = await updateRow(db, userId, id, values);
-  if (!row) return null;
-  const [updated] = await withReminders(db, [row]);
-  return updated;
 }
 
 // Abertas e não excluídas do usuário no grupo de vencimento `dueDate` (SPEC-125): a mesma
@@ -459,13 +457,15 @@ export async function updateTask(
     const row = await updateRow(tx, userId, id, values);
     if (!row) return null;
     const reminders = await saveReminders(tx, userId, row, input.reminders);
-    return toTask(row, reminders);
+    const checklists = await loadChecklists(tx, [row.id]);
+    return toTask(row, reminders, checklists.get(row.id) ?? []);
   });
 }
 
 // Concluir de novo mantém a data da primeira conclusão. Numa tarefa recorrente (F10,
 // SPEC-51, ADR 0014), a regra sai da concluída e vai para a próxima tarefa da série, criada
-// com a próxima data e os mesmos campos e lembretes. `today` é "AAAA-MM-DD" em
+// com a próxima data, os mesmos campos e lembretes e o checklist desmarcado (#180).
+// `today` é "AAAA-MM-DD" em
 // America/Sao_Paulo. Com `dueDate` (SPEC-121), só conclui se o vencimento da tarefa for esse:
 // a API usa isso para recusar as ocorrências virtuais, que têm o id da tarefa aberta.
 // Devolve a tarefa e a próxima da série, ou next null quando não nasceu outra (tarefa
@@ -504,8 +504,9 @@ export function completeTaskWithNext(
 
     const reminders =
       (await loadReminders(tx, "task", [row.id])).get(row.id) ?? [];
+    const checklist = (await loadChecklists(tx, [row.id])).get(row.id) ?? [];
     if (!row.repeat || !row.dueDate) {
-      return { task: toTask(row, reminders), next: null };
+      return { task: toTask(row, reminders, checklist), next: null };
     }
 
     const completed = await updateRow(tx, userId, row.id, {
@@ -542,10 +543,11 @@ export function completeTaskWithNext(
         { kind: "task", id: nextRow.id },
         reminders,
       );
-      next = toTask(nextRow, nextReminders);
+      const nextChecklist = await copyChecklist(tx, userId, row.id, nextRow.id);
+      next = toTask(nextRow, nextReminders, nextChecklist);
     }
 
-    return { task: toTask(completed ?? row, reminders), next };
+    return { task: toTask(completed ?? row, reminders, checklist), next };
   });
 }
 
@@ -689,34 +691,49 @@ export function sortTasksByDueTime(userId: string): Promise<number> {
   });
 }
 
-export function deleteTask(userId: string, id: string) {
-  return updateActive(userId, id, { deletedAt: sql`now()` });
+// Exclui a tarefa e, na mesma transação, os itens do checklist dela (#180). A tarefa
+// devolvida traz os itens que tinha.
+export function deleteTask(userId: string, id: string): Promise<Task | null> {
+  return getDb().transaction(async (tx) => {
+    const row = await updateRow(tx, userId, id, { deletedAt: sql`now()` });
+    if (!row) return null;
+    const [deleted] = await withReminders(tx, [row]);
+    await deleteTaskChecklists(tx, [row.id]);
+    return deleted;
+  });
 }
 
 // Botão "Limpar concluídas" de /tarefas (#141): exclui, num update só, as concluídas e não
 // excluídas da lista `listId` do usuário, renovando updated_at para o "alterados desde"
 // (ADR 0016). As abertas, inclusive a tarefa aberta de uma série recorrente, ficam. Como em
-// deleteTask, os lembretes não são apagados. Lança ListNotFoundError se a lista não for do
-// usuário ou estiver excluída. Devolve quantas tarefas excluiu.
+// deleteTask, os lembretes não são apagados e os itens de checklist são excluídos na mesma
+// transação. Lança ListNotFoundError se a lista não for do usuário ou estiver excluída.
+// Devolve quantas tarefas excluiu.
 export async function deleteCompletedInList(
   userId: string,
   listId: string,
 ): Promise<number> {
   await assertOwnList(userId, listId, { keepListId: listId });
 
-  const rows = await getDb()
-    .update(task)
-    .set({ deletedAt: sql`now()`, updatedAt: sql`now()` })
-    .where(
-      and(
-        eq(task.userId, userId),
-        eq(task.listId, listId),
-        isNotNull(task.completedAt),
-        isNull(task.deletedAt),
-      ),
-    )
-    .returning({ id: task.id });
-  return rows.length;
+  return getDb().transaction(async (tx) => {
+    const rows = await tx
+      .update(task)
+      .set({ deletedAt: sql`now()`, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(task.userId, userId),
+          eq(task.listId, listId),
+          isNotNull(task.completedAt),
+          isNull(task.deletedAt),
+        ),
+      )
+      .returning({ id: task.id });
+    await deleteTaskChecklists(
+      tx,
+      rows.map((row) => row.id),
+    );
+    return rows.length;
+  });
 }
 
 // Item da API (ADR 0016): os campos da tarefa, sem os lembretes, mais deletedAt.

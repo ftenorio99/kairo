@@ -26,11 +26,32 @@ async function countMigrations() {
 
 describe("migrações", () => {
   it("registram cada migração uma única vez", async () => {
-    expect(await countMigrations()).toBe(17);
+    expect(await countMigrations()).toBe(18);
 
     await migrate(getDb(), { migrationsFolder });
 
-    expect(await countMigrations()).toBe(17);
+    expect(await countMigrations()).toBe(18);
+  });
+});
+
+// #180: a tabela dos itens de checklist.
+describe("tabela do checklist", () => {
+  it("tem as colunas do item", async () => {
+    const rows = await getDb().execute<{ column_name: string }>(
+      sql`select column_name from information_schema.columns where table_name = 'task_checklist_item' order by column_name`,
+    );
+
+    expect(rows.map((row) => row.column_name)).toEqual([
+      "created_at",
+      "deleted_at",
+      "done",
+      "id",
+      "position",
+      "task_id",
+      "text",
+      "updated_at",
+      "user_id",
+    ]);
   });
 });
 

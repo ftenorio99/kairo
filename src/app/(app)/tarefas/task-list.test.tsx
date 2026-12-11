@@ -77,6 +77,7 @@ function task(id: string, title: string, completed = false): Task {
     repeatUntil: null,
     completedAt: completed ? new Date("2026-10-30T12:00:00Z") : null,
     reminders: [],
+    checklist: [],
     createdAt: new Date("2026-10-30T10:00:00Z"),
     updatedAt: new Date("2026-10-30T10:00:00Z"),
   };
