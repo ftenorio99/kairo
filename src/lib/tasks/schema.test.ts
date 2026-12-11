@@ -263,3 +263,20 @@ describe("listTasksInput", () => {
     expect(listTasksInput.safeParse({ status: "all" }).success).toBe(false);
   });
 });
+
+describe("prioridade (#175)", () => {
+  it.each(["high", "medium", "low"])("aceita %s", (priority) => {
+    expect(createTaskInput.safeParse({ title: "Ler", priority }).success).toBe(
+      true,
+    );
+    expect(updateTaskInput.safeParse({ id: "t1", priority }).success).toBe(
+      true,
+    );
+  });
+
+  it.each(["urgente", "", null])("recusa %j", (priority) => {
+    expect(createTaskInput.safeParse({ title: "Ler", priority }).success).toBe(
+      false,
+    );
+  });
+});

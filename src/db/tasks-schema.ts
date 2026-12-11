@@ -37,6 +37,10 @@ export const task = pgTable(
     // vencimento. Só a tarefa aberta da série tem a regra: concluir a passa para a próxima.
     repeat: text("repeat", { enum: ["daily", "weekly", "monthly", "yearly"] }),
     repeatUntil: date("repeat_until", { mode: "string" }),
+    // Prioridade (#175): ordena as abertas dentro do grupo de vencimento, antes da posição.
+    priority: text("priority", { enum: ["high", "medium", "low"] })
+      .default("medium")
+      .notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     // Ordem manual dentro do grupo de vencimento em /tarefas (SPEC-125): só vale entre as
     // abertas e não excluídas do usuário com a mesma due_date (ou todas sem data).
@@ -57,6 +61,10 @@ export const task = pgTable(
     check(
       "task_due_time_requires_date",
       sql`${table.dueTime} is null or ${table.dueDate} is not null`,
+    ),
+    check(
+      "task_priority_valid",
+      sql`${table.priority} in ('high', 'medium', 'low')`,
     ),
     check(
       "task_repeat_valid",

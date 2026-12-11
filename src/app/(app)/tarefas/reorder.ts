@@ -1,17 +1,20 @@
 import type { ReorderTaskInput } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
 
-// Ordem manual de /tarefas (SPEC-125): as abertas com o mesmo vencimento formam um grupo, e
-// as sem data formam outro. Só se arrasta dentro do grupo.
+// Ordem manual de /tarefas (SPEC-125): as abertas com o mesmo vencimento e a mesma
+// prioridade (#175) formam um grupo de arrasto; as sem data contam como um vencimento. Só se
+// arrasta dentro do grupo.
 
 const NO_DATE = "sem-data";
 
-export function groupKey(task: Pick<Task, "dueDate">): string {
-  return task.dueDate ?? NO_DATE;
+type Grouped = Pick<Task, "dueDate" | "priority">;
+
+export function groupKey(task: Grouped): string {
+  return `${task.dueDate ?? NO_DATE}:${task.priority}`;
 }
 
 // Quantas tarefas de cada grupo estão na tela: a alça só aparece em grupo com 2 ou mais.
-export function groupSizes(tasks: Pick<Task, "dueDate">[]) {
+export function groupSizes(tasks: Grouped[]) {
   const sizes = new Map<string, number>();
   for (const task of tasks) {
     const key = groupKey(task);

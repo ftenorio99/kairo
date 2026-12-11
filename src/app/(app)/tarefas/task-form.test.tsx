@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTask, updateTask } from "@/app/actions/tasks";
@@ -22,6 +28,7 @@ const TASK: Task = {
   dueDate: "2026-11-13",
   dueTime: "09:30",
   listId: null,
+  priority: "medium",
   repeat: null,
   repeatUntil: null,
   completedAt: null,
@@ -79,6 +86,7 @@ describe("TaskForm na criação", () => {
         reminders: [],
         repeat: null,
         repeatUntil: null,
+        priority: "medium",
       }),
     );
     await waitFor(() =>
@@ -107,6 +115,7 @@ describe("TaskForm na criação", () => {
         reminders: [],
         repeat: null,
         repeatUntil: null,
+        priority: "medium",
       }),
     );
   });
@@ -212,6 +221,7 @@ describe("TaskForm na edição", () => {
         listId: null,
         repeat: null,
         repeatUntil: null,
+        priority: "medium",
       }),
     );
     expect(onDone).toHaveBeenCalled();
@@ -278,7 +288,9 @@ describe("TaskForm e listas", () => {
     click("Mais detalhes");
     expect(screen.getByLabelText("Lista")).toHaveValue("l2");
     expect(
-      screen.getAllByRole("option").map((option) => option.textContent),
+      within(screen.getByLabelText("Lista"))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
     ).toEqual(["Sem lista", "Casa", "Compras"]);
 
     type("Título", "Varrer");
@@ -644,5 +656,57 @@ describe("TaskForm e o contador da descrição", () => {
     expect(await screen.findByText(error)).toBeInTheDocument();
     expect(field).toHaveAccessibleDescription(`${error} 5001 / 5000`);
     expect(field).toHaveAttribute("aria-invalid", "true");
+  });
+});
+
+describe("TaskForm e prioridade (#175)", () => {
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+  });
+
+  it("oferece as três opções e a tarefa nova começa em média", () => {
+    render(<TaskForm mode="create" />);
+    click("Mais detalhes");
+
+    const field = screen.getByLabelText("Prioridade");
+    expect(field).toHaveValue("medium");
+    expect(
+      Array.from(field.querySelectorAll("option"), (o) => o.textContent),
+    ).toEqual(["Alta", "Média", "Baixa"]);
+  });
+
+  it("envia a prioridade escolhida na criação e volta para média", async () => {
+    create.mockResolvedValue(success);
+    render(<TaskForm mode="create" />);
+
+    click("Mais detalhes");
+    type("Título", "Comprar pão");
+    type("Prioridade", "high");
+    click("Adicionar");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ priority: "high" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("Prioridade")).toHaveValue("medium"),
+    );
+  });
+
+  it("na edição, vem com a prioridade da tarefa e envia a nova", async () => {
+    update.mockResolvedValue(success);
+    render(<TaskForm mode="edit" task={{ ...TASK, priority: "low" }} />);
+
+    expect(screen.getByLabelText("Prioridade")).toHaveValue("low");
+    type("Prioridade", "high");
+    click("Salvar");
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "t1", priority: "high" }),
+      ),
+    );
   });
 });

@@ -13,7 +13,13 @@ import type { Repeat } from "@/lib/events/types";
 import type { TaskList } from "@/lib/lists/types";
 import type { ReminderValue } from "@/lib/reminders/types";
 import { DESCRIPTION_MAX } from "@/lib/tasks/schema";
-import type { Task } from "@/lib/tasks/types";
+import {
+  DEFAULT_PRIORITY,
+  PRIORITY_LABELS,
+  PRIORITY_VALUES,
+  type Priority,
+  type Task,
+} from "@/lib/tasks/types";
 import { cn } from "@/lib/utils";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
@@ -28,7 +34,8 @@ type Field =
   | "dueTime"
   | "repeat"
   | "repeatUntil"
-  | "listId";
+  | "listId"
+  | "priority";
 
 type TaskFormProps = {
   mode: "create" | "edit";
@@ -82,6 +89,9 @@ export function TaskForm({
   const [listId, setListId] = useState(
     lists.some((list) => list.id === initialListId) ? initialListId! : "",
   );
+  const [priority, setPriority] = useState<Priority>(
+    task?.priority ?? DEFAULT_PRIORITY,
+  );
   // Na criação, os campos opcionais ficam escondidos para a criação rápida ser só o título.
   const [showDetails, setShowDetails] = useState(mode === "edit" || detailed);
 
@@ -127,6 +137,7 @@ export function TaskForm({
       reminders: dueDate ? reminders : [],
       repeat: (dueDate && repeat) || null,
       repeatUntil: (dueDate && repeat && repeatUntil) || null,
+      priority,
     };
     // Na criação, sem lista é o mesmo que não mandar o campo. Com os detalhes fechados,
     // vale a lista do filtro ativo.
@@ -164,6 +175,7 @@ export function TaskForm({
           setReminders([]);
           setRepeat("");
           setRepeatUntil("");
+          setPriority(DEFAULT_PRIORITY);
           setListId(defaultListId ?? "");
           titleRef.current?.focus();
         }
@@ -319,6 +331,23 @@ export function TaskForm({
               error={errors.reminders?.[0]}
             />
           )}
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-priority`}>Prioridade</Label>
+            <select
+              {...fieldProps("priority")}
+              className={SELECT_CLASS}
+              value={priority}
+              onChange={(event) => setPriority(event.target.value as Priority)}
+              disabled={isPending}
+            >
+              {PRIORITY_VALUES.map((value) => (
+                <option key={value} value={value}>
+                  {PRIORITY_LABELS[value]}
+                </option>
+              ))}
+            </select>
+            {fieldError("priority")}
+          </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-listId`}>Lista</Label>
             <select

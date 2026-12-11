@@ -35,6 +35,7 @@ function someTask(id: string, title: string, completed = false): Task {
     dueDate: null,
     dueTime: null,
     listId: null,
+    priority: "medium",
     repeat: null,
     repeatUntil: null,
     completedAt: completed ? new Date("2026-11-09T10:00:00Z") : null,

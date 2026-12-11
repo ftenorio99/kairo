@@ -55,6 +55,7 @@ function task(
     dueDate,
     dueTime,
     listId: null,
+    priority: "medium",
     repeat: null,
     repeatUntil: null,
     completedAt: completed ? date : null,

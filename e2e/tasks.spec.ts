@@ -548,3 +548,24 @@ test('o filtro "Atrasadas" mostra só as abertas com data anterior a hoje', asyn
   await expect(openTask(page, late)).toHaveCount(0);
   await expect(completedSection(page)).toHaveCount(0);
 });
+
+// #175: a tarefa de prioridade alta ganha o indicador e passa à frente no mesmo grupo.
+test("define a prioridade e ordena a lista por ela", async ({ page }) => {
+  const first = uniqueTitle("Prioridade média");
+  const second = uniqueTitle("Prioridade alta");
+  await createTask(page, { title: first });
+  await createTask(page, { title: second });
+
+  await openTask(page, second).getByRole("button", { name: "Editar" }).click();
+  const form = taskDialog(page, "Editar tarefa");
+  await expect(form.getByLabel("Prioridade")).toHaveValue("medium");
+  await form.getByLabel("Prioridade").selectOption({ label: "Alta" });
+  await form.getByRole("button", { name: "Salvar" }).click();
+
+  await expect(openTask(page, second)).toContainText("Prioridade: Alta");
+  await expect(openTask(page, first)).not.toContainText("Prioridade:");
+  const items = openTasks(page)
+    .getByRole("listitem")
+    .filter({ hasText: new RegExp(`${first}|${second}`) });
+  await expect(items).toContainText([second, first]);
+});

@@ -38,7 +38,7 @@ import type {
   UpdateTaskInput,
 } from "./schema";
 import { todayInSaoPaulo } from "./format";
-import type { Task } from "./types";
+import { DEFAULT_PRIORITY, type Task } from "./types";
 
 // Camada de serviço das tarefas: recebe o userId e não conhece sessão (docs/adr/0004-padrao-de-dados-e-mutacoes.md).
 // Toda consulta filtra pelo dono e pelas não excluídas; toda escrita renova updated_at,
@@ -57,6 +57,7 @@ function toTask(row: TaskRow, reminders: ReminderValue[] = []): Task {
     // O Postgres devolve "HH:MM:SS"; as telas usam "HH:MM".
     dueTime: row.dueTime ? row.dueTime.slice(0, 5) : null,
     listId: row.listId,
+    priority: row.priority,
     repeat: row.repeat,
     repeatUntil: row.repeatUntil,
     completedAt: row.completedAt,
@@ -170,6 +171,7 @@ export async function createTask(
         dueDate,
         dueTime: input.dueTime ?? null,
         listId: input.listId ?? null,
+        priority: input.priority ?? DEFAULT_PRIORITY,
         // A regra parte do vencimento (SPEC-51): o Até só existe com uma repetição.
         repeat: input.repeat ?? null,
         repeatUntil: input.repeat ? (input.repeatUntil ?? null) : null,
@@ -207,8 +209,12 @@ export async function listTasks(
           : eq(task.listId, listId),
   );
 
-  return selectTasks(owned, status);
+  // Em /tarefas, a prioridade vem antes da ordem manual dentro de cada vencimento (#175).
+  return selectTasks(owned, status, [priorityRank]);
 }
+
+// Alta, média, baixa.
+const priorityRank = sql`case ${task.priority} when 'high' then 0 when 'medium' then 1 else 2 end`;
 
 // Quantas tarefas abertas estão na caixa de entrada do usuário: o número ao lado de
 // "Tarefas" no menu (#140). As concluídas não contam, porque não pedem organização.
@@ -280,6 +286,8 @@ export async function countTasksCompletedOn(
 async function selectTasks(
   where: SQL | undefined,
   status: TaskStatus,
+  // Critérios das abertas entre a data e a ordem manual.
+  beforePosition: SQL[] = [],
 ): Promise<Task[]> {
   const rows =
     status === "completed"
@@ -294,6 +302,7 @@ async function selectTasks(
           .where(and(where, isNull(task.completedAt)))
           .orderBy(
             sql`${task.dueDate} asc nulls last`,
+            ...beforePosition,
             asc(task.position),
             asc(task.createdAt),
           );
@@ -389,6 +398,7 @@ export async function updateTask(
   if (input.dueDate !== undefined) values.dueDate = input.dueDate;
   if (input.dueTime !== undefined) values.dueTime = input.dueTime;
   if (input.listId !== undefined) values.listId = input.listId;
+  if (input.priority !== undefined) values.priority = input.priority;
   if (input.repeat !== undefined) values.repeat = input.repeat;
   if (input.repeatUntil !== undefined) values.repeatUntil = input.repeatUntil;
   // Sem repetição não há Até.
@@ -486,6 +496,7 @@ export function completeTaskWithNext(
           title: row.title,
           description: row.description,
           listId: row.listId,
+          priority: row.priority,
           dueDate: nextDue,
           dueTime: row.dueTime,
           repeat: row.repeat,
@@ -538,9 +549,9 @@ export function reopenTask(userId: string, id: string): Promise<Task | null> {
 
 // Ordem manual de /tarefas (SPEC-125): põe a tarefa `id` antes ou depois de `targetId`,
 // que precisa ser do mesmo grupo (abertas e não excluídas do usuário com o mesmo
-// vencimento), e renumera o grupo de 0 a n-1. Devolve false, sem escrever nada, se uma das
-// duas não está no grupo (outro grupo, concluída, excluída, de outro usuário, inexistente)
-// ou se são a mesma. Não renova updated_at, uma exceção ao ADR 0004: a posição não sai na
+// vencimento) e ter a mesma prioridade (#175), e renumera o grupo de 0 a n-1. Devolve false,
+// sem escrever nada, se uma das duas não está no grupo (outro grupo, concluída, excluída, de
+// outro usuário, inexistente), se as prioridades diferem ou se são a mesma. Não renova updated_at, uma exceção ao ADR 0004: a posição não sai na
 // API, e renovar marcaria o grupo inteiro como alterado na sincronização (ADR 0016).
 export function reorderTask(
   userId: string,
@@ -550,14 +561,18 @@ export function reorderTask(
 
   return getDb().transaction(async (tx) => {
     const [moving] = await tx
-      .select({ dueDate: task.dueDate })
+      .select({ dueDate: task.dueDate, priority: task.priority })
       .from(task)
       .where(and(activeTask(userId, id), isNull(task.completedAt)));
     if (!moving) return false;
 
     // Trava o grupo inteiro: dois arrastos simultâneos no mesmo dia são feitos um depois do outro.
     const group = await tx
-      .select({ id: task.id, position: task.position })
+      .select({
+        id: task.id,
+        position: task.position,
+        priority: task.priority,
+      })
       .from(task)
       .where(openInGroup(userId, moving.dueDate))
       .orderBy(asc(task.position), asc(task.createdAt))
@@ -565,6 +580,9 @@ export function reorderTask(
 
     const ids = group.map((row) => row.id);
     if (!ids.includes(id) || !ids.includes(targetId)) return false;
+    // A prioridade ordena antes da posição: trocar entre prioridades não teria efeito (#175).
+    const target = group.find((row) => row.id === targetId);
+    if (target?.priority !== moving.priority) return false;
 
     const order = ids.filter((rowId) => rowId !== id);
     const at = order.indexOf(targetId) + (placement === "after" ? 1 : 0);

@@ -2042,3 +2042,115 @@ describe("deleteCompletedInList", () => {
     expect(await deleteCompletedInList(OWNER, empty.id)).toBe(0);
   });
 });
+
+describe("prioridade (#175)", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await getDb()
+      .insert(user)
+      .values({ id: OWNER, name: "Dono", email: "dono@exemplo.com" });
+  });
+
+  const DAY = "2026-12-10";
+
+  async function openTitles() {
+    return titles(await listTasks(OWNER, { status: "open" }));
+  }
+
+  it("a tarefa nova começa em média e a edição troca a prioridade", async () => {
+    const created = await createTask(OWNER, { title: "Ler" });
+    expect(created.priority).toBe("medium");
+
+    const updated = await updateTask(OWNER, created.id, { priority: "high" });
+    expect(updated?.priority).toBe("high");
+
+    // Uma edição sem o campo mantém a prioridade.
+    const renamed = await updateTask(OWNER, created.id, { title: "Reler" });
+    expect(renamed?.priority).toBe("high");
+  });
+
+  // O default da coluna é o que a migração aplica às tarefas que já existiam.
+  it("a linha gravada sem prioridade fica em média", async () => {
+    const [row] = await getDb()
+      .insert(task)
+      .values({ userId: OWNER, title: "Antiga" })
+      .returning();
+    expect(row.priority).toBe("medium");
+  });
+
+  it("o banco recusa uma prioridade desconhecida", async () => {
+    await expect(
+      getDb().execute(
+        sql`insert into task (id, user_id, title, priority) values ('x', ${OWNER}, 'Ler', 'urgente')`,
+      ),
+    ).rejects.toMatchObject({
+      cause: { constraint_name: "task_priority_valid" },
+    });
+  });
+
+  it("ordena cada vencimento por prioridade e, no empate, pela ordem manual", async () => {
+    const add = (
+      title: string,
+      priority: "high" | "medium" | "low",
+      dueDate: string | null = DAY,
+    ) => createTask(OWNER, { title, priority, dueDate });
+    await add("baixa", "low");
+    await add("média 1", "medium");
+    await add("alta 1", "high");
+    await add("média 2", "medium");
+    await add("alta 2", "high");
+    await add("sem data baixa", "low", null);
+    await add("sem data alta", "high", null);
+    await add("dia 11 baixa", "low", "2026-12-11");
+
+    expect(await openTitles()).toEqual([
+      "alta 1",
+      "alta 2",
+      "média 1",
+      "média 2",
+      "baixa",
+      "dia 11 baixa",
+      "sem data alta",
+      "sem data baixa",
+    ]);
+  });
+
+  it("reordena dentro da mesma prioridade e recusa alvo de outra", async () => {
+    const a = await createTask(OWNER, { title: "A", dueDate: DAY });
+    const b = await createTask(OWNER, { title: "B", dueDate: DAY });
+    const high = await createTask(OWNER, {
+      title: "Alta",
+      dueDate: DAY,
+      priority: "high",
+    });
+
+    expect(
+      await reorderTask(OWNER, {
+        id: b.id,
+        targetId: a.id,
+        placement: "before",
+      }),
+    ).toBe(true);
+    expect(await openTitles()).toEqual(["Alta", "B", "A"]);
+
+    expect(
+      await reorderTask(OWNER, {
+        id: a.id,
+        targetId: high.id,
+        placement: "before",
+      }),
+    ).toBe(false);
+    expect(await openTitles()).toEqual(["Alta", "B", "A"]);
+  });
+
+  it("a próxima tarefa de uma série mantém a prioridade", async () => {
+    const created = await createTask(OWNER, {
+      title: "Regar",
+      dueDate: DAY,
+      repeat: "daily",
+      priority: "high",
+    });
+    const result = await completeTaskWithNext(OWNER, created.id, DAY);
+    expect(result?.next?.priority).toBe("high");
+  });
+});

@@ -48,6 +48,7 @@ const someTask: Task = {
   dueDate: null,
   dueTime: null,
   listId: null,
+  priority: "medium",
   repeat: null,
   repeatUntil: null,
   completedAt: null,

@@ -43,6 +43,7 @@ const TASK: Task = {
   dueDate: "2026-11-13",
   dueTime: "09:30",
   listId: null,
+  priority: "medium",
   repeat: null,
   repeatUntil: null,
   completedAt: null,
@@ -160,6 +161,7 @@ describe("TaskItem", () => {
         listId: null,
         repeat: null,
         repeatUntil: null,
+        priority: "medium",
       }),
     );
     await waitFor(() =>
@@ -508,5 +510,34 @@ describe("TaskItem e a data de criação (#160)", () => {
     expect(
       within(dialog).getByText("criada em 23/10 às 15:45"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("TaskItem e prioridade (#175)", () => {
+  function chip() {
+    return document.querySelector('[data-slot="priority-chip"]');
+  }
+
+  it("mostra o indicador Alta, com nome acessível, na aberta de prioridade alta", () => {
+    renderItem({ ...TASK, priority: "high" });
+    expect(chip()).toHaveTextContent("Prioridade: Alta");
+  });
+
+  it("mostra o indicador mesmo sem data, lista nem repetição", () => {
+    renderItem({ ...TASK, priority: "high", dueDate: null, dueTime: null });
+    expect(chip()).toHaveTextContent("Alta");
+  });
+
+  it.each(["medium", "low"] as const)(
+    "não mostra indicador na prioridade %s",
+    (priority) => {
+      renderItem({ ...TASK, priority });
+      expect(chip()).toBeNull();
+    },
+  );
+
+  it("não mostra indicador na concluída de prioridade alta", () => {
+    renderItem({ ...COMPLETED, priority: "high" });
+    expect(chip()).toBeNull();
   });
 });
