@@ -7,6 +7,7 @@ import { getReminderSettings } from "@/app/actions/reminders";
 import { listTasks } from "@/app/actions/tasks";
 import { todayInSaoPaulo } from "@/lib/tasks/format";
 
+import { loadListCounts } from "./list-counts";
 import {
   INBOX_PARAM,
   ListFilter,
@@ -53,14 +54,19 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
   const inbox = param === INBOX_PARAM;
   const listId = inbox ? undefined : param;
 
-  const lists = await listLists();
+  // As pendentes de cada lista (#147) vêm junto com as listas; uma falha nelas só tira os
+  // números do filtro.
+  const [lists, listCounts] = await Promise.all([
+    listLists(),
+    loadListCounts(),
+  ]);
   if (!lists.ok) return <LoadError />;
 
   // Um id que não é de uma lista do usuário (outra conta, excluída ou inventado).
   if (listId && !lists.data.some((list) => list.id === listId)) {
     return (
       <div className="space-y-6">
-        <ListFilter lists={lists.data} />
+        <ListFilter lists={lists.data} counts={listCounts} />
         <p role="alert" className="text-destructive">
           Lista não encontrada.{" "}
           <Link href={listHref()} className="underline underline-offset-4">
@@ -85,6 +91,7 @@ async function Tasks({ searchParams }: { searchParams: SearchParams }) {
       completed={completed.data}
       today={todayInSaoPaulo()}
       lists={lists.data}
+      listCounts={listCounts}
       activeListId={inbox ? INBOX_PARAM : listId}
       allDayTime={settings.ok ? settings.data.allDayTime : null}
     />

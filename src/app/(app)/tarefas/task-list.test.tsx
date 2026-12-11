@@ -153,6 +153,25 @@ describe("TaskList e listas", () => {
     expect(within(section).getByText("Casa")).toBeInTheDocument();
   });
 
+  // #147: as pendentes de cada lista chegam ao filtro.
+  it("repassa as pendentes de cada lista ao filtro", () => {
+    render(
+      <TaskList
+        open={[{ ...task("a", "Varrer"), listId: "l1" }]}
+        completed={[]}
+        today={TODAY}
+        lists={LISTS}
+        listCounts={{ l1: 1 }}
+        activeListId="l1"
+      />,
+    );
+
+    const nav = screen.getByRole("navigation", { name: "Filtrar por lista" });
+    expect(
+      within(nav).getByRole("link", { name: "Casa, 1 pendente" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
   // SPEC-92, CA6.
   it('cria na linha sem painel, e "Mais detalhes" abre o painel com o título e a lista', async () => {
     const create = vi.mocked(createTask);

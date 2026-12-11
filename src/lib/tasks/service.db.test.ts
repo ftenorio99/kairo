@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getDb } from "@/db";
 import { task, user } from "@/db/schema";
@@ -14,6 +14,7 @@ import {
   completeTaskForApi,
   completeTaskWithNext,
   countInboxTasks,
+  countOpenTasksByList,
   createTask,
   deleteCompletedInList,
   deleteTask,
@@ -573,6 +574,64 @@ describe("serviço de tarefas", () => {
       await deleteList(OWNER, casa.id);
       expect((await getTask(OWNER, listed.id))?.listId).toBeNull();
       expect(await countInboxTasks(OWNER)).toBe(2);
+    });
+
+    // #147, CA1: só as abertas, não excluídas, do usuário e da própria lista.
+    it("countOpenTasksByList conta as pendentes de cada lista do usuário", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const vazia = await createList(OWNER, { name: "Vazia" });
+      const deOutro = await createList(OTHER, { name: "Casa do outro" });
+
+      expect(await countOpenTasksByList(OWNER)).toEqual({});
+
+      await createTask(OWNER, { title: "aberta 1", listId: casa.id });
+      await createTask(OWNER, {
+        title: "aberta 2",
+        listId: casa.id,
+        dueDate: "2026-11-20",
+      });
+      const done = await createTask(OWNER, {
+        title: "concluída",
+        listId: casa.id,
+      });
+      await completeTask(OWNER, done.id);
+      const gone = await createTask(OWNER, {
+        title: "excluída",
+        listId: casa.id,
+      });
+      await deleteTask(OWNER, gone.id);
+      await createTask(OWNER, { title: "sem lista" });
+      await createTask(OTHER, { title: "de outro", listId: deOutro.id });
+
+      const counts = await countOpenTasksByList(OWNER);
+      expect(counts).toEqual({ [casa.id]: 2 });
+      expect(counts[vazia.id] ?? 0).toBe(0);
+      expect(await countOpenTasksByList(OTHER)).toEqual({ [deOutro.id]: 1 });
+    });
+
+    // #147, CA2: uma chamada devolve a contagem de todas as listas de uma vez.
+    it("countOpenTasksByList devolve todas as listas numa única chamada", async () => {
+      const casa = await createList(OWNER, { name: "Casa" });
+      const trabalho = await createList(OWNER, { name: "Trabalho" });
+      const compras = await createList(OWNER, { name: "Compras" });
+      await createTask(OWNER, { title: "c1", listId: casa.id });
+      await createTask(OWNER, { title: "t1", listId: trabalho.id });
+      await createTask(OWNER, { title: "t2", listId: trabalho.id });
+      await createTask(OWNER, { title: "t3", listId: trabalho.id });
+      const moved = await createTask(OWNER, { title: "c2", listId: casa.id });
+      await updateTask(OWNER, moved.id, { listId: compras.id });
+
+      const select = vi.spyOn(getDb(), "select");
+      try {
+        expect(await countOpenTasksByList(OWNER)).toEqual({
+          [casa.id]: 1,
+          [trabalho.id]: 3,
+          [compras.id]: 1,
+        });
+        expect(select).toHaveBeenCalledTimes(1);
+      } finally {
+        select.mockRestore();
+      }
     });
   });
 
