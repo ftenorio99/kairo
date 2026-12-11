@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   dueStatus,
+  formatCompletedAt,
   formatCreatedAt,
   formatDue,
   nowInSaoPaulo,
@@ -140,5 +141,26 @@ describe("formatCreatedAt (#160)", () => {
       "criada em 31/12/2025 às 23:59",
     );
     expect(format("2026-01-01T03:00:00Z")).toBe("criada em 01/01 às 00:00");
+  });
+});
+
+describe("formatCompletedAt (#171)", () => {
+  const today = "2026-12-11";
+  const format = (iso: string) => formatCompletedAt(new Date(iso), today);
+
+  it("mostra dia e mês com dois dígitos", () => {
+    expect(format("2026-03-05T12:00:00Z")).toBe("concluída em 05/03");
+  });
+
+  it("mostra 'concluída hoje' no dia de hoje", () => {
+    expect(format("2026-12-11T13:20:00Z")).toBe("concluída hoje");
+  });
+
+  it("usa o dia de America/Sao_Paulo, não o de UTC", () => {
+    // 23:59 do dia 10 em São Paulo, já dia 11 em UTC.
+    expect(format("2026-12-11T02:59:00Z")).toBe("concluída em 10/12");
+    // 00:00 e 23:59 do dia 11 em São Paulo.
+    expect(format("2026-12-11T03:00:00Z")).toBe("concluída hoje");
+    expect(format("2026-12-12T02:59:00Z")).toBe("concluída hoje");
   });
 });

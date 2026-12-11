@@ -128,6 +128,33 @@ describe("TaskList", () => {
     ).toHaveLength(2);
   });
 
+  it("#171: mostra a data de conclusão só nas concluídas, na ordem recebida", () => {
+    const completed = [
+      task("c", "Feita hoje", true),
+      {
+        ...task("d", "Feita antes", true),
+        completedAt: new Date("2026-10-28T12:00:00Z"),
+      },
+    ];
+    render(
+      <TaskList
+        open={[task("a", "Aberta")]}
+        completed={completed}
+        today={TODAY}
+        nowTime={NOW_TIME}
+      />,
+    );
+
+    const details = screen.getByText("Concluídas (2)").closest("details")!;
+    const items = within(details).getAllByRole("listitem", { hidden: true });
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("concluída hoje"),
+      expect.stringContaining("concluída em 28/10"),
+    ]);
+    const open = screen.getByRole("region", { name: "Tarefas abertas" });
+    expect(open).not.toHaveTextContent(/concluída (em|hoje)/);
+  });
+
   it("mostra o formulário de nova tarefa", () => {
     render(
       <TaskList open={[]} completed={[]} today={TODAY} nowTime={NOW_TIME} />,

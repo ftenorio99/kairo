@@ -55,6 +55,7 @@ test("cria, edita, conclui, reabre e exclui uma tarefa", async ({ page }) => {
     .getByRole("listitem")
     .filter({ hasText: edited });
   await expect(completedItem).toBeVisible();
+  await expect(completedItem).toContainText("concluída hoje");
 
   // Reabrir: volta para as abertas.
   await page.getByRole("checkbox", { name: `Reabrir ${edited}` }).click();

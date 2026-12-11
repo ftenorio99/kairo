@@ -93,3 +93,13 @@ export function formatCreatedAt(createdAt: Date, today: string): string {
 
   return `criada em ${day}/${month}${yearSuffix} às ${time}`;
 }
+
+// Quando a tarefa foi concluída, em America/Sao_Paulo (#171). Ex.: "concluída em 09/12";
+// no dia de `today`, "concluída hoje".
+export function formatCompletedAt(completedAt: Date, today: string): string {
+  const date = todayInSaoPaulo(completedAt);
+  if (date === today) return "concluída hoje";
+  const [, month, day] = date.split("-");
+
+  return `concluída em ${day}/${month}`;
+}

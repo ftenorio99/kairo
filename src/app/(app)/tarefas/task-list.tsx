@@ -221,6 +221,7 @@ export function TaskList({
                   nowTime={nowTime}
                   lists={lists}
                   allDayTime={allDayTime}
+                  showCompletedAt
                 />
               ))}
             </ul>
