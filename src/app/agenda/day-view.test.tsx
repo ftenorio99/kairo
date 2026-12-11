@@ -99,6 +99,7 @@ describe("DayView", () => {
                 key: "event:e1",
                 event: someEvent(),
                 timeLabel: "09:00–10:00",
+                durationLabel: "1h",
               },
               {
                 kind: "task",

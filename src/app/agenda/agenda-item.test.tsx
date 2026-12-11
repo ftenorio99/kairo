@@ -55,6 +55,7 @@ describe("AgendaItem", () => {
       key: "event:e1:2026-11-10",
       event: someEvent({ location: "Rua A, 10" }),
       timeLabel: "a partir das 22:00",
+      durationLabel: null,
     });
 
     expect(screen.getByText("a partir das 22:00")).toBeInTheDocument();
@@ -159,6 +160,7 @@ describe("AgendaItem editável", () => {
             key: `event:${event.id}:${event.occurrenceDate}`,
             event,
             timeLabel: "09:00 – 10:00",
+            durationLabel: "1h",
           }}
           editable={editable}
         />
@@ -184,6 +186,7 @@ describe("AgendaItem editável", () => {
       key: "event:e1:2026-11-10",
       event: someEvent(),
       timeLabel: "09:00 – 10:00",
+      durationLabel: "1h",
     });
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -381,6 +384,7 @@ describe("AgendaItem (SPEC-93)", () => {
             key: `event:${event.id}:${event.occurrenceDate}`,
             event,
             timeLabel: "09:00–10:00",
+            durationLabel: "1h",
           }}
           editable={editable}
         />
@@ -493,6 +497,7 @@ describe("AgendaItem (SPEC-93)", () => {
       key: "event:e1:2026-11-10",
       event: someEvent(),
       timeLabel: "a partir das 09:00",
+      durationLabel: null,
     });
 
     const time = screen.getByText("a partir das 09:00");
