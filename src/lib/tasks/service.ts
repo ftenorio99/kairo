@@ -206,6 +206,16 @@ export function duplicateTask(
       .where(activeTask(userId, id));
     if (!original) return null;
 
+    // Lista arquivada não recebe tarefa nova (#189): a cópia nasce sem lista (#201).
+    let listId = original.listId;
+    if (listId) {
+      const [list] = await tx
+        .select({ archivedAt: taskList.archivedAt })
+        .from(taskList)
+        .where(eq(taskList.id, listId));
+      if (list?.archivedAt) listId = null;
+    }
+
     // O título com o sufixo respeita o limite: é o original que perde o fim, não o sufixo.
     const title =
       original.title.slice(0, TITLE_MAX - COPY_SUFFIX.length) + COPY_SUFFIX;
@@ -218,7 +228,7 @@ export function duplicateTask(
         description: original.description,
         dueDate: original.dueDate,
         dueTime: original.dueTime,
-        listId: original.listId,
+        listId,
         priority: original.priority,
       })
       .returning();
