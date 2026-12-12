@@ -5,7 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getDb } from "@/db";
 import { task, user } from "@/db/schema";
-import { ListNotFoundError, createList, deleteList } from "@/lib/lists/service";
+import {
+  ListNotFoundError,
+  archiveList,
+  createList,
+  deleteList,
+} from "@/lib/lists/service";
 import { addDays } from "@/lib/agenda/dates";
 import { resetAuthTables } from "@/test/db";
 
@@ -155,6 +160,30 @@ describe("serviço de tarefas", () => {
         ["Pera", false],
       ]);
       expect((await getTask(OWNER, copy!.id))?.reminders).toEqual([]);
+    });
+
+    it("#201 CA1 e CA2: de lista arquivada, a cópia nasce sem lista e a original fica", async () => {
+      const { list, original } = await seedOriginal();
+      await archiveList(OWNER, list.id);
+      const before = await getTask(OWNER, original.id);
+
+      const copy = await duplicateTask(OWNER, original.id);
+
+      expect(copy?.listId).toBeNull();
+      expect(await getTask(OWNER, original.id)).toEqual(before);
+      expect(before?.listId).toBe(list.id);
+    });
+
+    it("#201 CA3: de lista ativa, a cópia herda a lista", async () => {
+      const { list, original } = await seedOriginal();
+      const copy = await duplicateTask(OWNER, original.id);
+      expect(copy?.listId).toBe(list.id);
+    });
+
+    it("#201 CA4: sem lista, a cópia nasce sem lista", async () => {
+      const original = await createTask(OWNER, { title: "Solta" });
+      const copy = await duplicateTask(OWNER, original.id);
+      expect(copy?.listId).toBeNull();
     });
 
     it("#198 CA3: sem checklist, a cópia fica sem itens", async () => {
