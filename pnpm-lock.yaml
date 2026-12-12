@@ -12,6 +12,9 @@ importers:
 
 packages:
 
+  lodash@4.17.15:
+    resolution: {integrity: sha512-teste}
+
   '@pnpm/exe.android-arm64@12.16.1':
     resolution: {integrity: sha512-PKf78Ew+i0CBYf0Xc+eMcqQiqyBT+u8XCVg1F5roc98/6wWfdYlWhrUMmEBiKWaJ3JqHxrtt8l1NwZ7qfJt2/Q==}
     cpu: [arm64]
