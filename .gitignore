@@ -28,3 +28,6 @@ screenshots/
 .DS_Store
 *.log
 .vercel
+
+# worktrees do Claude Code
+.claude/worktrees/
