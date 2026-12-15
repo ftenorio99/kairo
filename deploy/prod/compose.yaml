@@ -1,13 +1,18 @@
-# Produção do kairo no servidor n8n (Hetzner), em /opt/kairo-prod (ADR 0007, ADR 0019).
-# Instalado pelo make prod-install; os valores vêm do .env ao lado (veja .env.example).
-# Mesmo desenho da homologação, com outro nome de projeto, de containers, de volume e de imagem.
-name: kairo-prod
+# Produção do kairo no servidor n8n (Hetzner), em /opt/kairo-prod, no padrão do stoa (ADR 0021).
+# Instalado pelo `app-publish kairo-prod install`; os segredos vêm do .env ao lado (veja env.example).
+# O app-deploy define COMPOSE_PROJECT_NAME e APP_TAG: não rode `docker compose` direto, use
+# `app-deploy kairo-prod compose <argumentos>`. As regras deste arquivo são conferidas no CI
+# pelo `make prod-stack-check`.
+name: ${COMPOSE_PROJECT_NAME:?use o app-deploy}
 
-x-logging: &logging
-  driver: json-file
-  options:
-    max-size: 10m
-    max-file: "3"
+x-common: &common
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
 
 x-app-env: &app-env
   DATABASE_URL: postgres://kairo:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/kairo
@@ -22,63 +27,105 @@ x-app-env: &app-env
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
   OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
 
+x-app: &app
+  <<: *common
+  image: kairo-prod:${APP_TAG:?use o app-deploy}
+  mem_limit: 384m
+  healthcheck:
+    # O /api/health responde 503 sem banco: é ele que decide a troca e a volta.
+    test:
+      [
+        "CMD",
+        "wget",
+        "-q",
+        "-O",
+        "/dev/null",
+        "http://127.0.0.1:3000/api/health",
+      ]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 10s
+
 services:
   app:
-    image: kairo-prod:${KAIRO_TAG:?defina KAIRO_TAG no .env}
+    <<: *app
+    # Nome fixo: é o destino no Nginx Proxy Manager. Sem `ports`.
     container_name: kairo-prod-app
-    restart: unless-stopped
     environment: *app-env
-    # Sem `ports`: o app só é alcançável pelo Nginx Proxy Manager, na rede npm_default.
-    networks: [npm_default, internal]
-    mem_limit: 384m
-    logging: *logging
-    depends_on:
-      db:
-        condition: service_healthy
-
-  # Roda as migrações com a imagem nova antes de trocar o app; não sobe com `up`.
-  migrate:
-    image: kairo-prod:${KAIRO_TAG:?defina KAIRO_TAG no .env}
-    profiles: [tools]
-    command: ["node", "tools/migrate.mjs"]
-    environment: *app-env
-    networks: [internal]
-    mem_limit: 256m
-    logging: *logging
+    # `egress` para o push e o OpenRouter; `proxy` só para o Nginx Proxy Manager chegar ao app.
+    networks: [internal, egress, proxy]
     depends_on:
       db:
         condition: service_healthy
 
   db:
-    image: postgres:18-alpine
+    <<: *common
+    image: postgres:19.0-alpine
+    # Nome fixo: o backup diário (deploy/prod/backup.sh) usa este container.
     container_name: kairo-prod-db
-    restart: unless-stopped
+    mem_limit: 256m
     environment:
       POSTGRES_USER: kairo
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       POSTGRES_DB: kairo
-    volumes:
-      # No Postgres 18 o volume aponta para /var/lib/postgresql, não para .../data.
-      - pgdata:/var/lib/postgresql
-    # Só na rede interna: o banco não é alcançável pelo proxy nem por outros containers.
+    # Só na rede interna: o banco não é alcançável pelo proxy nem sai para a internet.
     networks: [internal]
-    mem_limit: 256m
-    logging: *logging
+    volumes:
+      # A partir do Postgres 18, o volume fica um nível acima da pasta de dados.
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB",
+          'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"',
         ]
       interval: 2s
       timeout: 5s
       retries: 30
 
-volumes:
-  pgdata:
-    name: kairo-prod-pgdata
+  # Só existem durante o deploy (perfil `deploy`, ligado pelo app-deploy).
+  migrate:
+    <<: *app
+    restart: "no"
+    profiles: [deploy]
+    mem_limit: 256m
+    command: ["node", "tools/migrate.mjs"]
+    environment: *app-env
+    networks: [internal]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # A versão nova sobe aqui ao lado da atual e precisa ficar saudável antes da troca.
+  app-candidate:
+    <<: *app
+    profiles: [deploy]
+    environment:
+      <<: *app-env
+      # A versão atual continua no ar: o candidato não roda o agendador de lembretes (ADR 0011).
+      REMINDER_SCHEDULER: "off"
+      APP_CANDIDATE: "1"
+    # Só na rede interna, sem saída para a internet.
+    networks: [internal]
+    depends_on:
+      db:
+        condition: service_healthy
 
 networks:
-  internal: {}
-  npm_default:
+  # Sem saída para a internet: o banco, o migrador e o candidato só falam entre si.
+  internal:
+    internal: true
+  # Saída do app para APIs externas (push e OpenRouter).
+  egress: {}
+  proxy:
     external: true
+    name: npm_default
+
+volumes:
+  # Volume do Postgres 19, criado na troca (docs/producao-stoa.md). O volume do Postgres 18
+  # fica intacto e fora deste arquivo.
+  pgdata:
+    name: kairo-prod-pgdata19
