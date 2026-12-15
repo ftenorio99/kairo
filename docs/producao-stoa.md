@@ -20,12 +20,14 @@ As imagens são geradas com `docker build`, na arquitetura da sua máquina: o `m
 
 **0.1. Pasta do ensaio, as duas pilhas e as duas imagens**
 
-Antes de tudo, confira que o Docker é o desta máquina: a limpeza do 0.6 apaga um volume com o nome do volume da produção. Se a saída não for `default` e `local`, pare aqui.
+Antes de tudo, confira que o Docker é o da sua máquina, e não o do servidor: a limpeza do 0.6 apaga um volume com o nome do volume da produção. Numa sessão SSH no servidor, o `docker context` também é `default` e o `DOCKER_HOST` também é vazio, então o que decide é o nome da máquina do Docker. Se a saída não for `docker local: ok`, pare aqui e saia do servidor.
 
 ```sh
-docker context show
-echo "${DOCKER_HOST:-local}"
+hostname
+[ "$(docker info --format '{{.Name}}')" != n8n ] && echo "docker local: ok" || echo "PARE: este Docker é o do servidor"
 ```
+
+Antes de cada caixa do ensaio, confira que o prompt é o da sua máquina.
 
 ```sh
 ANTIGO=e876c864bc1b2b919f737b8db7f9b0fc5c80e24b   # versão no ar na produção, sem as migrações 0015 a 0017
