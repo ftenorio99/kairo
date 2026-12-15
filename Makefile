@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e screenshots db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs prod-install prod-deploy prod-user-create prod-backup-status prod-backup-verify backup-test
+.PHONY: install dev lint format test e2e screenshots db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs release-images prod-stack-check prod-backup-install prod-user-create prod-backup-status prod-backup-verify backup-test
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -98,29 +98,39 @@ homolog-logs:
 		|| { [ -z "$$log" ] || printf '%s\n' "$$log" | tail -n 5; echo "Não foi possível ler o log do kairo-homolog-app em $(HOMOLOG_HOST)."; exit 1; }; \
 	printf '%s\n' "$$log" | pnpm exec tsx scripts/homolog-logs.ts --since $(SINCE)
 
-# Produção no mesmo servidor, em /opt/kairo-prod, com o mesmo desenho da homologação (ADR 0019).
-# Só sai da máquina do usuário: `make prod-deploy` publica origin/main depois de uma confirmação.
-# Não existe deploy automático nem usuário de deploy para ela.
+# Produção no servidor n8n, em /opt/kairo-prod, no padrão do stoa (ADR 0021). Instalar, publicar
+# e voltar são feitos pelo `app-publish kairo-prod install|deploy|rollback|version`, do repositório
+# stoa; a troca para o padrão está em docs/producao-stoa.md. Daqui só saem a imagem, a checagem da
+# pilha e a operação do dia a dia.
 PROD_HOST ?= root@n8n
-PROD_DIR ?= /opt/kairo-prod
-export PROD_HOST PROD_DIR
+export PROD_HOST
 
-# Instala no servidor, como root, o script de deploy, o compose.yaml de produção, o backup
-# diário e o timer do systemd (deploy/install.sh prod). Idempotente: rode de novo quando
-# deploy/server-deploy.sh, deploy/prod/compose.yaml ou deploy/prod/backup.sh mudarem.
-prod-install:
-	ssh $(PROD_HOST) 'rm -rf /root/kairo-prod-install && mkdir -m 700 /root/kairo-prod-install'
-	scp -q deploy/install.sh deploy/server-deploy.sh deploy/prod/compose.yaml deploy/prod/backup.sh deploy/prod/kairo-prod-backup.service deploy/prod/kairo-prod-backup.timer $(PROD_HOST):/root/kairo-prod-install/
-	ssh $(PROD_HOST) 'bash /root/kairo-prod-install/install.sh prod; status=$$?; rm -rf /root/kairo-prod-install; exit $$status'
+# Gera kairo-prod:<TAG> para linux/arm64, a imagem que o app-publish envia (IMAGES do app.conf).
+# Sem emulação: o next build roda na plataforma desta máquina. Precisa do docker buildx.
+release-images:
+	@echo "$(TAG)" | grep -Eq '^[0-9a-f]{7,40}$$' || { echo "TAG inválida: use o SHA do commit (make release-images TAG=<sha>)."; exit 1; }
+	docker buildx build --platform linux/arm64 -t kairo-prod:$(TAG) --load .
 
-# Publica o commit de origin/main em produção, com confirmação (scripts/deploy.sh prod).
-prod-deploy:
-	bash scripts/deploy.sh prod
+# Confere deploy/prod/ contra as regras do stoa, com valores falsos e o perfil deploy (CI).
+prod-stack-check:
+	COMPOSE_PROJECT_NAME=kairo-prod APP_TAG=0123456789ab POSTGRES_PASSWORD=x BETTER_AUTH_SECRET=x \
+		BETTER_AUTH_URL=https://exemplo.invalid VAPID_PUBLIC_KEY= VAPID_PRIVATE_KEY= VAPID_SUBJECT= \
+		OPENROUTER_API_KEY= OPENROUTER_MODEL= \
+		docker compose -f deploy/prod/compose.yaml --env-file /dev/null --profile deploy config --format json \
+		| pnpm exec tsx scripts/check-prod-stack.ts
+
+# Instala no servidor, como root, o backup diário da produção: script, diretório, serviço e timer
+# do systemd (deploy/prod/backup-install.sh). Idempotente: rode de novo quando eles mudarem.
+prod-backup-install:
+	ssh $(PROD_HOST) 'rm -rf /root/kairo-prod-backup-install && mkdir -m 700 /root/kairo-prod-backup-install'
+	scp -q deploy/prod/backup-install.sh deploy/prod/backup.sh deploy/prod/kairo-prod-backup.service deploy/prod/kairo-prod-backup.timer $(PROD_HOST):/root/kairo-prod-backup-install/
+	ssh $(PROD_HOST) 'bash /root/kairo-prod-backup-install/backup-install.sh; status=$$?; rm -rf /root/kairo-prod-backup-install; exit $$status'
 
 # Cria o usuário único da produção ou redefine a senha dele (pede a senha sem mostrar).
+# Pelo app-deploy, que põe a versão registrada no compose.yaml.
 prod-user-create:
 	@test -n "$(EMAIL)" || { echo "Informe o e-mail: make prod-user-create EMAIL=<e-mail>"; exit 1; }
-	ssh -t $(PROD_HOST) 'cd $(PROD_DIR) && docker compose run --rm -it -e EMAIL="$(EMAIL)" -e NAME="$(NAME)" app node tools/create-user.mjs'
+	ssh -t $(PROD_HOST) 'app-deploy kairo-prod compose run --rm -it -e EMAIL="$(EMAIL)" -e NAME="$(NAME)" app node tools/create-user.mjs'
 
 # Status e teste de restauração do backup da produção, rodados no servidor (scripts em deploy/prod/backup.sh).
 prod-backup-status:
@@ -129,6 +139,6 @@ prod-backup-status:
 prod-backup-verify:
 	ssh $(PROD_HOST) '/usr/local/lib/kairo-prod/backup.sh verify'
 
-# Testa o backup.sh contra um Postgres 18 descartável, na máquina local (precisa do Docker).
+# Testa o backup.sh contra um Postgres 19 descartável, na máquina local (precisa do Docker).
 backup-test:
 	bash scripts/test-backup.sh

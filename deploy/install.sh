@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Instala no servidor, para um ambiente, o script de deploy, o compose.yaml e o env.conf (SPEC-44,
-# ADR 0019). Roda como root, pelo `make homolog-install` ou pelo `make prod-install`, que copiam
-# os arquivos para uma pasta temporária. É idempotente.
+# Instala no servidor, para a homologação, o script de deploy, o compose.yaml e o env.conf
+# (SPEC-44, ADR 0019). Roda como root, pelo `make homolog-install`, que copia os arquivos para uma
+# pasta temporária. É idempotente.
 #
-# Uso: install.sh <homolog|prod> [arquivo .pub da chave de deploy, só na homologação]
+# Uso: install.sh homolog [arquivo .pub da chave de deploy]
 #
-# A homologação também instala o usuário kairo-deploy, usado pelo GitHub Actions. A produção não
-# tem usuário de deploy (ADR 0019): só o root, por `make prod-deploy`, publica nela. A produção
-# instala, além disso, o backup diário (script e timer do systemd).
+# A homologação também instala o usuário kairo-deploy, usado pelo GitHub Actions. A produção
+# saiu daqui: ela é instalada pelo `app-publish kairo-prod install`, do stoa (ADR 0021), e o
+# backup diário dela pelo `make prod-backup-install`.
 set -euo pipefail
 
 ENV_NAME="${1:-}"
@@ -20,14 +20,13 @@ die() {
   exit 1
 }
 
-[[ ${EUID} -eq 0 ]] || die "Rode como root."
-
 case "${ENV_NAME}" in
   homolog) IMAGE_NAME=kairo ;;
-  prod) IMAGE_NAME=kairo-prod ;;
-  *) die "Uso: install.sh <homolog|prod> [arquivo .pub da chave de deploy]" ;;
+  prod) die "A produção é instalada pelo app-publish kairo-prod install, do stoa (ADR 0021); o backup, pelo make prod-backup-install." ;;
+  *) die "Uso: install.sh homolog [arquivo .pub da chave de deploy]" ;;
 esac
-[[ ${ENV_NAME} == homolog || -z ${PUBKEY_FILE} ]] || die "A chave de deploy só existe na homologação."
+
+[[ ${EUID} -eq 0 ]] || die "Rode como root."
 
 LIB="/usr/local/lib/kairo-${ENV_NAME}"
 DIR="/opt/kairo-${ENV_NAME}"
@@ -43,16 +42,6 @@ printf '%s\n' \
   "SERVICE=app" >"${LIB}/env.conf"
 chown root:root "${LIB}/env.conf"
 chmod 644 "${LIB}/env.conf"
-
-if [[ ${ENV_NAME} == prod ]]; then
-  echo "==> Backup diário (script e timer do systemd)"
-  install -d -m 700 -o root -g root /var/backups/kairo-prod
-  install -m 755 -o root -g root "${SRC}/backup.sh" "${LIB}/backup.sh"
-  install -m 644 -o root -g root "${SRC}/kairo-prod-backup.service" /etc/systemd/system/kairo-prod-backup.service
-  install -m 644 -o root -g root "${SRC}/kairo-prod-backup.timer" /etc/systemd/system/kairo-prod-backup.timer
-  systemctl daemon-reload
-  systemctl enable --now kairo-prod-backup.timer
-fi
 
 if [[ ${ENV_NAME} == homolog ]]; then
   echo "==> Usuário ${DEPLOY_USER}"

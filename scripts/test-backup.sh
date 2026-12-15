@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Teste de integração do backup da produção (deploy/prod/backup.sh, SPEC-9: CA7 a CA12).
-# Sobe um Postgres 18 descartável na máquina local, aplica as migrações, insere uma tarefa e
+# Sobe um Postgres 19 descartável na máquina local, aplica as migrações, insere uma tarefa e
 # exercita run, retenção, falha, verify, status e execuções simultâneas. Cada passo imprime
 # `ok` ou `FALHOU`, e o script sai com erro se algum falhar. Uso: make backup-test (precisa do Docker).
 #
@@ -69,8 +69,8 @@ wait_db() {
   return 1
 }
 
-pg18() {
-  psql_test kairo 'show server_version' | grep -q '^18\.'
+pg19() {
+  psql_test kairo 'show server_version' | grep -q '^19\.'
 }
 
 restore_db_exists() {
@@ -103,18 +103,18 @@ corrupt() {
   dd if=/dev/urandom of="$1" bs=1 seek=$((size / 2)) count=64 conv=notrunc status=none
 }
 
-echo "==> Subindo Postgres 18 descartável (${CT})"
+echo "==> Subindo Postgres 19 descartável (${CT})"
 if ! docker run -d --name "${CT}" -e POSTGRES_USER=kairo -e POSTGRES_PASSWORD=teste \
-  -e POSTGRES_DB=kairo -p 127.0.0.1::5432 postgres:18-alpine >/dev/null; then
-  echo "FALHOU: subir o container do Postgres 18" >&2
+  -e POSTGRES_DB=kairo -p 127.0.0.1::5432 postgres:19.0-alpine >/dev/null; then
+  echo "FALHOU: subir o container do Postgres 19" >&2
   exit 1
 fi
 if ! wait_db; then
-  echo "FALHOU: o Postgres 18 não ficou pronto em 60 s" >&2
+  echo "FALHOU: o Postgres 19 não ficou pronto em 60 s" >&2
   docker logs "${CT}" 2>&1 | tail -n 20 >&2
   exit 1
 fi
-check "o banco é Postgres 18" pg18
+check "o banco é Postgres 19" pg19
 
 PORT="$(docker port "${CT}" 5432/tcp | head -n 1 | awk -F: '{print $NF}')"
 check "aplicar migrações (pnpm db:migrate)" \
