@@ -20,8 +20,15 @@ As imagens são geradas com `docker build`, na arquitetura da sua máquina: o `m
 
 **0.1. Pasta do ensaio, as duas pilhas e as duas imagens**
 
+Antes de tudo, confira que o Docker é o desta máquina: a limpeza do 0.6 apaga um volume com o nome do volume da produção. Se a saída não for `default` e `local`, pare aqui.
+
 ```sh
-ANTIGO=9b0ec453ac8e94be192735ec0e77d8949ff27675   # main antes do PR #207
+docker context show
+echo "${DOCKER_HOST:-local}"
+```
+
+```sh
+ANTIGO=e876c864bc1b2b919f737b8db7f9b0fc5c80e24b   # versão no ar na produção, sem as migrações 0015 a 0017
 E="$(mktemp -d)"
 git show "$ANTIGO:deploy/prod/compose.yaml" > "$E/compose-18.yaml"
 cp deploy/prod/compose.yaml "$E/compose-19.yaml"
@@ -79,7 +86,7 @@ APP_TAG=antiga docker compose -f "$E/compose-19.yaml" up -d --wait --no-deps app
 docker exec kairo-prod-app wget -qO- http://127.0.0.1:3000/api/health; echo
 ```
 
-A versão antiga continua saudável sobre o banco já migrado.
+O `migrate` aplica as migrações 0015, 0016 e 0017 no Postgres 19, e a versão antiga continua saudável sobre o banco já migrado (o mesmo caso do passo 10).
 
 **0.5. A volta para o banco 18 (a seção "Voltar para o banco 18")**
 
