@@ -1,6 +1,6 @@
 # ADR 0021: Produção no padrão do stoa, com Postgres 19
 
-**Status:** aceito · **Data:** 2026-12-15 · **Origem:** issue #207 · **Substitui:** a parte de deploy do ADR 0019
+**Status:** aceito, substituído em parte pelo [ADR 0022](0022-backup-no-padrao-do-servidor.md) (item Backup) · **Data:** 2026-12-15 · **Origem:** issue #207 · **Substitui:** a parte de deploy do ADR 0019
 
 ## Contexto
 

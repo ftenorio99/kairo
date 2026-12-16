@@ -1,6 +1,6 @@
 # ADR 0019: Produção no mesmo servidor, com script de deploy compartilhado e backup por timer do systemd
 
-**Status:** substituído em parte pelo [ADR 0021](0021-producao-no-padrao-do-stoa.md) (deploy); o backup continua valendo · **Data:** 2026-11-12 · **Origem:** issue #9
+**Status:** substituído pelo [ADR 0021](0021-producao-no-padrao-do-stoa.md) (deploy) e pelo [ADR 0022](0022-backup-no-padrao-do-servidor.md) (backup) · **Data:** 2026-11-12 · **Origem:** issue #9
 
 ## Contexto
 
