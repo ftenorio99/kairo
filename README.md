@@ -187,23 +187,39 @@ A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no serv
 
 **Voltar para a versão anterior:** `app-publish kairo-prod rollback`. Uma migração já aplicada não é desfeita: se a versão antiga não entende o banco atual, restaure um backup anterior à migração (abaixo). O `app-deploy` também guarda um dump de antes de cada migração em `/var/backups/deploy/kairo-prod/`.
 
-**Restaurar um backup sobre a produção** (procedimento manual, nunca automático): o `verify` prova que o dump restaura, mas trocar o banco vivo é um gesto seu, no servidor:
+**Restaurar um backup sobre a produção** (procedimento manual, nunca automático): o backup diário é a rotina do servidor (ADR 0022), e trocar o banco vivo por um dump é um gesto seu, no servidor:
 
 1. Pare o app para ninguém escrever no banco: `app-deploy kairo-prod compose stop app`.
-2. Guarde o estado atual antes de qualquer coisa: `/usr/local/lib/kairo-prod/backup.sh run`.
-3. Escolha o dump em `/var/backups/kairo-prod` (`ls -lt /var/backups/kairo-prod`).
+2. Guarde o estado atual antes de qualquer coisa: `/usr/local/sbin/backup-bancos.sh`.
+3. Escolha o dump em `/var/backups/bancos/kairo-prod-db/kairo-*.dump` (`ls -lt /var/backups/bancos/kairo-prod-db`) e confira-o antes de restaurar, dentro da pasta, porque o `.sha256` guarda só o nome do arquivo: `cd /var/backups/bancos/kairo-prod-db && sha256sum -c kairo-<AAAAMMDD-HHMMSS>.dump.sha256`.
 4. Recrie o banco e restaure o dump:
 
    ```sh
    docker exec kairo-prod-db dropdb -U kairo kairo
    docker exec kairo-prod-db createdb -U kairo kairo
-   docker exec -i kairo-prod-db pg_restore -U kairo -d kairo --no-owner --exit-on-error < /var/backups/kairo-prod/<arquivo>.dump
+   docker exec -i kairo-prod-db pg_restore -U kairo -d kairo --no-owner --exit-on-error < /var/backups/bancos/kairo-prod-db/kairo-<AAAAMMDD-HHMMSS>.dump
    ```
 
 5. Suba o app: `app-deploy kairo-prod compose up -d --wait app`. Se a versão no ar tiver migrações que o dump não tem, rode `app-deploy kairo-prod compose --profile deploy run --rm migrate` antes, para aplicá-las.
-6. Confira o app no navegador e rode `make prod-backup-verify` de novo.
+6. Confira o app no navegador.
 
-**Teste de restauração mensal** (o teste de restauração do PRD): uma vez por mês, rode `make prod-backup-verify` e confira se a contagem de linhas por tabela faz sentido. O comando não altera o banco vivo.
+**Teste de restauração mensal** (o teste de restauração do PRD): uma vez por mês, faça a restauração em ambiente limpo a partir do R2, descrita na caixa 4 do runbook abaixo. Ela não altera o banco vivo. Vale até existir o teste de restauração agendado do servidor.
+
+**Trocar o backup próprio pela rotina do servidor** (runbook do ADR 0022, issue #211): serve de registro e de guia para uma reinstalação. As caixas são do servidor, rodadas por você, e **a ordem importa: fora de ordem, o backup de todos os apps do servidor falha.**
+
+1. _(feito em 2026-12-16)_ Adicione a linha `"kairo-prod-db|kairo|kairo"` ao `/etc/backup-bancos.conf`, **com as aspas**. Sem elas, a rotina não faz o backup do kairo e ainda diz que concluiu. Rode `/usr/local/sbin/backup-bancos.sh` na hora e confira `CONCLUÍDO sem falhas` e o `kairo-<AAAAMMDD-HHMMSS>.dump` com o `kairo-<AAAAMMDD-HHMMSS>.dump.sha256` em `/var/backups/bancos/kairo-prod-db/`.
+2. _(feito em 2026-12-16)_ Instale a ftenorio99/stoa#12 pelo `backup-install` do stoa e confira, pelo `offsite-backup check`, que o kairo é levado de `/var/backups/bancos/kairo-prod-db/`.
+3. **Só então** desligue o timer antigo. **Se ele parar antes da caixa 2, o `offsite-backup` acha o dump do kairo velho e não envia nada de nenhum app.**
+   - _(feito em 2026-12-16)_ `systemctl disable --now kairo-prod-backup.timer`.
+   - _(pendente)_ Remova `/etc/systemd/system/kairo-prod-backup.service` e `/etc/systemd/system/kairo-prod-backup.timer`, rode `systemctl daemon-reload` e remova `/usr/local/lib/kairo-prod`. Com o timer desligado, isso não afeta o backup: só sobram arquivos.
+4. No dia seguinte, confira que `offsite-backup list` mostra a cópia do dia e restaure num ambiente limpo, a partir do R2:
+   - baixe o `.tar.age` mais recente de `daily/` pelo painel do R2, decifre (`age -d -i <chave privada> <arquivo> | tar -x`) e confira (`sha256sum --quiet -c offsite-backup/SHA256SUMS`), como na seção 5 do `docs/backup.md` do stoa, que não é repetida aqui;
+   - dentro da cópia, o dump do kairo fica em `var/backups/bancos/kairo-prod-db/kairo-*.dump`;
+   - rode na sua máquina, não no servidor, e **antes de qualquer `docker run`** confira que `docker info --format '{{.Name}}'` não é `n8n` (lição do #209);
+   - suba um container descartável `postgres:19.0-alpine` e restaure com `pg_restore --no-owner`;
+   - compare a lista de tabelas e as linhas de `drizzle.__drizzle_migrations` com as da produção, que você obtém com um `psql` no `kairo-prod-db`.
+
+Os dumps antigos de `/var/backups/kairo-prod` (inclusive os `troca-19-*`) ficam até a limpeza de 2027-01-14.
 
 **Log do container:** no servidor, `app-deploy kairo-prod compose logs --tail 100 -f app`. Os erros em JSON seguem o ADR 0008, e a rotação é de até 3 arquivos de 10 MB por container.
 

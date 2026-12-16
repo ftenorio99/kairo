@@ -62,7 +62,7 @@ services:
   db:
     <<: *common
     image: postgres:19.0-alpine
-    # Nome fixo: o backup diário (deploy/prod/backup.sh) usa este container.
+    # Nome fixo: a linha do /etc/backup-bancos.conf que o backup-bancos.sh do servidor usa o referencia (ADR 0022).
     container_name: kairo-prod-db
     mem_limit: 256m
     environment:

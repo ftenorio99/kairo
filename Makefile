@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e screenshots db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs release-images prod-stack-check prod-backup-install prod-user-create prod-backup-status prod-backup-verify backup-test
+.PHONY: install dev lint format test e2e screenshots db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs release-images prod-stack-check prod-user-create
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -119,26 +119,8 @@ prod-stack-check:
 		docker compose -f deploy/prod/compose.yaml --env-file /dev/null --profile deploy config --format json \
 		| pnpm exec tsx scripts/check-prod-stack.ts
 
-# Instala no servidor, como root, o backup diário da produção: script, diretório, serviço e timer
-# do systemd (deploy/prod/backup-install.sh). Idempotente: rode de novo quando eles mudarem.
-prod-backup-install:
-	ssh $(PROD_HOST) 'rm -rf /root/kairo-prod-backup-install && mkdir -m 700 /root/kairo-prod-backup-install'
-	scp -q deploy/prod/backup-install.sh deploy/prod/backup.sh deploy/prod/kairo-prod-backup.service deploy/prod/kairo-prod-backup.timer $(PROD_HOST):/root/kairo-prod-backup-install/
-	ssh $(PROD_HOST) 'bash /root/kairo-prod-backup-install/backup-install.sh; status=$$?; rm -rf /root/kairo-prod-backup-install; exit $$status'
-
 # Cria o usuário único da produção ou redefine a senha dele (pede a senha sem mostrar).
 # Pelo app-deploy, que põe a versão registrada no compose.yaml.
 prod-user-create:
 	@test -n "$(EMAIL)" || { echo "Informe o e-mail: make prod-user-create EMAIL=<e-mail>"; exit 1; }
 	ssh -t $(PROD_HOST) 'app-deploy kairo-prod compose run --rm -it -e EMAIL="$(EMAIL)" -e NAME="$(NAME)" app node tools/create-user.mjs'
-
-# Status e teste de restauração do backup da produção, rodados no servidor (scripts em deploy/prod/backup.sh).
-prod-backup-status:
-	ssh $(PROD_HOST) '/usr/local/lib/kairo-prod/backup.sh status'
-
-prod-backup-verify:
-	ssh $(PROD_HOST) '/usr/local/lib/kairo-prod/backup.sh verify'
-
-# Testa o backup.sh contra um Postgres 19 descartável, na máquina local (precisa do Docker).
-backup-test:
-	bash scripts/test-backup.sh

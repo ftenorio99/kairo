@@ -44,7 +44,7 @@ jobs:
 
       - run: make test
 
-  # Produção no padrão do stoa (ADR 0021): regras do deploy/prod/, imagem arm64 e backup diário.
+  # Produção no padrão do stoa (ADR 0021): regras do deploy/prod/, imagem arm64.
   prod:
     runs-on: ubuntu-latest
     steps:
@@ -60,9 +60,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: make prod-stack-check
-
-      # O backup.sh contra um Postgres 19.0 descartável, a versão da produção.
-      - run: make backup-test
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 

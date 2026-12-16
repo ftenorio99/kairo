@@ -7,7 +7,7 @@
 #
 # A homologação também instala o usuário kairo-deploy, usado pelo GitHub Actions. A produção
 # saiu daqui: ela é instalada pelo `app-publish kairo-prod install`, do stoa (ADR 0021), e o
-# backup diário dela pelo `make prod-backup-install`.
+# backup dela é a rotina do servidor (ADR 0022).
 set -euo pipefail
 
 ENV_NAME="${1:-}"
@@ -22,7 +22,7 @@ die() {
 
 case "${ENV_NAME}" in
   homolog) IMAGE_NAME=kairo ;;
-  prod) die "A produção é instalada pelo app-publish kairo-prod install, do stoa (ADR 0021); o backup, pelo make prod-backup-install." ;;
+  prod) die "A produção é instalada pelo app-publish kairo-prod install, do stoa (ADR 0021); o backup é a rotina do servidor (ADR 0022)." ;;
   *) die "Uso: install.sh homolog [arquivo .pub da chave de deploy]" ;;
 esac
 
