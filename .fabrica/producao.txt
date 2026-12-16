@@ -3,8 +3,8 @@
 # hosts das linhas "host". Formato: "host <domínio>" ou "texto <literal>".
 #
 # Produção é a #9, no ar em kairo.blackboxinovacao.com.br. Ao trocar o domínio,
-# atualize a linha "host" e rode o /fabrica:setup de novo. Não use o domínio pai
-# da homologação: a comparação é por trecho e bloquearia a homologação também.
+# atualize a linha "host" e rode o /fabrica:setup de novo. Não use o domínio pai:
+# a comparação é por trecho e bloquearia outros subdomínios também.
 
 host kairo.blackboxinovacao.com.br
 

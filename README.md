@@ -39,7 +39,6 @@ O app sobe em http://localhost:3000.
 | `make db-*`        | Comandos do banco de dados: veja a seção "Banco de dados".                        |
 | `make user-create` | Cria o usuário único ou redefine a senha dele: veja a seção "Login".              |
 | `make vapid-keys`  | Gera as chaves das notificações por push: veja a seção "Notificações".            |
-| `make homolog-*`   | Imagem e deploy da homologação: veja a seção "Homologação".                       |
 
 O CI (GitHub Actions) roda `make lint` e `make test` (job `check`) e `make e2e` (job `e2e`) em todo PR e em todo push na `main`.
 
@@ -95,15 +94,13 @@ As notificações por push (Web Push com VAPID) ficam em **Ajustes**, por aparel
 
 Trocar o par invalida as inscrições existentes: cada aparelho precisa ativar de novo. O push funciona só em HTTPS ou em `localhost`. Os testes de ponta a ponta geram um par novo a cada execução e simulam o navegador, sem enviar push de verdade.
 
-**Na homologação:** gere um par só para ela com `make vapid-keys`, acrescente as três variáveis ao `/opt/kairo-homolog/.env` do servidor (veja [`deploy/homolog/.env.example`](deploy/homolog/.env.example)) e rode `make homolog-install`, porque o `compose.yaml` mudou, e depois `make homolog-deploy`.
-
 ### Lembretes
 
 Eventos e tarefas com data podem ter um lembrete, escolhido no formulário: uma antecedência ("15 minutos antes", "1 dia antes" etc.) para itens com hora, ou "no dia anterior" para eventos de dia inteiro e tarefas só com data, no horário escolhido em **Ajustes → Lembretes**. As decisões estão em `docs/adr/0011-lembretes-e-agendador-no-servidor.md`.
 
 O agendador roda dentro do próprio servidor e verifica os lembretes a cada 30 segundos. Ele só começa com as chaves VAPID configuradas (seção "Notificações"), e `REMINDER_SCHEDULER=off` desliga o laço (o e2e usa isso). Um lembrete com até 1 hora de atraso (servidor fora do ar, deploy) ainda é enviado; com mais, fica registrado como `missed`.
 
-Cada disparo vira uma linha na tabela `reminder_delivery`, com o horário previsto, o de envio e o resultado (`sent`, `failed`, `no_device`, `missed`, ou `pending` se o envio foi interrompido no meio). Os resultados que não são `sent` também aparecem no log de erros como `reminder.error` (`make homolog-logs`). Para ver a taxa de entrega dos últimos 30 dias:
+Cada disparo vira uma linha na tabela `reminder_delivery`, com o horário previsto, o de envio e o resultado (`sent`, `failed`, `no_device`, `missed`, ou `pending` se o envio foi interrompido no meio). Os resultados que não são `sent` também aparecem no log de erros como `reminder.error` (veja "Log do container", na seção "Produção"). Para ver a taxa de entrega dos últimos 30 dias:
 
 ```sql
 select status, count(*) from reminder_delivery
@@ -136,54 +133,7 @@ Os bancos `kairo` e `kairo_test` não são tocados, e o `make e2e` pode rodar co
 - **Dados:** os testes rodam um de cada vez e dividem o mesmo banco, limpo só no início da execução. Cada teste cria os próprios dados, com títulos únicos (`uniqueTitle` e `createTask`, de `e2e/helpers.ts`), e não depende de outro teste. Ao conferir uma lista, compare só os itens que o teste criou.
 - **Celular:** para testar uma largura de celular, use `test.use({ viewport: { width: 360, height: 800 } })` num `test.describe`, como em `e2e/tasks.spec.ts`. A suíte inteira continua no Chromium de desktop.
 
-### Homologação
-
-A homologação fica em <https://kairo-homolog.blackboxinovacao.com.br>, no servidor `n8n` (Hetzner, arm64), atrás do Nginx Proxy Manager do servidor (ADR 0007). O acesso pede o usuário e a senha da Access List do proxy e, depois, o login do app.
-
-**Deploy automático:** depois de todo merge na `main` com o CI verde, o workflow `Deploy da homologação` (`.github/workflows/homolog-deploy.yml`) publica o commit sozinho, pelo mesmo caminho do `make homolog-deploy`. Acompanhe na aba Actions: o resumo do job mostra a tag publicada, e uma falha deixa o job vermelho (o GitHub avisa por e-mail). Se o commit já não for a ponta da `main`, o job termina sem deploy. Para rodar de novo sem merge, use "Run workflow" no Actions (`gh workflow run homolog-deploy.yml`). Para desligar, `gh workflow disable homolog-deploy.yml`.
-
-**Pré-requisitos nesta máquina:** o `docker buildx` (no Ubuntu, `sudo apt install docker-buildx`) e acesso por SSH a `root@n8n`, pela Tailscale. Para outro destino, passe `HOMOLOG_HOST=<usuário>@<host>` aos comandos.
-
-| Comando                                           | O que faz                                                                                             |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `make homolog-build`                              | Gera a imagem `kairo:<sha-curto>` do commit atual para `linux/arm64`, sem emulação.                   |
-| `make homolog-deploy`                             | Gera a imagem, envia ao servidor, roda as migrações e só então troca o app. Recusa com a árvore suja. |
-| `make homolog-install [HOMOLOG_DEPLOY_PUBKEY=]`   | Instala no servidor o script de deploy, o `compose.yaml` e o usuário `kairo-deploy` (como `root`).    |
-| `make homolog-user-create EMAIL=<e-mail> [NAME=]` | Cria o usuário da homologação ou redefine a senha dele (pede a senha sem mostrar).                    |
-| `make homolog-logs [SINCE=24h]`                   | Lista os erros recentes da homologação, agrupados: veja "Log de erros" abaixo.                        |
-
-**Primeira vez no servidor:**
-
-1. Crie a pasta e o `.env` a partir de [`deploy/homolog/.env.example`](deploy/homolog/.env.example), com segredos gerados lá mesmo (`openssl rand -hex 24` para a senha do Postgres e `openssl rand -base64 32` para o `BETTER_AUTH_SECRET`):
-
-   ```sh
-   ssh root@n8n
-   mkdir -p /opt/kairo-homolog && cd /opt/kairo-homolog
-   nano .env && chmod 600 .env
-   ```
-
-2. Rode `make homolog-install` e depois `make homolog-deploy` nesta máquina. O deploy sobe o Postgres e o app (`kairo-homolog-app`), na rede `npm_default`, sem porta no host.
-3. No painel do Nginx Proxy Manager (porta 81 do servidor):
-   - **Access Lists → Add Access List:** nome `kairo-homolog`, com "Satisfy Any" desligado e, em "Authorization", o usuário e a senha da homologação (guarde-os no seu gerenciador de senhas). Em "Rules", crie a regra `Allow` `all`: na versão 2.14, uma lista sem regras gera um `deny all` e tudo responde 403.
-   - **Hosts → Proxy Hosts → Add Proxy Host:** domínio `kairo-homolog.blackboxinovacao.com.br`, esquema `http`, destino `kairo-homolog-app`, porta `3000`, "Block Common Exploits" ligado e "Access List" `kairo-homolog`. Na aba "SSL", peça um certificado Let's Encrypt novo. Depois de salvar, edite o Proxy Host e ligue "Force SSL" e "HTTP/2" na aba "SSL": na versão 2.14, essas opções não ficam salvas na criação junto com o certificado.
-   - **Conferir:** `curl -I http://kairo-homolog.blackboxinovacao.com.br` responde `301` para `https://`, e `curl -I https://kairo-homolog.blackboxinovacao.com.br/login` responde `401` sem a senha.
-4. Rode `make homolog-user-create EMAIL=<seu e-mail>`.
-
-5. Para o deploy automático:
-   - gere uma chave só para ele, fora do repositório: `ssh-keygen -t ed25519 -N '' -C kairo-homolog-deploy -f ~/.config/kairo/homolog-deploy`;
-   - instale a chave pública: `make homolog-install HOMOLOG_DEPLOY_PUBKEY=~/.config/kairo/homolog-deploy.pub`. Ela cai no usuário `kairo-deploy`, que não tem senha nem grupo `docker` e só consegue rodar o script de deploy (comando forçado no `authorized_keys` e `sudo` só para esse script);
-   - cadastre os secrets e a variável do repositório:
-
-     ```sh
-     gh secret set HOMOLOG_SSH_KEY < ~/.config/kairo/homolog-deploy
-     ssh-keyscan -t ed25519 135.181.47.220 > /tmp/known_hosts  # confira a impressão digital com ssh root@n8n ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-     gh secret set HOMOLOG_SSH_KNOWN_HOSTS < /tmp/known_hosts
-     gh variable set HOMOLOG_DEPLOY_HOST --body kairo-deploy@135.181.47.220
-     ```
-
-**Deploy manual:** a partir de um commit, em geral o da `main` atualizada, rode `make homolog-deploy`. Se as migrações falharem, o app anterior continua no ar. O banco continua entre os deploys.
-
-**Quando rodar `make homolog-install` de novo:** sempre que `deploy/server-deploy.sh` ou `deploy/homolog/compose.yaml` mudarem. A partir da SPEC-9, o script de deploy serve também à produção (`deploy/server-deploy.sh`, com o `env.conf` de cada ambiente): depois do merge que a trouxe, rode `make homolog-install` da `main` atualizada, senão o deploy da homologação falha pela checagem de hash. O deploy, manual ou automático, confere o hash dos dois no servidor e falha com "rode make homolog-install" se estiverem diferentes do commit. O deploy nunca envia esses arquivos: assim, a chave do GitHub não consegue mudar como o container roda.
+### Produção
 
 **Voltar para a versão anterior:** `app-publish kairo-prod rollback`. Uma migração já aplicada não é desfeita: se a versão antiga não entende o banco atual, restaure um backup anterior à migração (abaixo). O `app-deploy` também guarda um dump de antes de cada migração em `/var/backups/deploy/kairo-prod/`.
 

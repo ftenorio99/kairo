@@ -1,4 +1,4 @@
-.PHONY: install dev lint format test e2e screenshots db-up db-down db-migrate db-generate user-create vapid-keys homolog-build homolog-deploy homolog-install homolog-user-create homolog-logs release-images prod-stack-check prod-user-create
+.PHONY: install dev lint format test e2e screenshots db-up db-down db-migrate db-generate user-create vapid-keys release-images prod-stack-check prod-user-create
 
 # Variáveis locais do .env (se existir) ficam visíveis para os alvos e os comandos que eles rodam.
 -include .env
@@ -58,45 +58,6 @@ user-create:
 vapid-keys:
 	pnpm exec web-push generate-vapid-keys
 
-# Homologação no servidor n8n (Hetzner), atrás do Nginx Proxy Manager (ADR 0007).
-HOMOLOG_HOST ?= root@n8n
-HOMOLOG_DIR ?= /opt/kairo-homolog
-export HOMOLOG_HOST HOMOLOG_DIR
-
-# Gera a imagem kairo:<sha-curto> para o servidor (arm64), sem emulação: o next build
-# roda na plataforma desta máquina. Precisa do docker buildx.
-homolog-build:
-	docker buildx build --platform linux/arm64 -t kairo:$$(git rev-parse --short HEAD) --load .
-
-# Publica o commit atual: imagem, migrações e troca do app (scripts/deploy.sh).
-homolog-deploy:
-	bash scripts/deploy.sh homolog
-
-# Instala no servidor, como root, o script de deploy, o compose.yaml e o usuário kairo-deploy
-# (deploy/install.sh). Com HOMOLOG_DEPLOY_PUBKEY=<arquivo .pub>, grava a chave do deploy
-# automático. Rode de novo sempre que server-deploy.sh ou compose.yaml mudarem.
-homolog-install:
-	ssh $(HOMOLOG_HOST) 'rm -rf /root/kairo-homolog-install && mkdir -m 700 /root/kairo-homolog-install'
-	scp -q deploy/install.sh deploy/server-deploy.sh deploy/homolog/compose.yaml $(HOMOLOG_HOST):/root/kairo-homolog-install/
-	$(if $(HOMOLOG_DEPLOY_PUBKEY),scp -q $(HOMOLOG_DEPLOY_PUBKEY) $(HOMOLOG_HOST):/root/kairo-homolog-install/deploy.pub)
-	ssh $(HOMOLOG_HOST) 'bash /root/kairo-homolog-install/install.sh homolog $(if $(HOMOLOG_DEPLOY_PUBKEY),/root/kairo-homolog-install/deploy.pub); status=$$?; rm -rf /root/kairo-homolog-install; exit $$status'
-
-# Cria o usuário único da homologação ou redefine a senha dele (pede a senha sem mostrar).
-homolog-user-create:
-	@test -n "$(EMAIL)" || { echo "Informe o e-mail: make homolog-user-create EMAIL=<e-mail>"; exit 1; }
-	ssh -t $(HOMOLOG_HOST) 'cd $(HOMOLOG_DIR) && docker compose run --rm -it -e EMAIL="$(EMAIL)" -e NAME="$(NAME)" app node tools/create-user.mjs'
-
-# Erros recentes da homologação, agrupados (ADR 0008). Lê por SSH, como root, o log do
-# container e agrupa nesta máquina. O log é lido inteiro antes de agrupar, para uma falha
-# do SSH ou do container sair como erro, e não como "nenhum erro".
-# O `docker logs --since` não aceita dias: `SINCE=2d` vira `48h` antes do SSH.
-SINCE ?= 24h
-homolog-logs:
-	@echo "$(SINCE)" | grep -Eq '^[1-9][0-9]*[smhd]$$' || { echo "SINCE inválido: use um número sem zero à esquerda seguido de s, m, h ou d (ex.: SINCE=6h)."; exit 1; }
-	@since="$(SINCE)"; case "$$since" in *d) since="$$(( $${since%d} * 24 ))h";; esac; \
-	log=$$(ssh $(HOMOLOG_HOST) "docker inspect kairo-homolog-app >/dev/null && docker logs --timestamps --since $$since kairo-homolog-app 2>&1") \
-		|| { [ -z "$$log" ] || printf '%s\n' "$$log" | tail -n 5; echo "Não foi possível ler o log do kairo-homolog-app em $(HOMOLOG_HOST)."; exit 1; }; \
-	printf '%s\n' "$$log" | pnpm exec tsx scripts/homolog-logs.ts --since $(SINCE)
 
 # Produção no servidor n8n, em /opt/kairo-prod, no padrão do stoa (ADR 0021). Instalar, publicar
 # e voltar são feitos pelo `app-publish kairo-prod install|deploy|rollback|version`, do repositório
