@@ -47,7 +47,7 @@ export default function RootLayout({
         {/* Tema antes da primeira pintura (SPEC-73): sem ele, a página abriria clara. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* Link escrito à mão, e não pelo metadata, para levar crossorigin="use-credentials":
-            sem ele, o Chrome não manda a senha da Access List da homologação ao buscar o
+            sem ele, o Chrome não manda as credenciais de um proxy com senha ao buscar o
             manifesto (ADR 0009). */}
         <link
           rel="manifest"

@@ -1,5 +1,5 @@
-// Agrupa as linhas de erro do log do container (ADR 0008) para o
-// `make homolog-logs`. Função pura: quem chama lê o log e imprime o resultado.
+// Agrupa as linhas de erro do log do container (ADR 0008).
+// Função pura: quem chama lê o log e imprime o resultado.
 
 export type ErrorGroup = {
   event: string;
