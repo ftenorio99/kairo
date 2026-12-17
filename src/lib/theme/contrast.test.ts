@@ -48,6 +48,11 @@ const DARK_PAIRS = [
   ["brand-foreground", "brand"],
   ["warning", "background"],
   ["nav-active-foreground", "nav-active"],
+  ["brand", "background"],
+  ["brand", "card"],
+  ["foreground", "brand-soft"],
+  ["destructive", "card"],
+  ["sidebar-primary-foreground", "sidebar-primary"],
 ] as const;
 
 const LIGHT_PAIRS = [
@@ -59,6 +64,11 @@ const LIGHT_PAIRS = [
   ["brand-foreground", "brand"],
   ["warning", "background"],
   ["nav-active-foreground", "nav-active"],
+  ["brand", "background"],
+  ["brand", "card"],
+  ["foreground", "brand-soft"],
+  ["destructive", "card"],
+  ["sidebar-primary-foreground", "sidebar-primary"],
 ] as const;
 
 describe("contraste da paleta", () => {

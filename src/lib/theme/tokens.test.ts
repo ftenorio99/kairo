@@ -35,19 +35,30 @@ const TOKENS = [
   ["secondary-foreground", "#121212", "#f2f2ee"],
   ["accent", "#e6e6e1", "#2b2b29"],
   ["accent-foreground", "#121212", "#f2f2ee"],
-  ["primary", "#121212", "#f2f2ee"],
+  ["primary", "#9f1239", "#f08a9f"],
   ["primary-foreground", "#ffffff", "#121212"],
-  ["brand", "#c8102e", "#c8102e"],
-  ["brand-foreground", "#ffffff", "#ffffff"],
-  ["destructive", "#c8102e", "#ff6b7f"],
+  ["brand-soft", "#fbdde2", "#481221"],
+  ["brand-mid", "#f08a9f", "#f08a9f"],
+  ["brand", "#9f1239", "#f08a9f"],
+  ["brand-foreground", "#ffffff", "#121212"],
+  ["destructive", "#b3261e", "#ff8a7a"],
   ["warning", "#b45309", "#f5a524"],
   ["border", "#c9c9c2", "#3d3d3a"],
   ["input", "#c9c9c2", "#3d3d3a"],
   ["rule", "#121212", "#f2f2ee"],
   ["ring", "#121212", "#f2f2ee"],
-  ["nav-active", "#fbe9ec", "#3d0a14"],
-  ["nav-active-foreground", "#a50d25", "#ffb3bf"],
+  ["nav-active", "#fbdde2", "#481221"],
+  ["nav-active-foreground", "#9f1239", "#f08a9f"],
 ] as const;
+
+function allFiles(dir: string): string[] {
+  return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap(
+    (entry) => {
+      const path = join(dir, entry.name);
+      return entry.isDirectory() ? allFiles(path) : [path];
+    },
+  );
+}
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap(
@@ -68,11 +79,33 @@ describe("tokens da identidade (CA2)", () => {
     },
   );
 
-  it("os raios valem zero", () => {
-    expect(block(":root").radius).toBe("0");
-    for (const [, value] of CSS.matchAll(/--radius-[\w-]+:\s*([^;]+);/g)) {
-      expect(value.trim()).toBe("0");
+  it("o raio é de 4 px e toda a escala deriva dele", () => {
+    expect(block(":root").radius).toBe("4px");
+    const scale = [...CSS.matchAll(/--radius-[\w-]+:\s*([^;]+);/g)];
+    expect(scale.length).toBeGreaterThan(0);
+    for (const [, value] of scale) {
+      expect(value.trim()).toBe("var(--radius)");
     }
+  });
+});
+
+// CA6: as cores de marca antigas não sobrevivem em nenhum arquivo do app.
+describe("cores de marca antigas (CA6)", () => {
+  const OLD = /#c8102e|#2563eb/i;
+  const own = (path: string) => !/tokens\.test\.ts$/.test(path);
+
+  it("não aparecem em src/, e2e/ nem public/", () => {
+    const files = [
+      ...allFiles("src"),
+      ...allFiles("e2e"),
+      ...allFiles("public"),
+    ].filter(
+      (path) => own(path) && /\.(tsx?|css|svg|json|webmanifest|js)$/.test(path),
+    );
+    const found = files.filter((path) =>
+      OLD.test(readFileSync(join(ROOT, path), "utf8")),
+    );
+    expect(found).toEqual([]);
   });
 });
 

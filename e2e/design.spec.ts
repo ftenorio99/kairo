@@ -24,9 +24,10 @@ async function offenders(page: Page) {
       const style = getComputedStyle(element);
       if (rect.width === 0 || rect.height === 0) continue;
       if (style.visibility === "hidden" || style.display === "none") continue;
+      // A família usa raio de 4 px; qualquer outro valor é um desvio.
       const rounded = style.borderRadius
         .split(" ")
-        .some((value) => value !== "0px");
+        .some((value) => value !== "0px" && value !== "4px");
       const shadow = style.boxShadow !== "none";
       if (rounded || shadow) {
         const name = `${element.tagName.toLowerCase()}.${String(element.getAttribute("class") ?? "").replace(/\s+/g, ".")}`;
@@ -299,9 +300,9 @@ test.describe("erro de formulário", () => {
     await page.evaluate(() =>
       document.documentElement.classList.remove("dark"),
     );
-    await expect(alert).toHaveCSS("color", "rgb(200, 16, 46)");
+    await expect(alert).toHaveCSS("color", "rgb(179, 38, 30)");
 
     await page.evaluate(() => document.documentElement.classList.add("dark"));
-    await expect(alert).toHaveCSS("color", "rgb(255, 107, 127)");
+    await expect(alert).toHaveCSS("color", "rgb(255, 138, 122)");
   });
 });
