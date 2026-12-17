@@ -168,6 +168,7 @@ describe("matcher", () => {
     expect(matches("/_next/static/chunk.js")).toBe(false);
     expect(matches("/_next/image")).toBe(false);
     expect(matches("/favicon.ico")).toBe(false);
+    expect(matches("/apple-icon.png")).toBe(false);
   });
 
   // SPEC-70, CA2: a API de leitura se autentica por token em cada rota (ADR 0016).
@@ -189,8 +190,9 @@ describe("matcher", () => {
   it("deixa de fora o manifesto, o service worker e os ícones", () => {
     expect(matches("/manifest.webmanifest")).toBe(false);
     expect(matches("/sw.js")).toBe(false);
-    expect(matches("/icons/icon-192.png")).toBe(false);
-    expect(matches("/icons/icon-maskable-512.png")).toBe(false);
+    expect(matches("/brand/kairo-logo.svg")).toBe(false);
+    expect(matches("/icons/kairo-icone-192.png")).toBe(false);
+    expect(matches("/icons/kairo-icone-maskable-512.png")).toBe(false);
   });
 
   it("continua cobrindo caminhos parecidos com os do PWA", () => {

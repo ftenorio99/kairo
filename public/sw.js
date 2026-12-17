@@ -4,7 +4,7 @@
 // escopo do PRD, e toda requisição vai à rede. Recebe os pushes do servidor e abre o
 // app quando o usuário toca na notificação.
 
-const NOTIFICATION_ICON = "/icons/icon-192.png";
+const NOTIFICATION_ICON = "/icons/kairo-icone-192.png";
 
 // Só caminhos do próprio app: qualquer outra coisa vira a tela inicial.
 function safeUrl(value) {

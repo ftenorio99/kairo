@@ -29,8 +29,8 @@ describe("manifesto do PWA", () => {
       start_url: "/",
       scope: "/",
       display: "standalone",
-      background_color: "#ffffff",
-      theme_color: "#c8102e",
+      background_color: "#fbdde2",
+      theme_color: "#fbdde2",
     });
   });
 
@@ -38,10 +38,21 @@ describe("manifesto do PWA", () => {
     expect(
       manifest.icons.map(({ src, sizes, purpose }) => [src, sizes, purpose]),
     ).toEqual([
-      ["/icons/icon-192.png", "192x192", "any"],
-      ["/icons/icon-512.png", "512x512", "any"],
-      ["/icons/icon-maskable-512.png", "512x512", "maskable"],
+      ["/icons/kairo-icone-192.png", "192x192", "any"],
+      ["/icons/kairo-icone-512.png", "512x512", "any"],
+      ["/icons/kairo-icone-maskable-512.png", "512x512", "maskable"],
     ]);
+  });
+
+  it("o favicon e o apple-touch-icon do pacote existem", () => {
+    const app = path.resolve(import.meta.dirname);
+    expect(readFileSync(path.join(app, "favicon.ico")).length).toBeGreaterThan(
+      0,
+    );
+    expect(pngSize(path.join(app, "apple-icon.png"))).toEqual({
+      width: 180,
+      height: 180,
+    });
   });
 
   it.each(manifest.icons)("o ícone $src existe no tamanho $sizes", (icon) => {
