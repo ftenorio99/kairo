@@ -37,7 +37,7 @@ describe("AppNav", () => {
     const nav = renderAt("/");
 
     expect(within(nav).getByRole("list")).toHaveClass("grid-cols-7");
-    expect(within(nav).getByText("kairo")).toBeInTheDocument();
+    expect(within(nav).getAllByAltText("kairo")).toHaveLength(2);
     expect(within(nav).queryByRole("heading", { level: 1 })).toBeNull();
     for (const [name, href] of LINKS) {
       expect(within(nav).getByRole("link", { name })).toHaveAttribute(

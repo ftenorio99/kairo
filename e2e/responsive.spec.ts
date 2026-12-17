@@ -219,7 +219,9 @@ test.describe("navegação no computador", () => {
 
     const main = await page.getByRole("main").boundingBox();
     expect(main!.x).toBeGreaterThanOrEqual(260);
-    await expect(mainNav(page).getByText("kairo")).toBeVisible();
+    await expect(
+      mainNav(page).getByRole("img", { name: "kairo" }),
+    ).toBeVisible();
     await expect(
       mainNav(page).getByRole("button", { name: "Sair" }),
     ).toBeVisible();
