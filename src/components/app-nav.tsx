@@ -41,10 +41,23 @@ export function AppNav({ inboxCount = 0 }: { inboxCount?: number }) {
     >
       <ul className="grid grid-cols-7 gap-1 p-1 md:flex md:h-full md:flex-col md:p-3">
         <li className="mb-1 hidden items-center gap-2 border-b border-border px-3 pb-3 md:flex">
-          <span aria-hidden="true" className="size-2 shrink-0 bg-brand" />
-          <span className="text-xl font-extrabold tracking-[-0.025em] text-foreground">
-            kairo
-          </span>
+          {/* Logotipo da família: um SVG por tema, trocado pela classe .dark do <html>. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/kairo-logo.svg"
+            alt="kairo"
+            width={394}
+            height={120}
+            className="h-7 w-auto dark:hidden"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/kairo-logo-escuro.svg"
+            alt="kairo"
+            width={394}
+            height={120}
+            className="hidden h-7 w-auto dark:block"
+          />
         </li>
         {NAV_ITEMS.map(({ label, href, icon: Icon }) => {
           const active = isActive(pathname, href);

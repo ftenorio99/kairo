@@ -45,15 +45,17 @@
   --color-background: var(--background);
   --color-nav-active: var(--nav-active);
   --color-nav-active-foreground: var(--nav-active-foreground);
-  /* Cantos retos sem exceção (SPEC-91): todos os raios valem zero. */
-  --radius-xs: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-2xl: 0;
-  --radius-3xl: 0;
-  --radius-4xl: 0;
+  /* Raio de 4 px da família (ADR 0024): toda a escala deriva de --radius. */
+  --radius-xs: var(--radius);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-mid: var(--brand-mid);
 }
 
 :root {
@@ -63,7 +65,7 @@
   --card-foreground: #121212;
   --popover: #ffffff;
   --popover-foreground: #121212;
-  --primary: #121212;
+  --primary: #9f1239;
   --primary-foreground: #ffffff;
   --secondary: #f4f4f1;
   --secondary-foreground: #121212;
@@ -71,7 +73,7 @@
   --muted-foreground: #6a6a64;
   --accent: #e6e6e1;
   --accent-foreground: #121212;
-  --destructive: #c8102e;
+  --destructive: #b3261e;
   --border: #c9c9c2;
   --input: #c9c9c2;
   --ring: #121212;
@@ -80,20 +82,22 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0;
+  --radius: 4px;
   --sidebar: #ffffff;
   --sidebar-foreground: #121212;
-  --sidebar-primary: #121212;
+  --sidebar-primary: #9f1239;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e6e6e1;
   --sidebar-accent-foreground: #121212;
   --sidebar-border: #c9c9c2;
   --sidebar-ring: #121212;
   /* Item ativo da navegação (docs/design.md, SPEC-91). */
-  --nav-active: #fbe9ec;
-  --nav-active-foreground: #a50d25;
+  --nav-active: #fbdde2;
+  --nav-active-foreground: #9f1239;
   /* Marca, urgência e fios fortes (SPEC-91). */
-  --brand: #c8102e;
+  --brand-soft: #fbdde2;
+  --brand-mid: #f08a9f;
+  --brand: #9f1239;
   --brand-foreground: #ffffff;
   --warning: #b45309;
   --rule: #121212;
@@ -108,7 +112,7 @@
   --card-foreground: #f2f2ee;
   --popover: #1d1d1c;
   --popover-foreground: #f2f2ee;
-  --primary: #f2f2ee;
+  --primary: #f08a9f;
   --primary-foreground: #121212;
   --secondary: #2b2b29;
   --secondary-foreground: #f2f2ee;
@@ -116,7 +120,7 @@
   --muted-foreground: #b9b9b2;
   --accent: #2b2b29;
   --accent-foreground: #f2f2ee;
-  --destructive: #ff6b7f;
+  --destructive: #ff8a7a;
   --border: #3d3d3a;
   --input: #3d3d3a;
   --ring: #f2f2ee;
@@ -127,17 +131,19 @@
   --chart-5: oklch(0.269 0 0);
   --sidebar: #121212;
   --sidebar-foreground: #f2f2ee;
-  --sidebar-primary: #f2f2ee;
+  --sidebar-primary: #f08a9f;
   --sidebar-primary-foreground: #121212;
   --sidebar-accent: #2b2b29;
   --sidebar-accent-foreground: #f2f2ee;
   --sidebar-border: #3d3d3a;
   --sidebar-ring: #f2f2ee;
-  --nav-active: #3d0a14;
-  --nav-active-foreground: #ffb3bf;
+  --nav-active: #481221;
+  --nav-active-foreground: #f08a9f;
   /* Marca, urgência e fios fortes (SPEC-91). */
-  --brand: #c8102e;
-  --brand-foreground: #ffffff;
+  --brand-soft: #481221;
+  --brand-mid: #f08a9f;
+  --brand: #f08a9f;
+  --brand-foreground: #121212;
   --warning: #f5a524;
   --rule: #f2f2ee;
 }

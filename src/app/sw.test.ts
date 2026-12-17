@@ -83,7 +83,7 @@ describe("service worker", () => {
 
     expect(showNotification).toHaveBeenCalledWith("kairo", {
       body: "Dentista às 15h",
-      icon: "/icons/icon-192.png",
+      icon: "/icons/kairo-icone-192.png",
       data: { url: "/semana" },
     });
   });
@@ -113,7 +113,7 @@ describe("service worker", () => {
     expect(showNotification).toHaveBeenCalledTimes(2);
     expect(showNotification).toHaveBeenLastCalledWith("kairo", {
       body: "",
-      icon: "/icons/icon-192.png",
+      icon: "/icons/kairo-icone-192.png",
       data: { url: "/" },
     });
   });

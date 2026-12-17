@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 // O theme-color segue o esquema do aparelho (SPEC-73), não a escolha fixada em Ajustes.
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#c8102e" },
+    { media: "(prefers-color-scheme: light)", color: "#fbdde2" },
     { media: "(prefers-color-scheme: dark)", color: "#121212" },
   ],
   viewportFit: "cover",

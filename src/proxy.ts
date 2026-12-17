@@ -57,6 +57,6 @@ export const config = {
   // arquivos públicos do PWA, que o Chrome busca sem sessão (manifesto, service worker
   // e ícones; ADR 0009).
   matcher: [
-    "/((?!api/auth(?:/|$)|api/health(?:/|$)|api/v1(?:/|$)|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|sw\\.js$|icons/).*)",
+    "/((?!api/auth(?:/|$)|api/health(?:/|$)|api/v1(?:/|$)|_next/static|_next/image|favicon.ico|apple-icon\\.png$|manifest\\.webmanifest$|sw\\.js$|icons/|brand/).*)",
   ],
 };

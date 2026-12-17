@@ -1,5 +1,5 @@
 ---
-name: Folha de dados técnica
+name: Folha de dados técnica (família)
 colors:
   light:
     background: "#ffffff"
@@ -8,17 +8,19 @@ colors:
     muted: "#f4f4f1"
     muted-foreground: "#6a6a64"
     accent: "#e6e6e1"
-    primary: "#121212"
+    primary: "#9f1239"
     primary-foreground: "#ffffff"
-    brand: "#c8102e"
+    brand-soft: "#fbdde2"
+    brand-mid: "#f08a9f"
+    brand: "#9f1239"
     brand-foreground: "#ffffff"
-    destructive: "#c8102e"
+    destructive: "#b3261e"
     warning: "#b45309"
     border: "#c9c9c2"
     rule: "#121212"
     ring: "#121212"
-    nav-active: "#fbe9ec"
-    nav-active-foreground: "#a50d25"
+    nav-active: "#fbdde2"
+    nav-active-foreground: "#9f1239"
   dark:
     background: "#121212"
     foreground: "#f2f2ee"
@@ -26,27 +28,29 @@ colors:
     muted: "#2b2b29"
     muted-foreground: "#b9b9b2"
     accent: "#2b2b29"
-    primary: "#f2f2ee"
+    primary: "#f08a9f"
     primary-foreground: "#121212"
-    brand: "#c8102e"
-    brand-foreground: "#ffffff"
-    destructive: "#ff6b7f"
+    brand-soft: "#481221"
+    brand-mid: "#f08a9f"
+    brand: "#f08a9f"
+    brand-foreground: "#121212"
+    destructive: "#ff8a7a"
     warning: "#f5a524"
     border: "#3d3d3a"
     rule: "#f2f2ee"
     ring: "#f2f2ee"
-    nav-active: "#3d0a14"
-    nav-active-foreground: "#ffb3bf"
+    nav-active: "#481221"
+    nav-active-foreground: "#f08a9f"
 typography:
   sans: Archivo
   mono: JetBrains Mono
-rounded: 0
+rounded: 4px
 shadows: none
 ---
 
 # Design system do kairo: folha de dados técnica
 
-Fonte da verdade do visual do kairo. Os tokens do cabeçalho e as regras abaixo valem para todas as telas e devem ser seguidos pela implementação. No código, eles vivem em `src/app/globals.css`, nos tokens do shadcn ([ADR 0018](adr/0018-identidade-visual-de-folha-de-dados.md)).
+Fonte da verdade do visual do kairo. Os tokens do cabeçalho e as regras abaixo valem para todas as telas e devem ser seguidos pela implementação. No código, eles vivem em `src/app/globals.css`, nos tokens do shadcn ([ADR 0018](adr/0018-identidade-visual-de-folha-de-dados.md), em parte substituído pelo [ADR 0024](adr/0024-identidade-visual-da-familia.md)).
 
 **Origem:** a linguagem de folha de dados técnica (_datasheet_) da referência [Stratum STR-1](https://impeccable.style/gallery/view/42b03de07823599c/), da galeria do Impeccable, adaptada a uma agenda de uma pessoa só na issue #91. Vale o estilo da referência, não a estrutura das telas dela. A partir daqui, este arquivo muda por PR, como qualquer documento.
 
@@ -58,7 +62,7 @@ Uma ferramenta com cara de documento técnico bem impresso: precisa, densa sem s
 
 - **Tinta sobre papel:** texto quase preto sobre branco e neutros levemente quentes. A cor de marca aparece pouco, e por isso chama a atenção.
 - **Estrutura por fios:** áreas separadas por fios de 1 px e faixas de fundo neutro, nunca por sombras ou cartões flutuando.
-- **Cantos retos:** nenhum elemento tem canto arredondado, sem exceção.
+- **Raio de 4 px:** botões, campos e cards têm canto de 4 px, o mesmo dos outros apps da família; nada mais arredondado que isso.
 - **Números como dados:** horários, datas e contadores em fonte monoespaçada, como valores numa tabela técnica.
 
 ## Cores
@@ -71,19 +75,22 @@ Uma ferramenta com cara de documento técnico bem impresso: precisa, densa sem s
 | Faixas e hover                                           | `#e6e6e1`             | `#2b2b29`             | `--accent`                                |
 | Texto principal                                          | `#121212`             | `#f2f2ee`             | `--foreground`                            |
 | Texto secundário (metadados, horários, prazos distantes) | `#6a6a64`             | `#b9b9b2`             | `--muted-foreground`                      |
-| Botão principal (fundo e texto)                          | `#121212` e `#ffffff` | `#f2f2ee` e `#121212` | `--primary`, `--primary-foreground`       |
-| Marca e destaque                                         | `#c8102e`             | `#c8102e`             | `--brand`                                 |
-| Texto sobre a marca                                      | `#ffffff`             | `#ffffff`             | `--brand-foreground`                      |
-| Erro e exclusão                                          | `#c8102e`             | `#ff6b7f`             | `--destructive`                           |
+| Botão principal (fundo e texto)                          | `#9f1239` e `#ffffff` | `#f08a9f` e `#121212` | `--primary`, `--primary-foreground`       |
+| Marca: texto, links e contadores                         | `#9f1239`             | `#f08a9f`             | `--brand`                                 |
+| Marca: superfície leve (etiquetas, destaque)             | `#fbdde2`             | `#481221`             | `--brand-soft`                            |
+| Marca: símbolo, gráficos e ilustrações                   | `#f08a9f`             | `#f08a9f`             | `--brand-mid`                             |
+| Texto sobre a marca                                      | `#ffffff`             | `#121212`             | `--brand-foreground`                      |
+| Erro e exclusão                                          | `#b3261e`             | `#ff8a7a`             | `--destructive`                           |
 | Urgência e atraso                                        | `#b45309`             | `#f5a524`             | `--warning`                               |
 | Divisores finos e campos                                 | `#c9c9c2`             | `#3d3d3a`             | `--border`, `--input`                     |
 | Fios fortes e contorno do botão secundário               | `#121212`             | `#f2f2ee`             | `--rule`                                  |
 | Anel de foco                                             | `#121212`             | `#f2f2ee`             | `--ring`                                  |
-| Item ativo da navegação (fundo e texto)                  | `#fbe9ec` e `#a50d25` | `#3d0a14` e `#ffb3bf` | `--nav-active`, `--nav-active-foreground` |
+| Item ativo da navegação (fundo e texto)                  | `#fbdde2` e `#9f1239` | `#481221` e `#f08a9f` | `--nav-active`, `--nav-active-foreground` |
 
 ### Papel de cada cor de estado
 
-- **Vermelho (`--brand` e `--destructive`):** é a marca e também o erro e a exclusão. Como a mesma cor tem os dois papéis, uma mensagem de erro sempre traz texto que diga o que houve, e nunca depende só da cor.
+- **Rosa-vinho (`--brand`):** a marca. O profundo vai no botão principal e nos links no claro; o médio faz o papel de ação no escuro, com texto `#121212`; o pastel marca o item ativo da navegação e as etiquetas.
+- **Vermelho de erro (`--destructive`):** valor próprio, distinto da marca, para o erro e a exclusão continuarem sinalizando perigo. Uma mensagem de erro traz sempre texto que diga o que houve, e nunca depende só da cor.
 - **Âmbar (`--warning`):** reservado para urgência e atraso (vencimento no dia, atraso, conflito de horário) e para o contador de um campo perto do limite. O tom é o `#b45309`, e não um âmbar claro, para servir como cor de texto sobre branco.
 - **Conclusão:** não tem cor própria. A tarefa concluída fica tachada e esmaecida (ver Tipografia).
 
@@ -93,7 +100,7 @@ Todo texto tem contraste de pelo menos 4,5:1 sobre o fundo em que aparece, nos d
 
 ### Modo escuro
 
-O modo escuro (F16, [SPEC-73](../specs/SPEC-73.md)) segue o tema do aparelho por padrão, e o usuário pode fixar o claro ou o escuro em Ajustes. A barra do navegador e do PWA usa o vermelho de marca no claro e `#121212` no escuro.
+O modo escuro (F16, [SPEC-73](../specs/SPEC-73.md)) segue o tema do aparelho por padrão, e o usuário pode fixar o claro ou o escuro em Ajustes. A barra do navegador e do PWA usa o pastel da marca (`#fbdde2`) no claro e `#121212` no escuro. O ícone é a ampulheta da família (favicon, PWA em 192, 512 e maskable, e apple-touch-icon), e o logotipo da sidebar é `kairo-logo.svg` no claro e `kairo-logo-escuro.svg` no escuro, em `public/brand/`.
 
 ## Tipografia
 
@@ -129,7 +136,7 @@ O foco do teclado é um contorno (`outline`) de 2 px em `--ring`, afastado 2 px 
 
 ## Formas
 
-Cantos retos em tudo: `--radius` e todos os `--radius-*` valem zero, e as classes `rounded*` não são usadas, inclusive em checkbox, chips e botões. O teste `e2e/design.spec.ts` confere que nenhum elemento das páginas principais tem `border-radius` ou `box-shadow`.
+Raio de 4 px em botões, campos e cards: `--radius` vale 4 px e todos os `--radius-*` derivam dele. Sem sombra, degradê nem vidro fosco. O teste `e2e/design.spec.ts` confere que nenhum elemento das páginas principais tem `border-radius` diferente de 4 px nem `box-shadow`.
 
 ## Componentes
 
@@ -188,7 +195,7 @@ Componente `Sheet` (`src/components/ui/sheet.tsx`), sobre o `Drawer` do Base UI.
 Componente `AppNav` (`src/components/app-nav.tsx`): a barra inferior no celular e a barra lateral de 260 px a partir de 768 px.
 
 - Fundo `--background` e fio de 1 px em `--rule` separando a navegação da área central: em cima, no celular, e à direita, no computador.
-- **Marca na barra lateral (computador):** o nome `kairo` em peso 800 com detalhe quadrado em `--brand` fica no topo da sidebar (sem usar `<h1>`), liberando o `<h1>` da página para o título da visão atual em todas as telas.
+- **Marca na barra lateral (computador):** o logotipo SVG do kairo (um por tema) fica no topo da sidebar (sem usar `<h1>`), liberando o `<h1>` da página para o título da visão atual em todas as telas.
 - **Item ativo:** fundo `--nav-active` e texto `--nav-active-foreground`, como o filtro selecionado.
 - **Celular:** barra inferior em 7 colunas (`Hoje`, `Semana`, `Mês`, `Tarefas`, `Eventos`, `Buscar`, `Ajustes`), ícone em cima e rótulo embaixo, com alvos de pelo menos 44 × 44 px, respeitando `safe-area-inset-bottom`. O botão `Sair` fica na seção `Conta` em `/ajustes` (e continua também na base da barra lateral no computador).
 - **Contador da caixa de entrada:** o item `Tarefas` mostra quantas tarefas abertas estão na caixa de entrada (sem lista e sem data), em `font-mono` com `tabular-nums`. No celular, o número é um selo de fundo `--brand` e texto `--brand-foreground` no canto superior direito do ícone, fora do fluxo, para não mudar a altura do item; no computador, fica no fim da linha, alinhado à direita, na cor do texto do item (inclusive no item ativo, em `--nav-active-foreground`). De 1 a 99 aparece o número exato e, a partir de 100, `99+`. Com zero, não aparece número. O número visível é `aria-hidden`, e o nome acessível do link vem de um texto `sr-only`: "Tarefas, N na caixa de entrada", sempre com o número exato. Ele se atualiza depois das ações feitas no app e, para mudanças de outro aparelho ou da API, na próxima carga da tela (issue #140).
@@ -213,3 +220,4 @@ Para quando a funcionalidade de atalhos entrar: molduras pequenas com fundo `--m
 - 2026-11-22: botões de ação rápida (`Editar`/`Renomear` e `Excluir`) nos cartões e no gerenciador de listas trocados para ícones `Pencil` e `Trash2` em `size="icon-sm"` com `aria-label` e `title` (issue #118).
 - 2026-12-10: contador da caixa de entrada ao lado de `Tarefas` na navegação (issue #140).
 - 2026-12-11: contador de caracteres na descrição da tarefa, em âmbar perto do limite (issue #164).
+- 2026-12-17: identidade visual da família: marca rosa-vinho, raio de 4 px, ampulheta e logotipo novo ([ADR 0024](adr/0024-identidade-visual-da-familia.md), issue #215).

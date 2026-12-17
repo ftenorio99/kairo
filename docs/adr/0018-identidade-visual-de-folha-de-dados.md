@@ -1,6 +1,6 @@
 # ADR 0018: Identidade visual de folha de dados técnica
 
-**Status:** aceito · **Data:** 2026-11-10 · **Origem:** issue #91
+**Status:** aceito; raio e marca substituídos pelo [ADR 0024](0024-identidade-visual-da-familia.md) · **Data:** 2026-11-10 · **Origem:** issue #91
 
 ## Contexto
 

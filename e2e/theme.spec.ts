@@ -35,7 +35,8 @@ test.describe("com o sistema escuro", () => {
     const active = page
       .getByRole("navigation", { name: "Principal" })
       .getByRole("link", { name: "Tarefas" });
-    await expect(active).toHaveCSS("color", "rgb(255, 179, 191)");
+    // --brand do escuro é o tom médio da família, #f08a9f (#215).
+    await expect(active).toHaveCSS("color", "rgb(240, 138, 159)");
   });
 
   // #101: as opções do <select> nativo têm fundo e texto do tema, e não o cinza do navegador.
