@@ -131,6 +131,26 @@ describe("ListManager", () => {
     expect(field).toHaveValue("casa");
   });
 
+  it("tira o erro do nome ao digitar de novo", async () => {
+    create.mockResolvedValue({
+      ok: false,
+      errors: { name: ["Já existe uma lista com esse nome."] },
+    });
+    render(<ListManager lists={[CASA]} />);
+    await openPanel();
+
+    const field = screen.getByLabelText("Nova lista");
+    fireEvent.change(field, { target: { value: "casa" } });
+    click("Criar lista");
+    await waitFor(() => expect(field).toHaveAttribute("aria-invalid", "true"));
+
+    fireEvent.change(field, { target: { value: "casa nova" } });
+    expect(field).not.toHaveAttribute("aria-invalid");
+    expect(
+      screen.queryByText("Já existe uma lista com esse nome."),
+    ).not.toBeInTheDocument();
+  });
+
   it("renomeia no próprio item e volta à leitura", async () => {
     rename.mockResolvedValue({ ok: true, data: { ...CASA, name: "Lar" } });
     render(<ListManager lists={[CASA]} />);

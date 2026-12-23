@@ -22,12 +22,14 @@ export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
 type Field =
   | "title"
+  | "allDay"
   | "startDate"
   | "startTime"
   | "endDate"
   | "endTime"
   | "repeat"
   | "repeatUntil"
+  | "reminders"
   | "location"
   | "description";
 
@@ -111,6 +113,20 @@ export function EventForm({
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [failure, setFailure] = useState<string | null>(null);
 
+  // Corrigir um campo tira o erro dele sem esperar o próximo envio (#220).
+  function clearErrors(...fields: Field[]) {
+    setErrors((current) => {
+      const next = { ...current };
+      let changed = false;
+      for (const field of fields) {
+        if (!(field in next)) continue;
+        delete next[field];
+        changed = true;
+      }
+      return changed ? next : current;
+    });
+  }
+
   function changeAllDay(checked: boolean) {
     setAllDay(checked);
     // As opções de lembrete mudam com o tipo de horário: a lista de lembretes esvazia.
@@ -120,17 +136,23 @@ export function EventForm({
       setStartTime("");
       setEndTime("");
     }
+    clearErrors("allDay", "startTime", "endTime", "reminders");
   }
 
   // Uma data de fim vazia ou antes do início acompanha a data de início.
   function changeStartDate(value: string) {
     setStartDate(value);
-    if (value && (!endDate || endDate < value)) setEndDate(value);
+    clearErrors("startDate");
+    if (value && (!endDate || endDate < value)) {
+      setEndDate(value);
+      clearErrors("endDate");
+    }
   }
 
   // Um fim vazio ou que não vem depois do início vira início + 1 hora. Um fim válido fica.
   function changeStartTime(value: string) {
     setStartTime(value);
+    clearErrors("startTime");
     if (!value || !startDate) return;
 
     const endIsAfterStart =
@@ -141,12 +163,17 @@ export function EventForm({
     const end = addOneHour(startDate, value);
     setEndDate(end.date);
     setEndTime(end.time);
+    clearErrors("endDate", "endTime");
   }
 
   // Voltar para "Não repete" limpa o Até.
   function changeRepeat(value: Repeat | "") {
     setRepeat(value);
-    if (!value) setRepeatUntil("");
+    clearErrors("repeat");
+    if (!value) {
+      setRepeatUntil("");
+      clearErrors("repeatUntil");
+    }
   }
 
   function reset() {
@@ -249,7 +276,10 @@ export function EventForm({
           ref={titleRef}
           {...fieldProps("title")}
           value={title}
-          onChange={(change) => setTitle(change.target.value)}
+          onChange={(change) => {
+            setTitle(change.target.value);
+            clearErrors("title");
+          }}
           autoComplete="off"
           readOnly={isPending}
           autoFocus={mode === "edit"}
@@ -306,7 +336,10 @@ export function EventForm({
               {...fieldProps("endDate")}
               type="date"
               value={endDate}
-              onChange={(change) => setEndDate(change.target.value)}
+              onChange={(change) => {
+                setEndDate(change.target.value);
+                clearErrors("endDate");
+              }}
               readOnly={isPending}
             />
             {fieldError("endDate")}
@@ -318,7 +351,10 @@ export function EventForm({
                 {...fieldProps("endTime")}
                 type="time"
                 value={endTime}
-                onChange={(change) => setEndTime(change.target.value)}
+                onChange={(change) => {
+                  setEndTime(change.target.value);
+                  clearErrors("endTime");
+                }}
                 readOnly={isPending}
               />
               {fieldError("endTime")}
@@ -356,7 +392,10 @@ export function EventForm({
                 {...fieldProps("repeatUntil")}
                 type="date"
                 value={repeatUntil}
-                onChange={(change) => setRepeatUntil(change.target.value)}
+                onChange={(change) => {
+                  setRepeatUntil(change.target.value);
+                  clearErrors("repeatUntil");
+                }}
                 readOnly={isPending}
               />
               {fieldError("repeatUntil")}
@@ -371,7 +410,10 @@ export function EventForm({
           timed={!allDay}
           allDayTime={allDayTime}
           value={reminders}
-          onChange={setReminders}
+          onChange={(value) => {
+            setReminders(value);
+            clearErrors("reminders");
+          }}
           disabled={isPending}
           error={errors.reminders?.[0]}
         />
@@ -384,7 +426,10 @@ export function EventForm({
             <Input
               {...fieldProps("location")}
               value={location}
-              onChange={(change) => setLocation(change.target.value)}
+              onChange={(change) => {
+                setLocation(change.target.value);
+                clearErrors("location");
+              }}
               autoComplete="off"
               readOnly={isPending}
             />
@@ -395,7 +440,10 @@ export function EventForm({
             <Textarea
               {...fieldProps("description")}
               value={description}
-              onChange={(change) => setDescription(change.target.value)}
+              onChange={(change) => {
+                setDescription(change.target.value);
+                clearErrors("description");
+              }}
               readOnly={isPending}
             />
             {fieldError("description")}

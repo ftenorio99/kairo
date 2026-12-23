@@ -123,6 +123,26 @@ describe("ApiTokenSettings", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("tira o erro do nome ao digitar de novo ou trocar o escopo", async () => {
+    create.mockResolvedValue({
+      ok: false,
+      errors: { name: ["Informe um nome"] },
+    });
+    render(<ApiTokenSettings initialTokens={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Gerar token" }));
+    expect(await screen.findByText("Informe um nome")).toBeInTheDocument();
+
+    const name = screen.getByLabelText("Nome do token");
+    fireEvent.change(name, { target: { value: "Outro app" } });
+    expect(name).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByText("Informe um nome")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Gerar token" }));
+    await screen.findByText("Informe um nome");
+    fireEvent.click(screen.getByLabelText("Leitura e conclusão"));
+    expect(screen.queryByText("Informe um nome")).not.toBeInTheDocument();
+  });
+
   // CA4: nome, prefixo, criação e último uso.
   it("lista nome, prefixo, data de criação e último uso", () => {
     const used: ApiToken = {

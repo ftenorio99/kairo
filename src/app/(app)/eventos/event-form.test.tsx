@@ -209,6 +209,36 @@ describe("EventForm na criação", () => {
     expect(screen.getByLabelText("Hora de início")).toHaveValue("09:00");
   });
 
+  it("tira o erro do campo ao corrigi-lo e mantém o erro dos outros campos", async () => {
+    create.mockResolvedValue({
+      ok: false,
+      errors: {
+        title: ["Informe o título."],
+        endTime: ["O fim precisa ser depois do início."],
+      },
+    });
+    render(<EventForm mode="create" today={TODAY} />);
+
+    click("Adicionar");
+    const title = screen.getByLabelText("Título");
+    const endTime = screen.getByLabelText("Hora de fim");
+    await waitFor(() =>
+      expect(endTime).toHaveAttribute("aria-invalid", "true"),
+    );
+    expect(title).toHaveAttribute("aria-invalid", "true");
+
+    type("Título", "Dentista");
+    expect(title).not.toHaveAttribute("aria-invalid");
+    expect(title).not.toHaveAccessibleDescription("Informe o título.");
+    expect(endTime).toHaveAttribute("aria-invalid", "true");
+
+    type("Hora de fim", "10:00");
+    expect(endTime).not.toHaveAttribute("aria-invalid");
+    expect(endTime).not.toHaveAccessibleDescription(
+      "O fim precisa ser depois do início.",
+    );
+  });
+
   it("abre os detalhes quando o erro é do local", async () => {
     create.mockResolvedValue({
       ok: false,

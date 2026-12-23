@@ -57,6 +57,7 @@ export function ReminderSettings({ initialAllDayTime }: ReminderSettingsProps) {
           value={allDayTime}
           onChange={(change) => {
             setAllDayTime(change.target.value);
+            setError(null);
             setMessage(null);
           }}
           readOnly={isPending}

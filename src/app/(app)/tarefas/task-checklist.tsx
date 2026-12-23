@@ -113,7 +113,10 @@ export function TaskChecklist({
             ref={inputRef}
             id={`${id}-text`}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              setTextError(null);
+            }}
             autoComplete="off"
             // Só de leitura (e não desabilitado) durante o envio, para o foco ficar.
             readOnly={isPending}
