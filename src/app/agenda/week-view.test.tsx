@@ -15,15 +15,18 @@ vi.mock("@/app/actions/events", () => ({}));
 
 const TODAY = "2026-11-10";
 
-function week(start: string, today = TODAY): WeekAgenda {
+function week(start: string, today = TODAY, focusDate?: string): WeekAgenda {
   const end = new Date(`${start}T00:00:00Z`);
   end.setUTCDate(end.getUTCDate() + 6);
+  const endDate = end.toISOString().slice(0, 10);
   return {
     today,
+    focusDate:
+      focusDate ?? (today >= start && today <= endDate ? today : start),
     start,
     days: buildDays(
       start,
-      end.toISOString().slice(0, 10),
+      endDate,
       [
         someEvent({
           title: "Viagem",
@@ -75,7 +78,7 @@ describe("WeekView", () => {
     expect(screen.getAllByText("Viagem")).toHaveLength(3);
   });
 
-  it("navega entre semanas e troca de visão preservando hoje", () => {
+  it("navega entre semanas e troca de visão preservando a data em foco", () => {
     render(<WeekView agenda={week("2026-11-09")} />);
 
     expect(link("Semana anterior")).toHaveAttribute(
@@ -104,21 +107,37 @@ describe("WeekView", () => {
     );
   });
 
-  it("numa semana sem hoje, 'Dia' e 'Mês' levam à segunda e nenhum dia é marcado", () => {
-    render(<WeekView agenda={week("2026-11-16")} />);
+  it("numa semana sem hoje, preserva a data em foco e não marca nenhum dia", () => {
+    render(<WeekView agenda={week("2026-11-16", TODAY, "2026-11-18")} />);
 
     const switcher = screen.getByRole("navigation", {
       name: "Visão da agenda",
     });
     expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
       "href",
-      "/?dia=2026-11-16",
+      "/?dia=2026-11-18",
     );
     expect(within(switcher).getByRole("link", { name: "Mês" })).toHaveAttribute(
       "href",
-      "/mes?dia=2026-11-16",
+      "/mes?dia=2026-11-18",
     );
     expect(screen.queryByText("Hoje")).not.toBeInTheDocument();
+  });
+
+  it("preserva no seletor uma data de foco diferente de hoje na semana", () => {
+    render(<WeekView agenda={week("2026-11-09", TODAY, "2026-11-12")} />);
+
+    const switcher = screen.getByRole("navigation", {
+      name: "Visão da agenda",
+    });
+    expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
+      "href",
+      "/?dia=2026-11-12",
+    );
+    expect(within(switcher).getByRole("link", { name: "Mês" })).toHaveAttribute(
+      "href",
+      "/mes?dia=2026-11-12",
+    );
   });
 });
 
@@ -156,6 +175,7 @@ describe("WeekView com a duração", () => {
       <WeekView
         agenda={{
           today: TODAY,
+          focusDate: TODAY,
           start,
           days: buildDays(
             start,
@@ -207,6 +227,7 @@ describe("WeekView sem as concluídas hoje", () => {
       <WeekView
         agenda={{
           today: TODAY,
+          focusDate: TODAY,
           start,
           days: buildDays(
             start,

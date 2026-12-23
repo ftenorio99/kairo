@@ -100,9 +100,7 @@ function DayCell({
 // Visão do mês (SPEC-52): semanas de segunda a domingo, com os dias vizinhos esmaecidos.
 // Cada dia leva à visão do dia, onde as tarefas são concluídas.
 export function MonthView({ agenda }: { agenda: MonthAgenda }) {
-  const { today, month, days } = agenda;
-  // "Ver semana" vai para a semana de hoje quando hoje está no mês; senão, para a do dia 1.
-  const focus = today.slice(0, 7) === month.slice(0, 7) ? today : month;
+  const { today, focusDate, month, days } = agenda;
   const weeks = Array.from({ length: days.length / 7 }, (_, index) =>
     days.slice(index * 7, index * 7 + 7),
   );
@@ -128,7 +126,7 @@ export function MonthView({ agenda }: { agenda: MonthAgenda }) {
               Próximo mês
             </Link>
           </nav>
-          <AgendaViewSwitcher active="month" focusDate={focus} />
+          <AgendaViewSwitcher active="month" focusDate={focusDate} />
         </div>
       </div>
 

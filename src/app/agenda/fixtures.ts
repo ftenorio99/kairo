@@ -62,5 +62,11 @@ export function someMonthAgenda(
   tasks: Task[] = [],
 ): MonthAgenda {
   const { month, start, end } = monthGrid(date);
-  return { today, month, start, days: buildDays(start, end, events, tasks) };
+  return {
+    today,
+    focusDate: date,
+    month,
+    start,
+    days: buildDays(start, end, events, tasks),
+  };
 }

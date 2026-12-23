@@ -164,6 +164,12 @@ test("o mês mostra os itens no dia certo e navega", async ({ page }) => {
       .getByRole("link", { name: "Mês" }),
   ).toHaveAttribute("aria-current", "page");
 
+  // #219: voltar de Mês/Semana para Dia preserva a data em foco, não volta para hoje.
+  await switcher.getByRole("link", { name: "Semana" }).click();
+  await expect(page).toHaveURL("/semana?dia=2099-08-05");
+  await switcher.getByRole("link", { name: "Dia" }).click();
+  await expect(page).toHaveURL("/?dia=2099-08-05");
+
   await page.goto("/mes?dia=2099-08-20");
   await page.getByRole("link", { name: "Próximo mês", exact: true }).click();
   await expect(
