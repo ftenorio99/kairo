@@ -163,7 +163,7 @@ export function TaskItem({
       ref={ref}
       className={cn(
         "group flex items-start gap-3 border bg-card p-3",
-        isDragging && "relative z-10 shadow-md",
+        isDragging && "relative z-10",
       )}
     >
       {handle}

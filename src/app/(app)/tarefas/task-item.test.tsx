@@ -492,6 +492,18 @@ describe("TaskItem e a prioridade", () => {
 });
 
 describe("TaskItem e a alça de reordenar", () => {
+  it("#222: o item arrastado fica acima sem sombra", () => {
+    const { container } = render(
+      <ul>
+        <TaskItem task={TASK} today={TODAY} nowTime={NOW_TIME} isDragging />
+      </ul>,
+    );
+
+    const item = container.querySelector("li")!;
+    expect(item).toHaveClass("relative", "z-10");
+    expect(item.className).not.toMatch(/\bshadow/);
+  });
+
   it("sem as ligações do arrasto, não mostra a alça", () => {
     renderItem();
 
