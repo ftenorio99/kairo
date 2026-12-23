@@ -54,7 +54,12 @@ export async function getWeekAgenda(
     listTasksInRange(userId, start, end),
   ]);
 
-  return { today, start, days: buildDays(start, end, events, tasks) };
+  return {
+    today,
+    focusDate: date,
+    start,
+    days: buildDays(start, end, events, tasks),
+  };
 }
 
 // Mês (SPEC-52): as semanas completas que contêm o mês, com a mesma regra de dia da
@@ -69,5 +74,11 @@ export async function getMonthAgenda(
     listTasksInRange(userId, start, end),
   ]);
 
-  return { today, month, start, days: buildDays(start, end, events, tasks) };
+  return {
+    today,
+    focusDate: date,
+    month,
+    start,
+    days: buildDays(start, end, events, tasks),
+  };
 }

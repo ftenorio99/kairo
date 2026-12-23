@@ -42,6 +42,9 @@ export type DayAgenda = {
 
 export type MonthAgenda = {
   today: string;
+  // Data em foco (o `?dia=` validado, ou hoje quando ausente/inválida), preservada pelo
+  // seletor de visão (#219).
+  focusDate: string;
   // Dia 1 do mês mostrado.
   month: string;
   // Segunda-feira da primeira semana da grade.
@@ -52,6 +55,9 @@ export type MonthAgenda = {
 
 export type WeekAgenda = {
   today: string;
+  // Data em foco (o `?dia=` validado, ou hoje quando ausente/inválida), preservada pelo
+  // seletor de visão (#219).
+  focusDate: string;
   // Segunda-feira da semana.
   start: string;
   days: AgendaDay[];

@@ -322,6 +322,7 @@ describe("serviço da agenda", () => {
         today: TODAY,
       });
 
+      expect(week.focusDate).toBe("2026-11-13");
       expect(week.start).toBe("2026-11-09");
       expect(week.days.map((day) => day.date)).toEqual([
         "2026-11-09",
@@ -500,6 +501,7 @@ describe("serviço da agenda", () => {
 
       expect(agenda).toMatchObject({
         today: TODAY,
+        focusDate: "2026-11-17",
         month: "2026-11-01",
         start: "2026-10-26",
       });

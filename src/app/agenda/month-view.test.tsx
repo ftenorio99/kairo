@@ -157,7 +157,7 @@ describe("MonthView", () => {
     expect(empty.querySelectorAll("li")).toHaveLength(0);
   });
 
-  it("navega entre meses e troca de visão preservando hoje", () => {
+  it("navega entre meses e troca de visão preservando a data em foco", () => {
     render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY)} />);
 
     expect(link("Mês anterior")).toHaveAttribute("href", "/mes?dia=2026-10-01");
@@ -173,14 +173,14 @@ describe("MonthView", () => {
     );
     expect(
       within(switcher).getByRole("link", { name: "Semana" }),
-    ).toHaveAttribute("href", "/semana?dia=2026-11-10");
+    ).toHaveAttribute("href", "/semana?dia=2026-11-17");
     expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
       "href",
-      "/?dia=2026-11-10",
+      "/?dia=2026-11-17",
     );
   });
 
-  it("num mês sem hoje, 'Semana' e 'Dia' levam ao dia 1", () => {
+  it("num mês sem hoje, 'Semana' e 'Dia' preservam a data em foco", () => {
     render(<MonthView agenda={someMonthAgenda("2027-02-10", TODAY)} />);
 
     expect(
@@ -191,10 +191,10 @@ describe("MonthView", () => {
     });
     expect(
       within(switcher).getByRole("link", { name: "Semana" }),
-    ).toHaveAttribute("href", "/semana?dia=2027-02-01");
+    ).toHaveAttribute("href", "/semana?dia=2027-02-10");
     expect(within(switcher).getByRole("link", { name: "Dia" })).toHaveAttribute(
       "href",
-      "/?dia=2027-02-01",
+      "/?dia=2027-02-10",
     );
     expect(
       screen.queryByRole("link", { current: "date" }),

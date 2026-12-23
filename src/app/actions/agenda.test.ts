@@ -37,7 +37,12 @@ const dayAgenda: DayAgenda = {
   completedThisWeek: 0,
 };
 
-const weekAgenda: WeekAgenda = { today: TODAY, start: "2026-11-09", days: [] };
+const weekAgenda: WeekAgenda = {
+  today: TODAY,
+  focusDate: TODAY,
+  start: "2026-11-09",
+  days: [],
+};
 
 const calls = [
   ["getDayAgenda", () => getDayAgenda({ date: "2026-11-12" })],

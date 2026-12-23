@@ -15,10 +15,7 @@ const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 
 // Visão da semana (SPEC-17): segunda a domingo, um bloco por dia, sem as atrasadas.
 export function WeekView({ agenda }: { agenda: WeekAgenda }) {
-  const { today, start, days } = agenda;
-  const end = addDays(start, 6);
-  // "Ver dia" vai para hoje quando hoje está na semana; senão, para a segunda.
-  const focus = today >= start && today <= end ? today : start;
+  const { today, focusDate, start, days } = agenda;
 
   return (
     <div className="space-y-6">
@@ -41,7 +38,7 @@ export function WeekView({ agenda }: { agenda: WeekAgenda }) {
               Próxima semana
             </Link>
           </nav>
-          <AgendaViewSwitcher active="week" focusDate={focus} />
+          <AgendaViewSwitcher active="week" focusDate={focusDate} />
         </div>
       </div>
 
