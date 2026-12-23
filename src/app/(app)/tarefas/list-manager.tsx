@@ -108,7 +108,10 @@ function NewListForm() {
       <NameField
         label="Nova lista"
         value={name}
-        onChange={setName}
+        onChange={(value) => {
+          setName(value);
+          setError(null);
+        }}
         error={error ?? undefined}
         readOnly={isPending}
       />
@@ -209,7 +212,10 @@ function ListRow({
           <NameField
             label="Nome da lista"
             value={name}
-            onChange={setName}
+            onChange={(value) => {
+              setName(value);
+              setError(null);
+            }}
             error={error ?? undefined}
             readOnly={isPending}
             autoFocus

@@ -34,7 +34,8 @@ type Field =
   | "repeat"
   | "repeatUntil"
   | "priority"
-  | "listId";
+  | "listId"
+  | "reminders";
 
 type TaskFormProps = {
   mode: "create" | "edit";
@@ -103,8 +104,24 @@ export function TaskForm({
   // Durante o envio os campos ficam só de leitura (e não desabilitados), para o foco
   // poder voltar ao título e nada digitado nesse meio-tempo ser apagado ao limpar.
 
+  // Corrigir um campo tira o erro dele sem esperar o próximo envio (#220); os erros dos
+  // outros campos continuam até serem corrigidos ou o formulário ser reenviado.
+  function clearErrors(...fields: Field[]) {
+    setErrors((current) => {
+      const next = { ...current };
+      let changed = false;
+      for (const field of fields) {
+        if (!(field in next)) continue;
+        delete next[field];
+        changed = true;
+      }
+      return changed ? next : current;
+    });
+  }
+
   function changeDueDate(value: string) {
     setDueDate(value);
+    clearErrors("dueDate");
     // Hora sem data não tem sentido (#10): apagar a data apaga a hora, o lembrete e a
     // repetição, que parte da data (SPEC-51).
     if (!value) {
@@ -112,19 +129,28 @@ export function TaskForm({
       setReminders([]);
       setRepeat("");
       setRepeatUntil("");
+      clearErrors("dueTime", "reminders", "repeat", "repeatUntil");
     }
   }
 
   // Ganhar ou perder a hora muda as opções de lembrete: a lista de lembretes esvazia.
   function changeDueTime(value: string) {
-    if (Boolean(value) !== Boolean(dueTime)) setReminders([]);
+    clearErrors("dueTime");
+    if (Boolean(value) !== Boolean(dueTime)) {
+      setReminders([]);
+      clearErrors("reminders");
+    }
     setDueTime(value);
   }
 
   // Voltar para "Não repete" limpa o Até.
   function changeRepeat(value: Repeat | "") {
     setRepeat(value);
-    if (!value) setRepeatUntil("");
+    clearErrors("repeat");
+    if (!value) {
+      setRepeatUntil("");
+      clearErrors("repeatUntil");
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -220,7 +246,10 @@ export function TaskForm({
           ref={titleRef}
           {...fieldProps("title")}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => {
+            setTitle(event.target.value);
+            clearErrors("title");
+          }}
           autoComplete="off"
           readOnly={isPending}
           autoFocus={mode === "edit" || detailed}
@@ -242,7 +271,10 @@ export function TaskForm({
                 .filter(Boolean)
                 .join(" ")}
               value={description}
-              onChange={(event) => setDescription(event.target.value)}
+              onChange={(event) => {
+                setDescription(event.target.value);
+                clearErrors("description");
+              }}
               readOnly={isPending}
             />
             <p
@@ -315,7 +347,10 @@ export function TaskForm({
                     {...fieldProps("repeatUntil")}
                     type="date"
                     value={repeatUntil}
-                    onChange={(change) => setRepeatUntil(change.target.value)}
+                    onChange={(change) => {
+                      setRepeatUntil(change.target.value);
+                      clearErrors("repeatUntil");
+                    }}
                     readOnly={isPending}
                   />
                   {fieldError("repeatUntil")}
@@ -329,7 +364,10 @@ export function TaskForm({
               timed={Boolean(dueTime)}
               allDayTime={allDayTime}
               value={reminders}
-              onChange={setReminders}
+              onChange={(value) => {
+                setReminders(value);
+                clearErrors("reminders");
+              }}
               disabled={isPending}
               error={errors.reminders?.[0]}
             />
@@ -340,9 +378,10 @@ export function TaskForm({
               {...fieldProps("priority")}
               className={SELECT_CLASS}
               value={priority}
-              onChange={(change) =>
-                setPriority(change.target.value as TaskPriority)
-              }
+              onChange={(change) => {
+                setPriority(change.target.value as TaskPriority);
+                clearErrors("priority");
+              }}
               disabled={isPending}
             >
               {TASK_PRIORITIES.map((value) => (
@@ -359,7 +398,10 @@ export function TaskForm({
               {...fieldProps("listId")}
               className={SELECT_CLASS}
               value={listId}
-              onChange={(event) => setListId(event.target.value)}
+              onChange={(event) => {
+                setListId(event.target.value);
+                clearErrors("listId");
+              }}
               disabled={isPending}
             >
               <option value="">Sem lista</option>

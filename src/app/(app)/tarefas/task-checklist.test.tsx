@@ -107,6 +107,24 @@ describe("TaskChecklist", () => {
     expect(field()).toHaveValue("   ");
   });
 
+  it("tira o erro do item ao digitar de novo", async () => {
+    add.mockResolvedValue({
+      ok: false,
+      errors: { text: ["Informe o item."] },
+    });
+    render(<TaskChecklist taskId="t1" items={[]} />);
+
+    type("   ");
+    click("Adicionar");
+    await waitFor(() =>
+      expect(field()).toHaveAttribute("aria-invalid", "true"),
+    );
+
+    type("Encaixotar");
+    expect(field()).not.toHaveAttribute("aria-invalid");
+    expect(field()).not.toHaveAccessibleDescription("Informe o item.");
+  });
+
   it("CA3: enviar o campo não envia a tarefa nem apaga o que não foi salvo", async () => {
     add.mockResolvedValue(success);
     const item = (task: Task) => (

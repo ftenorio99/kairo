@@ -149,6 +149,29 @@ describe("TaskForm na criação", () => {
     expect(screen.getByLabelText("Descrição")).toHaveValue("Algo");
   });
 
+  it("tira o erro do campo ao corrigi-lo e mantém o erro dos outros campos", async () => {
+    create.mockResolvedValue({
+      ok: false,
+      errors: {
+        title: ["Informe o título."],
+        dueTime: ["Informe a data para usar uma hora."],
+      },
+    });
+    render(<TaskForm mode="create" />);
+
+    click("Mais detalhes");
+    click("Adicionar");
+    const title = screen.getByLabelText("Título");
+    const dueTime = screen.getByLabelText("Hora");
+    await waitFor(() => expect(title).toHaveAttribute("aria-invalid", "true"));
+    expect(dueTime).toHaveAttribute("aria-invalid", "true");
+
+    type("Título", "Comprar pão");
+    expect(title).not.toHaveAttribute("aria-invalid");
+    expect(title).not.toHaveAccessibleDescription("Informe o título.");
+    expect(dueTime).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("desabilita a hora sem data e apaga a hora ao apagar a data", () => {
     render(<TaskForm mode="create" />);
 

@@ -145,7 +145,10 @@ function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
         <Input
           id={id}
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            setError(null);
+          }}
           placeholder="Ex.: App de leitura"
           autoComplete="off"
           readOnly={isPending}
@@ -176,7 +179,10 @@ function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
                 name={`${id}-scope`}
                 value={option.value}
                 checked={scope === option.value}
-                onChange={() => setScope(option.value)}
+                onChange={() => {
+                  setScope(option.value);
+                  setError(null);
+                }}
                 // Rádio quadrado: o nativo do navegador é redondo.
                 className="size-4 shrink-0 appearance-none border border-input bg-transparent bg-clip-content p-[3px] checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
               />

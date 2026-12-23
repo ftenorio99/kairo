@@ -64,6 +64,23 @@ describe("ReminderSettings", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("tira o erro ao alterar o horário", async () => {
+    save.mockResolvedValue({
+      ok: false,
+      errors: { allDayTime: ["Use uma hora válida no formato HH:MM."] },
+    });
+    render(<ReminderSettings initialAllDayTime={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await screen.findByText("Use uma hora válida no formato HH:MM.");
+
+    const field = screen.getByLabelText(LABEL);
+    fireEvent.change(field, { target: { value: "20:00" } });
+    expect(field).not.toHaveAttribute("aria-invalid");
+    expect(
+      screen.queryByText("Use uma hora válida no formato HH:MM."),
+    ).not.toBeInTheDocument();
+  });
+
   // SPEC-95, CA7: o horário é um dado, em mono.
   it("mostra o horário em font-mono", () => {
     render(<ReminderSettings initialAllDayTime="20:00" />);
