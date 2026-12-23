@@ -170,6 +170,45 @@ describe("TaskItem", () => {
     expect(within(dialog).getByLabelText("Título")).toHaveValue(copy.title);
   });
 
+  it("#221: a mensagem Tarefa duplicada. some ao fechar e reabrir o painel", async () => {
+    const copy = { ...TASK, id: "t2", title: `${TASK.title} (cópia)` };
+    duplicate.mockResolvedValue({ ok: true, data: copy });
+    const { rerender } = renderItem();
+
+    click("Editar");
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Duplicar",
+      }),
+    );
+    await waitFor(() => expect(duplicate).toHaveBeenCalledWith("t1"));
+    rerender(
+      <ul>
+        <TaskItem task={copy} today={TODAY} nowTime={NOW_TIME} />
+      </ul>,
+    );
+    const firstDialog = await screen.findByRole("dialog", {
+      name: "Editar tarefa",
+    });
+    expect(
+      within(firstDialog).getByText("Tarefa duplicada."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(firstDialog).getByRole("button", { name: "Cancelar" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    click("Editar");
+    const secondDialog = await screen.findByRole("dialog", {
+      name: "Editar tarefa",
+    });
+    expect(
+      within(secondDialog).queryByText("Tarefa duplicada."),
+    ).not.toBeInTheDocument();
+  });
+
   it("mostra o título, a descrição e o vencimento formatado", () => {
     renderItem();
 

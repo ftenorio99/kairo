@@ -267,6 +267,52 @@ describe("ApiTokenSettings", () => {
     await waitFor(() => expect(revoke).toHaveBeenCalledWith("t1"));
   });
 
+  it("#221: revogar o token exibido fecha o quadro; revogar outro mantém", async () => {
+    const other: ApiToken = { ...appToken, id: "t2", name: "Outro app" };
+    create.mockResolvedValue({
+      ok: true,
+      data: { token: TOKEN, apiToken: appToken },
+    });
+    revoke.mockResolvedValue({ ok: true, data: { id: "t2" } });
+    render(<ApiTokenSettings initialTokens={[appToken, other]} />);
+
+    fireEvent.change(screen.getByLabelText("Nome do token"), {
+      target: { value: "App de leitura" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Gerar token" }));
+    expect(
+      await screen.findByRole("region", { name: "Token gerado" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      tokenRow("Outro app").getByRole("button", { name: "Revogar" }),
+    );
+    fireEvent.click(
+      tokenRow("Outro app").getByRole("button", {
+        name: "Confirmar revogação",
+      }),
+    );
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith("t2"));
+    expect(
+      screen.getByRole("region", { name: "Token gerado" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      tokenRow("App de leitura").getByRole("button", { name: "Revogar" }),
+    );
+    fireEvent.click(
+      tokenRow("App de leitura").getByRole("button", {
+        name: "Confirmar revogação",
+      }),
+    );
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith("t1"));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: "Token gerado" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
   // CA7: token que já não existe.
   it("mostra Token não encontrado. e recarrega a lista", async () => {
     revoke.mockResolvedValue({
