@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { TaskList as List } from "@/lib/lists/types";
 import { useShortcutRequest } from "@/lib/shortcuts/use-shortcut-request";
+import { dueStatus } from "@/lib/tasks/format";
 import { REORDER_ERROR, SORT_ERROR } from "@/lib/tasks/schema";
 import type { Task } from "@/lib/tasks/types";
 
@@ -57,8 +58,9 @@ type TaskListProps = {
 };
 
 // As listas chegam na ordem da listTasks (#10), já filtradas pela lista ativa. Só o filtro
-// "Atrasadas" (#166) é aplicado aqui: ficam as abertas com data anterior a `today`, e as
-// concluídas não aparecem.
+// "Atrasadas" (#218) é aplicado aqui, com a mesma regra de `dueStatus` do chip: ficam as
+// abertas vencidas (data anterior a hoje ou hoje com hora anterior a agora), e as
+// concluídas não aparecem. A visão do dia continua com a regra da #150.
 export function TaskList({
   open,
   completed,
@@ -72,9 +74,13 @@ export function TaskList({
   // Ordem manual (SPEC-125): a lista já aparece na ordem nova enquanto o servidor salva;
   // se o salvamento falhar, a transição termina e a ordem recebida volta sozinha.
   const overdueOnly = activeListId === OVERDUE_PARAM;
+  const now = { date: today, time: nowTime };
   const [shownOpen, showOpen] = useOptimistic(
     overdueOnly
-      ? open.filter((task) => task.dueDate !== null && task.dueDate < today)
+      ? open.filter(
+          (task) =>
+            dueStatus(task.dueDate, task.dueTime, now, false) === "overdue",
+        )
       : open,
   );
   const [orderError, setOrderError] = useState<string | null>(null);
@@ -156,6 +162,9 @@ export function TaskList({
               : (activeListId ?? null)
           }
           allDayTime={allDayTime}
+          overdueOnly={overdueOnly}
+          today={today}
+          nowTime={nowTime}
         />
       </div>
 
@@ -265,19 +274,44 @@ function SortableTaskItem({
 // Criação (SPEC-92, CA6): a linha cria só com o título, como antes; "Mais detalhes" abre o
 // painel "Nova tarefa" com o título já digitado e a lista do filtro ativo. O atalho N (#133)
 // abre o mesmo painel, com o título vazio.
+const OVERDUE_CREATED_NOTICE =
+  "Tarefa adicionada, mas não aparece no filtro Atrasadas.";
+
 function NewTask({
   lists,
   defaultListId,
   allDayTime,
+  overdueOnly,
+  today,
+  nowTime,
 }: {
   lists: List[];
   defaultListId: string | null;
   allDayTime: string | null;
+  overdueOnly: boolean;
+  today: string;
+  nowTime: string;
 }) {
   const [panelTitle, setPanelTitle] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   // Recria a linha depois de criar pelo painel, para o título levado para lá sair dela.
   const [round, setRound] = useState(0);
   useShortcutRequest("new-task", () => setPanelTitle(""));
+
+  function handleCreated(created: Task) {
+    if (!overdueOnly) {
+      setNotice(null);
+      return;
+    }
+    const overdue =
+      dueStatus(
+        created.dueDate,
+        created.dueTime,
+        { date: today, time: nowTime },
+        false,
+      ) === "overdue";
+    setNotice(overdue ? null : OVERDUE_CREATED_NOTICE);
+  }
 
   return (
     <section aria-label="Nova tarefa">
@@ -288,7 +322,14 @@ function NewTask({
         defaultListId={defaultListId}
         allDayTime={allDayTime}
         onMoreDetails={setPanelTitle}
+        onCreated={handleCreated}
       />
+      <p
+        role="status"
+        className="mt-2 text-sm text-muted-foreground empty:hidden"
+      >
+        {notice}
+      </p>
       <Sheet
         open={panelTitle !== null}
         onOpenChange={(open) => {
@@ -303,6 +344,7 @@ function NewTask({
           lists={lists}
           defaultListId={defaultListId}
           allDayTime={allDayTime}
+          onCreated={handleCreated}
           onDone={() => {
             setPanelTitle(null);
             setRound((value) => value + 1);

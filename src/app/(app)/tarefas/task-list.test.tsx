@@ -894,21 +894,64 @@ describe('TaskList com o filtro "Atrasadas"', () => {
     return screen.getByRole("region", { name: "Tarefas abertas" });
   }
 
-  it("mostra só as abertas com data anterior a hoje", () => {
+  it("mostra as abertas vencidas, inclusive hoje com hora já passada", () => {
     renderOverdue([
       dated("a", "Do ano passado", "2025-12-31"),
       dated("b", "De ontem", "2026-10-29"),
-      // Hoje não é data anterior a hoje, mesmo com a hora já passada.
       dated("c", "De hoje cedo", TODAY, "08:00"),
-      dated("d", "De amanhã", "2026-10-31"),
-      dated("e", "Sem data", null),
+      dated("d", "De hoje mais tarde", TODAY, "13:00"),
+      dated("e", "De hoje sem hora", TODAY),
+      dated("f", "De amanhã", "2026-10-31"),
+      dated("g", "Sem data", null),
     ]);
 
     const items = within(openSection()).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       expect.stringContaining("Do ano passado"),
       expect.stringContaining("De ontem"),
+      expect.stringContaining("De hoje cedo"),
     ]);
+    expect(within(openSection()).queryByText("De hoje mais tarde")).toBeNull();
+    expect(within(openSection()).queryByText("De hoje sem hora")).toBeNull();
+  });
+
+  it("avisa quando a tarefa criada não entra no filtro Atrasadas", async () => {
+    const create = vi.mocked(createTask);
+    create.mockResolvedValueOnce({ ok: true, data: task("n", "Nova") });
+    renderOverdue([]);
+
+    const form = screen.getByRole("region", { name: "Nova tarefa" });
+    fireEvent.change(within(form).getByLabelText("Título"), {
+      target: { value: "Nova" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Adicionar" }));
+
+    expect(await within(form).findByRole("status")).toHaveTextContent(
+      "Tarefa adicionada, mas não aparece no filtro Atrasadas.",
+    );
+    await waitFor(() =>
+      expect(within(form).getByLabelText("Título")).toHaveValue(""),
+    );
+  });
+
+  it("não mostra o aviso quando a tarefa criada é atrasada", async () => {
+    const create = vi.mocked(createTask);
+    create.mockResolvedValueOnce({
+      ok: true,
+      data: { ...task("n", "Nova atrasada"), dueDate: "2026-10-29" },
+    });
+    renderOverdue([]);
+
+    const form = screen.getByRole("region", { name: "Nova tarefa" });
+    fireEvent.change(within(form).getByLabelText("Título"), {
+      target: { value: "Nova atrasada" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Adicionar" }));
+
+    await waitFor(() =>
+      expect(within(form).getByLabelText("Título")).toHaveValue(""),
+    );
+    expect(within(form).getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("não mostra as concluídas", () => {

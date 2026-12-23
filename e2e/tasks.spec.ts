@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { addDays } from "@/lib/agenda/dates";
-import { formatDue, todayInSaoPaulo } from "@/lib/tasks/format";
+import { formatDue, nowInSaoPaulo, todayInSaoPaulo } from "@/lib/tasks/format";
 
 import {
   createList,
@@ -570,25 +570,53 @@ test.describe("ordenar por data e hora", () => {
   });
 });
 
-// #166: o filtro "Atrasadas". O banco é dividido entre os testes, então o teste olha só as
-// tarefas que criou; a mensagem de filtro vazio é coberta pelo teste de componente.
-test('o filtro "Atrasadas" mostra só as abertas com data anterior a hoje', async ({
+// #218: o filtro "Atrasadas". O banco é dividido entre os testes, então o teste olha só
+// as tarefas que criou; a mensagem de filtro vazio é coberta pelo teste de componente.
+test('o filtro "Atrasadas" mostra as vencidas, inclusive hoje, e avisa quando a criada fica fora', async ({
   page,
 }) => {
   const late = uniqueTitle("Atrasada");
   const current = uniqueTitle("De hoje");
   const undated = uniqueTitle("Sem data");
   const today = todayInSaoPaulo();
+  const now = nowInSaoPaulo();
+  const nowMinutes =
+    Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3, 5));
+  // Só existe hora de hoje já passada quando o relógio não está exatamente 00:00.
+  const early = uniqueTitle("De hoje cedo");
+  let earlyTime: string | null = null;
+  if (nowMinutes > 0) {
+    const before = nowMinutes - 1;
+    earlyTime = `${String(Math.floor(before / 60)).padStart(2, "0")}:${String(before % 60).padStart(2, "0")}`;
+  }
 
   await createTask(page, { title: late, dueDate: addDays(today, -1) });
   await createTask(page, { title: current, dueDate: today });
   await createTask(page, { title: undated });
+  if (earlyTime) {
+    await createTask(page, {
+      title: early,
+      dueDate: today,
+      dueTime: earlyTime,
+    });
+  }
 
   await listFilterLink(page, "Atrasadas").click();
   await expect(page).toHaveURL(/\?lista=atrasadas$/);
   await expect(openTask(page, late)).toBeVisible();
+  if (earlyTime) await expect(openTask(page, early)).toBeVisible();
   await expect(openTasks(page).getByText(current)).toHaveCount(0);
   await expect(openTasks(page).getByText(undated)).toHaveCount(0);
+
+  // Criar no filtro Atrasadas deixa a tarefa na caixa de entrada; o aviso explica.
+  const createdHere = uniqueTitle("Criada em Atrasadas");
+  const row = page.getByRole("region", { name: "Nova tarefa" });
+  await row.getByLabel("Título").fill(createdHere);
+  await row.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(row.getByRole("status")).toHaveText(
+    "Tarefa adicionada, mas não aparece no filtro Atrasadas.",
+  );
+  await expect(openTask(page, createdHere)).toHaveCount(0);
 
   // Concluída, sai do filtro.
   await page.getByRole("checkbox", { name: `Concluir ${late}` }).click();
