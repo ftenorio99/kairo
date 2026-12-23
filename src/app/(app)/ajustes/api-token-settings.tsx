@@ -13,7 +13,11 @@ import { createApiToken, revokeApiToken } from "@/app/actions/api-tokens";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { ApiToken, ApiTokenScope } from "@/lib/api-tokens/types";
+import type {
+  ApiToken,
+  ApiTokenScope,
+  CreatedApiToken,
+} from "@/lib/api-tokens/types";
 
 export const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 export const ONE_TIME_WARNING =
@@ -67,19 +71,25 @@ type ApiTokenSettingsProps = {
 // lista os ativos e revoga cada um com confirmação na própria linha.
 export function ApiTokenSettings({ initialTokens }: ApiTokenSettingsProps) {
   const router = useRouter();
-  const [created, setCreated] = useState<string | null>(null);
+  const [created, setCreated] = useState<{
+    id: string;
+    token: string;
+  } | null>(null);
   const [listError, setListError] = useState<string | null>(null);
 
   return (
     <div className="space-y-4">
       <NewTokenForm
-        onCreated={(token) => {
+        onCreated={(createdToken) => {
           setListError(null);
-          setCreated(token);
+          setCreated({
+            id: createdToken.apiToken.id,
+            token: createdToken.token,
+          });
         }}
       />
       {created && (
-        <CreatedToken token={created} onClose={() => setCreated(null)} />
+        <CreatedToken token={created.token} onClose={() => setCreated(null)} />
       )}
       {listError && (
         <p role="alert" className="text-sm text-destructive">
@@ -94,7 +104,13 @@ export function ApiTokenSettings({ initialTokens }: ApiTokenSettingsProps) {
             <TokenRow
               key={token.id}
               token={token}
-              onRevoked={() => setListError(null)}
+              onRevoked={() => {
+                setListError(null);
+                // O quadro de cópia some se o token exibido for o revogado (#221).
+                setCreated((current) =>
+                  current?.id === token.id ? null : current,
+                );
+              }}
               onError={(message, notFound) => {
                 setListError(message);
                 // O token pode ter sido revogado em outra aba: a lista volta a refletir o banco.
@@ -108,7 +124,11 @@ export function ApiTokenSettings({ initialTokens }: ApiTokenSettingsProps) {
   );
 }
 
-function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
+function NewTokenForm({
+  onCreated,
+}: {
+  onCreated: (created: CreatedApiToken) => void;
+}) {
   const id = useId();
   const [name, setName] = useState("");
   const [scope, setScope] = useState<ApiTokenScope>("read");
@@ -127,7 +147,7 @@ function NewTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
         }
         setName("");
         setScope("read");
-        onCreated(result.data.token);
+        onCreated(result.data);
       } catch {
         setError(SAVE_ERROR);
       }

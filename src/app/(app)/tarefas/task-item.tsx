@@ -148,7 +148,7 @@ export function TaskItem({
         if (result.ok) {
           openAfterDuplicate = result.data.id;
           window.dispatchEvent(new Event(DUPLICATE_EVENT));
-          setMode("view");
+          closeEdit();
         } else setError(firstError(result.errors));
       } catch {
         setError(SAVE_ERROR);
@@ -157,6 +157,13 @@ export function TaskItem({
   }
 
   const confirming = mode === "confirm-delete";
+
+  // Fechar o painel também apaga o aviso de cópia: ele vale só na abertura logo após
+  // duplicar (#221).
+  function closeEdit() {
+    setMode("view");
+    setDuplicated(false);
+  }
 
   return (
     <li
@@ -319,7 +326,7 @@ export function TaskItem({
       <Sheet
         open={mode === "edit"}
         onOpenChange={(open) => {
-          if (!open) setMode("view");
+          if (!open) closeEdit();
         }}
         title="Editar tarefa"
         finalFocus={editRef}
@@ -348,8 +355,8 @@ export function TaskItem({
           task={task}
           lists={lists}
           allDayTime={allDayTime}
-          onDone={() => setMode("view")}
-          onCancel={() => setMode("view")}
+          onDone={closeEdit}
+          onCancel={closeEdit}
         />
         <TaskChecklist taskId={task.id} items={task.checklist} />
       </Sheet>
