@@ -52,6 +52,8 @@ type TaskFormProps = {
   // Na linha de criação, "Mais detalhes" abre o painel com o título digitado em vez de
   // expandir os campos ali mesmo.
   onMoreDetails?: (title: string) => void;
+  // Chamado depois de criar a tarefa, com o item devolvido pelo servidor.
+  onCreated?: (task: Task) => void;
   onDone?: () => void;
   onCancel?: () => void;
 };
@@ -65,6 +67,7 @@ export function TaskForm({
   initialTitle = "",
   detailed = false,
   onMoreDetails,
+  onCreated,
   onDone,
   onCancel,
 }: TaskFormProps) {
@@ -180,6 +183,7 @@ export function TaskForm({
           setRepeatUntil("");
           setPriority("medium");
           setListId(defaultListId ?? "");
+          onCreated?.(result.data);
           titleRef.current?.focus();
         }
         onDone?.();
