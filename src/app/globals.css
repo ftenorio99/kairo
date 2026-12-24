@@ -70,7 +70,7 @@
   --secondary: #f4f4f1;
   --secondary-foreground: #121212;
   --muted: #f4f4f1;
-  --muted-foreground: #6a6a64;
+  --muted-foreground: #64645e;
   --accent: #e6e6e1;
   --accent-foreground: #121212;
   --destructive: #b3261e;
@@ -99,7 +99,7 @@
   --brand-mid: #f08a9f;
   --brand: #9f1239;
   --brand-foreground: #ffffff;
-  --warning: #b45309;
+  --warning: #a54c08;
   --rule: #121212;
 }
 

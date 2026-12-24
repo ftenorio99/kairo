@@ -6,7 +6,7 @@ colors:
     foreground: "#121212"
     card: "#ffffff"
     muted: "#f4f4f1"
-    muted-foreground: "#6a6a64"
+    muted-foreground: "#64645e"
     accent: "#e6e6e1"
     primary: "#9f1239"
     primary-foreground: "#ffffff"
@@ -15,7 +15,7 @@ colors:
     brand: "#9f1239"
     brand-foreground: "#ffffff"
     destructive: "#b3261e"
-    warning: "#b45309"
+    warning: "#a54c08"
     border: "#c9c9c2"
     rule: "#121212"
     ring: "#121212"
@@ -74,14 +74,14 @@ Uma ferramenta com cara de documento técnico bem impresso: precisa, densa sem s
 | Fundos secundários                                       | `#f4f4f1`             | `#2b2b29`             | `--muted`, `--secondary`                  |
 | Faixas e hover                                           | `#e6e6e1`             | `#2b2b29`             | `--accent`                                |
 | Texto principal                                          | `#121212`             | `#f2f2ee`             | `--foreground`                            |
-| Texto secundário (metadados, horários, prazos distantes) | `#6a6a64`             | `#b9b9b2`             | `--muted-foreground`                      |
+| Texto secundário (metadados, horários, prazos distantes) | `#64645e`             | `#b9b9b2`             | `--muted-foreground`                      |
 | Botão principal (fundo e texto)                          | `#9f1239` e `#ffffff` | `#f08a9f` e `#121212` | `--primary`, `--primary-foreground`       |
 | Marca: texto, links e contadores                         | `#9f1239`             | `#f08a9f`             | `--brand`                                 |
 | Marca: superfície leve (etiquetas, destaque)             | `#fbdde2`             | `#481221`             | `--brand-soft`                            |
 | Marca: símbolo, gráficos e ilustrações                   | `#f08a9f`             | `#f08a9f`             | `--brand-mid`                             |
 | Texto sobre a marca                                      | `#ffffff`             | `#121212`             | `--brand-foreground`                      |
 | Erro e exclusão                                          | `#b3261e`             | `#ff8a7a`             | `--destructive`                           |
-| Urgência e atraso                                        | `#b45309`             | `#f5a524`             | `--warning`                               |
+| Urgência e atraso                                        | `#a54c08`             | `#f5a524`             | `--warning`                               |
 | Divisores finos e campos                                 | `#c9c9c2`             | `#3d3d3a`             | `--border`, `--input`                     |
 | Fios fortes e contorno do botão secundário               | `#121212`             | `#f2f2ee`             | `--rule`                                  |
 | Anel de foco                                             | `#121212`             | `#f2f2ee`             | `--ring`                                  |
@@ -91,12 +91,12 @@ Uma ferramenta com cara de documento técnico bem impresso: precisa, densa sem s
 
 - **Rosa-vinho (`--brand`):** a marca. O profundo vai no botão principal e nos links no claro; o médio faz o papel de ação no escuro, com texto `#121212`; o pastel marca o item ativo da navegação e as etiquetas.
 - **Vermelho de erro (`--destructive`):** valor próprio, distinto da marca, para o erro e a exclusão continuarem sinalizando perigo. Uma mensagem de erro traz sempre texto que diga o que houve, e nunca depende só da cor.
-- **Âmbar (`--warning`):** reservado para urgência e atraso (vencimento no dia, atraso, conflito de horário) e para o contador de um campo perto do limite. O tom é o `#b45309`, e não um âmbar claro, para servir como cor de texto sobre branco.
+- **Âmbar (`--warning`):** reservado para urgência e atraso (vencimento no dia, atraso, conflito de horário) e para o contador de um campo perto do limite. O tom é o `#a54c08`, e não um âmbar claro, para servir como cor de texto sobre branco.
 - **Conclusão:** não tem cor própria. A tarefa concluída fica tachada e esmaecida (ver Tipografia).
 
 ### Contraste
 
-Todo texto tem contraste de pelo menos 4,5:1 sobre o fundo em que aparece, nos dois modos; o teste `src/lib/theme/contrast.test.ts` confere os pares sobre o próprio `globals.css`. O texto secundário (`--muted-foreground`) não vai sobre as faixas (`--accent`) no claro, onde dá 4,35:1: sobre faixas e no hover, o texto usa `--accent-foreground`.
+Todo texto tem contraste de pelo menos 4,5:1 sobre o fundo em que aparece, nos dois modos; o teste `src/lib/theme/contrast.test.ts` confere os pares sobre o próprio `globals.css`. O texto secundário (`--muted-foreground`) não vai sobre as faixas (`--accent`) no claro, onde dá 4,76:1, com pouca folga sobre o mínimo: sobre faixas e no hover, o texto usa `--accent-foreground`.
 
 ### Modo escuro
 
