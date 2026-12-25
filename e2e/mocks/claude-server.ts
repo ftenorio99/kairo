@@ -1,13 +1,13 @@
 import { createServer } from "node:http";
 
-// OpenRouter simulado para o e2e (SPEC-74): o app aponta OPENROUTER_BASE_URL para cá, e
+// API da Claude simulada para o e2e (SPEC-74): o app aponta CLAUDE_BASE_URL para cá, e
 // nenhum teste chama a API real nem gasta. As respostas são fixas, pela frase:
 // - "<título> amanhã <h>h" → evento no dia seguinte a "Hoje", à hora <h>;
 // - com "falha-simulada" → HTTP 500;
 // - qualquer outra → tarefa sem data, com a própria frase como título (testes da F13).
-// O custo é sempre 0, para os testes nunca chegarem ao teto.
+// Os tokens são sempre 0, para os testes nunca chegarem ao teto.
 
-const PORT = Number(process.env.OPENROUTER_MOCK_PORT ?? 3101);
+const PORT = Number(process.env.CLAUDE_MOCK_PORT ?? 3101);
 export const MOCK_API_KEY = "e2e";
 
 type Message = { role: string; content: string };
@@ -37,7 +37,7 @@ function interpret(content: string) {
 }
 
 const server = createServer((request, response) => {
-  if (request.method !== "POST" || request.url !== "/api/v1/chat/completions") {
+  if (request.method !== "POST" || request.url !== "/v1/messages") {
     response.writeHead(404).end();
     return;
   }
@@ -60,10 +60,11 @@ const server = createServer((request, response) => {
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(
       JSON.stringify({
-        choices: [
-          { message: { role: "assistant", content: JSON.stringify(result) } },
-        ],
-        usage: { cost: 0 },
+        type: "message",
+        role: "assistant",
+        content: [{ type: "text", text: JSON.stringify(result) }],
+        stop_reason: "end_turn",
+        usage: { input_tokens: 0, output_tokens: 0 },
       }),
     );
   });

@@ -24,8 +24,7 @@ x-app-env: &app-env
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
   VAPID_SUBJECT: ${VAPID_SUBJECT:-}
   # Opcionais: sem a chave, a captura com linguagem natural (F14) fica desligada.
-  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-  OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+  CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
 
 x-app: &app
   <<: *common
@@ -53,7 +52,7 @@ services:
     # Nome fixo: é o destino no Nginx Proxy Manager. Sem `ports`.
     container_name: kairo-prod-app
     environment: *app-env
-    # `egress` para o push e o OpenRouter; `proxy` só para o Nginx Proxy Manager chegar ao app.
+    # `egress` para o push e a API da Claude; `proxy` só para o Nginx Proxy Manager chegar ao app.
     networks: [internal, egress, proxy]
     depends_on:
       db:
@@ -118,7 +117,7 @@ networks:
   # Sem saída para a internet: o banco, o migrador e o candidato só falam entre si.
   internal:
     internal: true
-  # Saída do app para APIs externas (push e OpenRouter).
+  # Saída do app para APIs externas (push e API da Claude).
   egress: {}
   proxy:
     external: true

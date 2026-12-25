@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { openTask, uniqueTitle } from "./helpers";
 
-// SPEC-74: linguagem natural na captura rápida, com o OpenRouter simulado
-// (e2e/mocks/openrouter-server.ts), que nunca chama a API real.
+// SPEC-74: linguagem natural na captura rápida, com a API da Claude simulada
+// (e2e/mocks/claude-server.ts), que nunca chama a API real.
 
 function captureField(page: Page) {
   return page.getByRole("textbox", { name: "Captura rápida" });

@@ -7,7 +7,7 @@ import type { createTaskInput } from "@/lib/tasks/schema";
 import { taskTitle } from "@/lib/tasks/schema";
 
 // Interpretação de uma frase da captura rápida (F14, SPEC-74). A resposta do modelo é
-// entrada externa: passa pelo zod mesmo com o `strict` do OpenRouter, e qualquer desvio a
+// entrada externa: passa pelo zod mesmo com o esquema imposto pela API da Claude, e qualquer desvio a
 // torna inválida. Este módulo roda também no navegador (painel de confirmação).
 
 export type Interpretation =

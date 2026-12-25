@@ -33,8 +33,7 @@ const appEnv = {
   VAPID_PUBLIC_KEY: "",
   VAPID_PRIVATE_KEY: "",
   VAPID_SUBJECT: "",
-  OPENROUTER_API_KEY: "",
-  OPENROUTER_MODEL: "",
+  CLAUDE_API_KEY: "",
 };
 const appHealth = {
   test: [
@@ -283,11 +282,11 @@ describe("checkProdStack (#207)", () => {
       check((input) => {
         const env = service(input, "app").environment!;
         delete env.BETTER_AUTH_URL;
-        env.OPENROUTER_MODEL = "algum/modelo";
+        env.CLAUDE_API_KEY = "uma-chave";
       }),
     ).toEqual([
       "falta BETTER_AUTH_URL no ambiente do app.",
-      "OPENROUTER_MODEL precisa ser vazia por padrão no ambiente do app.",
+      "CLAUDE_API_KEY precisa ser vazia por padrão no ambiente do app.",
     ]);
   });
 

@@ -9,9 +9,15 @@ import { capReached, monthlySpend, recordUsage } from "./usage";
 
 const NOW = new Date("2026-11-10T12:00:00Z");
 
-function completion(content: string, usage?: unknown) {
+// Tokens de saída que custam `usd` dólares, a US$ 0,50 por milhão.
+function outputCosting(usd: number) {
+  return { input_tokens: 0, output_tokens: Math.round(usd * 2_000_000) };
+}
+
+function reply(text: string, usage?: unknown) {
   return Response.json({
-    choices: [{ message: { content } }],
+    content: [{ type: "text", text }],
+    stop_reason: "end_turn",
     ...(usage === undefined ? {} : { usage }),
   });
 }
@@ -30,8 +36,8 @@ async function costs() {
 
 beforeEach(async () => {
   await resetAuthTables();
-  vi.stubEnv("OPENROUTER_API_KEY", "chave");
-  vi.stubEnv("OPENROUTER_BASE_URL", "https://openrouter.test/api/v1");
+  vi.stubEnv("CLAUDE_API_KEY", "chave");
+  vi.stubEnv("CLAUDE_BASE_URL", "https://claude.test");
 });
 
 afterEach(() => {
@@ -42,18 +48,18 @@ afterEach(() => {
 
 // SPEC-74, CA5.
 describe("registro do gasto", () => {
-  it("grava o usage.cost de uma resposta válida", async () => {
+  it("grava o custo dos tokens de uma resposta válida", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(completion(VALID, { cost: 0.00004 })),
+      vi.fn().mockResolvedValue(reply(VALID, outputCosting(0.00004))),
     );
 
     expect(await interpretCapture("comprar pão", NOW)).not.toBeNull();
     expect(await costs()).toEqual([0.00004]);
   });
 
-  it("sem usage.cost, grava 0,01", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(completion(VALID)));
+  it("sem a contagem de tokens, grava 0,01", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(VALID)));
 
     await interpretCapture("comprar pão", NOW);
     expect(await costs()).toEqual([0.01]);
@@ -63,7 +69,7 @@ describe("registro do gasto", () => {
     vi.spyOn(process.stderr, "write").mockReturnValue(true);
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(completion("não é json", { cost: 0.00002 })),
+      vi.fn().mockResolvedValue(reply("não é json", outputCosting(0.00002))),
     );
 
     expect(await interpretCapture("comprar pão", NOW)).toBeNull();
@@ -95,7 +101,7 @@ describe("gasto do mês", () => {
     expect(await capReached(NOW)).toBe(false);
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(completion(VALID, { cost: 0.02 }));
+      .mockResolvedValue(reply(VALID, outputCosting(0.02)));
     vi.stubGlobal("fetch", fetchMock);
 
     // A chamada abaixo do teto acontece, mesmo que passe dele.

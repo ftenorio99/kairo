@@ -161,7 +161,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await field.focus();
         await expect(field).toHaveCSS("border-top-color", ink);
 
-        // O bloco de confirmação, com o OpenRouter simulado (tarefa sem data).
+        // O bloco de confirmação, com a API da Claude simulada (tarefa sem data).
         await field.fill(`anotar ${suffix}`);
         await field.press("Enter");
         const panel = page.getByRole("group", { name: "Confirmar captura" });
