@@ -26,7 +26,7 @@ function captureField(page: Page) {
   return page.getByRole("textbox", { name: "Captura rápida" });
 }
 
-// Com a F14 (SPEC-74), o OpenRouter simulado interpreta a frase como tarefa sem data, e a
+// Com a F14 (SPEC-74), a API da Claude simulada interpreta a frase como tarefa sem data, e a
 // captura pede a confirmação antes de salvar.
 async function capture(page: Page, title: string) {
   await captureField(page).fill(title);

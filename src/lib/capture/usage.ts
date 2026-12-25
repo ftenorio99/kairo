@@ -3,12 +3,12 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { aiUsage } from "@/db/schema";
 
-// Teto de custo da IA (F14, SPEC-74, ADR 0017): US$ 1 por mês do calendário em
+// Teto de custo da IA (F14, SPEC-74, ADR 0017 e 0025): US$ 1 por mês do calendário em
 // America/Sao_Paulo, para o servidor todo.
 
 export const MONTHLY_CAP_USD = 1;
 
-// Custo registrado quando a resposta não traz `usage.cost`: acima do custo real de uma
+// Custo registrado quando a resposta não traz a contagem de tokens: acima do custo real de uma
 // frase curta, para o teto nunca ficar por baixo.
 export const FALLBACK_COST_USD = 0.01;
 

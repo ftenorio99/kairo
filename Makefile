@@ -76,7 +76,7 @@ release-images:
 prod-stack-check:
 	COMPOSE_PROJECT_NAME=kairo-prod APP_TAG=0123456789ab POSTGRES_PASSWORD=x BETTER_AUTH_SECRET=x \
 		BETTER_AUTH_URL=https://exemplo.invalid VAPID_PUBLIC_KEY= VAPID_PRIVATE_KEY= VAPID_SUBJECT= \
-		OPENROUTER_API_KEY= OPENROUTER_MODEL= \
+		CLAUDE_API_KEY= \
 		docker compose -f deploy/prod/compose.yaml --env-file /dev/null --profile deploy config --format json \
 		| pnpm exec tsx scripts/check-prod-stack.ts
 

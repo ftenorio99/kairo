@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildErrorEntry, logError } from "@/lib/log/log-error";
 
+import { CAPTURE_TIMEOUT_MS } from "./claude";
 import { interpretCapture } from "./interpret";
-import { CAPTURE_TIMEOUT_MS } from "./openrouter";
 import { capReached, recordUsage } from "./usage";
 
 vi.mock("@/lib/log/log-error", async (original) => ({
@@ -21,8 +21,8 @@ const PHRASE = "dentista amanhã 15h";
 const NOW = new Date("2026-11-10T12:00:00Z");
 
 beforeEach(() => {
-  vi.stubEnv("OPENROUTER_API_KEY", "chave");
-  vi.stubEnv("OPENROUTER_BASE_URL", "https://openrouter.test/api/v1");
+  vi.stubEnv("CLAUDE_API_KEY", "chave");
+  vi.stubEnv("CLAUDE_BASE_URL", "https://claude.test");
   vi.mocked(logError).mockReset();
   vi.mocked(capReached).mockReset().mockResolvedValue(false);
   vi.mocked(recordUsage).mockReset().mockResolvedValue(undefined);
@@ -51,7 +51,7 @@ describe("interpretCapture", () => {
   it.each(["", "  "])(
     "com a chave %j, falha sem chamar o fetch nem consultar o teto",
     async (key) => {
-      vi.stubEnv("OPENROUTER_API_KEY", key);
+      vi.stubEnv("CLAUDE_API_KEY", key);
       const fetchMock = vi.fn();
       vi.stubGlobal("fetch", fetchMock);
 
@@ -75,7 +75,14 @@ describe("interpretCapture", () => {
   it("com HTTP 500, falha com o log capture.ai_failed, sem registrar gasto", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(new Response("erro", { status: 500 })),
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json(
+            { error: { type: "api_error", message: "dentista amanhã" } },
+            { status: 500 },
+          ),
+        ),
     );
 
     expect(await interpretCapture(PHRASE, NOW)).toBeNull();
@@ -120,7 +127,7 @@ describe("interpretCapture", () => {
     expect(await result).toBeNull();
     const [event, error] = vi.mocked(logError).mock.calls[0];
     expect(event).toBe("capture.ai_failed");
-    expect((error as Error).name).toBe("OpenRouterTimeoutError");
+    expect((error as Error).name).toBe("ClaudeTimeoutError");
     expect(recordUsage).not.toHaveBeenCalled();
   });
 
@@ -129,19 +136,19 @@ describe("interpretCapture", () => {
       "fetch",
       vi.fn().mockResolvedValue(
         Response.json({
-          choices: [
+          content: [
             {
-              message: {
-                content: JSON.stringify({
-                  kind: "event",
-                  title: "Dentista",
-                  date: "2026-11-11",
-                  time: "15:00",
-                }),
-              },
+              type: "text",
+              text: JSON.stringify({
+                kind: "event",
+                title: "Dentista",
+                date: "2026-11-11",
+                time: "15:00",
+              }),
             },
           ],
-          usage: { cost: 0.00003 },
+          stop_reason: "end_turn",
+          usage: { input_tokens: 1_000_000, output_tokens: 0 },
         }),
       ),
     );
@@ -152,7 +159,7 @@ describe("interpretCapture", () => {
       date: "2026-11-11",
       time: "15:00",
     });
-    expect(recordUsage).toHaveBeenCalledWith(0.00003, NOW);
+    expect(recordUsage).toHaveBeenCalledWith(0.1, NOW);
     expect(logError).not.toHaveBeenCalled();
   });
 
@@ -161,13 +168,13 @@ describe("interpretCapture", () => {
       "fetch",
       vi.fn().mockResolvedValue(
         Response.json({
-          choices: [
+          content: [
             {
-              message: {
-                content: '{"kind":"event","title":"dentista amanhã"}',
-              },
+              type: "text",
+              text: '{"kind":"event","title":"dentista amanhã"}',
             },
           ],
+          stop_reason: "end_turn",
         }),
       ),
     );

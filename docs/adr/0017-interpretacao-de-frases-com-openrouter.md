@@ -1,6 +1,6 @@
 # ADR 0017: Interpretação de frases com o OpenRouter (F14)
 
-**Status:** aceito · **Data:** 2026-11-10 · **Origem:** issue #74
+**Status:** substituído em parte pelo [ADR 0025](0025-interpretacao-de-frases-com-a-api-da-claude.md) (provedor, configuração e cálculo do custo) · **Data:** 2026-11-10 · **Origem:** issue #74
 
 ## Contexto
 

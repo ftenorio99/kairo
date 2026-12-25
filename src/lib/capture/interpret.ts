@@ -1,8 +1,8 @@
 import { logError } from "@/lib/log/log-error";
 
-import { getOpenRouterConfig } from "./config";
+import { buildCaptureRequest, callClaude } from "./claude";
+import { getClaudeConfig } from "./config";
 import { parseInterpretation, type Interpretation } from "./interpretation";
-import { buildCaptureRequest, callOpenRouter } from "./openrouter";
 import { capReached, FALLBACK_COST_USD, recordUsage } from "./usage";
 
 // Interpreta uma frase da captura rápida (F14, SPEC-74). Devolve null em qualquer falha: sem
@@ -12,16 +12,13 @@ export async function interpretCapture(
   text: string,
   now: Date = new Date(),
 ): Promise<Interpretation | null> {
-  const config = getOpenRouterConfig();
+  const config = getClaudeConfig();
   if (!config) return null;
   if (await capReached(now)) return null;
 
   let reply;
   try {
-    reply = await callOpenRouter(
-      config,
-      buildCaptureRequest(text, now, config.model),
-    );
+    reply = await callClaude(config, buildCaptureRequest(text, now));
   } catch (error) {
     logError("capture.ai_failed", error, {
       status:
