@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
-// Visão da semana (F4, SPEC-17): a semana de segunda a domingo que contém ?dia=.
+// Visão da semana (F4, SPEC-17): a semana de domingo a sábado que contém ?dia=.
 export default function WeekPage({
   searchParams,
 }: {

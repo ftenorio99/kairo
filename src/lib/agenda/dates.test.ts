@@ -15,12 +15,14 @@ const TODAY = "2026-11-10";
 
 describe("weekStart", () => {
   it.each([
-    ["uma segunda", "2026-11-09", "2026-11-09"],
-    ["uma quarta", "2026-11-11", "2026-11-09"],
-    ["um domingo", "2026-11-15", "2026-11-09"],
-    ["um domingo que fecha o ano", "2027-01-03", "2026-12-28"],
-  ])("devolve a segunda-feira para %s", (_, date, monday) => {
-    expect(weekStart(date)).toBe(monday);
+    ["um domingo", "2026-11-08", "2026-11-08"],
+    ["uma segunda", "2026-11-09", "2026-11-08"],
+    ["uma quarta", "2026-11-11", "2026-11-08"],
+    ["um sábado", "2026-11-14", "2026-11-08"],
+    ["um sábado depois da virada do ano", "2027-01-02", "2026-12-27"],
+    ["o primeiro domingo do ano", "2027-01-03", "2027-01-03"],
+  ])("devolve o domingo para %s", (_, date, sunday) => {
+    expect(weekStart(date)).toBe(sunday);
   });
 });
 
@@ -71,29 +73,31 @@ describe("parseDay", () => {
 // SPEC-52, CA1.
 describe("monthGrid", () => {
   it.each([
-    // 01/11/2026 é domingo: 6 semanas, de 26/10 a 06/12.
+    // 01/08/2026 é sábado: 6 semanas, de 26/07 a 05/09.
+    ["agosto de 2026", "2026-08-17", "2026-08-01", "2026-07-26", "2026-09-05"],
+    // 01/11/2026 é domingo: 5 semanas, sem dias de outubro.
     [
       "novembro de 2026",
       "2026-11-17",
       "2026-11-01",
-      "2026-10-26",
-      "2026-12-06",
+      "2026-11-01",
+      "2026-12-05",
     ],
-    // 01/02/2027 é segunda e o mês tem 28 dias: 4 semanas exatas.
+    // 01/02/2026 é domingo e o mês tem 28 dias: 4 semanas exatas.
     [
-      "fevereiro de 2027",
-      "2027-02-10",
-      "2027-02-01",
-      "2027-02-01",
-      "2027-02-28",
+      "fevereiro de 2026",
+      "2026-02-10",
+      "2026-02-01",
+      "2026-02-01",
+      "2026-02-28",
     ],
     // A grade de dezembro de 2026 entra em janeiro de 2027.
     [
       "dezembro de 2026",
       "2026-12-31",
       "2026-12-01",
-      "2026-11-30",
-      "2027-01-03",
+      "2026-11-29",
+      "2027-01-02",
     ],
   ])("monta %s", (_name, date, month, start, end) => {
     expect(monthGrid(date)).toEqual({ month, start, end });

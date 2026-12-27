@@ -97,7 +97,7 @@ function DayCell({
   );
 }
 
-// Visão do mês (SPEC-52): semanas de segunda a domingo, com os dias vizinhos esmaecidos.
+// Visão do mês (SPEC-52): semanas de domingo a sábado, com os dias vizinhos esmaecidos.
 // Cada dia leva à visão do dia, onde as tarefas são concluídas.
 export function MonthView({ agenda }: { agenda: MonthAgenda }) {
   const { today, focusDate, month, days } = agenda;

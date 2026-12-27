@@ -47,12 +47,12 @@ function link(name: string) {
 }
 
 describe("WeekView", () => {
-  it("mostra os 7 dias de segunda a domingo, com os cabeçalhos levando ao dia", () => {
-    render(<WeekView agenda={week("2026-11-09")} />);
+  it("mostra os 7 dias de domingo a sábado, com os cabeçalhos levando ao dia", () => {
+    render(<WeekView agenda={week("2026-11-08")} />);
 
     const heading = screen.getByRole("heading", {
       level: 1,
-      name: "9 a 15 de nov.",
+      name: "8 a 14 de nov.",
     });
     expect(heading).toHaveClass(
       "text-3xl",
@@ -61,13 +61,13 @@ describe("WeekView", () => {
     );
     const headings = screen.getAllByRole("heading", { level: 3 });
     expect(headings).toHaveLength(7);
-    expect(headings[0]).toHaveTextContent("seg., 9 de nov.");
-    expect(headings[6]).toHaveTextContent("dom., 15 de nov.");
-    expect(link("seg., 9 de nov.")).toHaveAttribute("href", "/?dia=2026-11-09");
+    expect(headings[0]).toHaveTextContent("dom., 8 de nov.");
+    expect(headings[6]).toHaveTextContent("sáb., 14 de nov.");
+    expect(link("dom., 8 de nov.")).toHaveAttribute("href", "/?dia=2026-11-08");
   });
 
   it("marca hoje e põe o evento de 3 dias em cada dia", () => {
-    render(<WeekView agenda={week("2026-11-09")} />);
+    render(<WeekView agenda={week("2026-11-08")} />);
 
     const tuesday = screen.getByRole("region", { name: "ter., 10 de nov." });
     expect(within(tuesday).getByText("Hoje")).toBeInTheDocument();
@@ -79,16 +79,16 @@ describe("WeekView", () => {
   });
 
   it("navega entre semanas e troca de visão preservando a data em foco", () => {
-    render(<WeekView agenda={week("2026-11-09")} />);
+    render(<WeekView agenda={week("2026-11-08")} />);
 
     expect(link("Semana anterior")).toHaveAttribute(
       "href",
-      "/semana?dia=2026-11-02",
+      "/semana?dia=2026-11-01",
     );
     expect(link("Esta semana")).toHaveAttribute("href", "/semana");
     expect(link("Próxima semana")).toHaveAttribute(
       "href",
-      "/semana?dia=2026-11-16",
+      "/semana?dia=2026-11-15",
     );
     const switcher = screen.getByRole("navigation", {
       name: "Visão da agenda",
@@ -108,7 +108,7 @@ describe("WeekView", () => {
   });
 
   it("numa semana sem hoje, preserva a data em foco e não marca nenhum dia", () => {
-    render(<WeekView agenda={week("2026-11-16", TODAY, "2026-11-18")} />);
+    render(<WeekView agenda={week("2026-11-15", TODAY, "2026-11-18")} />);
 
     const switcher = screen.getByRole("navigation", {
       name: "Visão da agenda",
@@ -125,7 +125,7 @@ describe("WeekView", () => {
   });
 
   it("preserva no seletor uma data de foco diferente de hoje na semana", () => {
-    render(<WeekView agenda={week("2026-11-09", TODAY, "2026-11-12")} />);
+    render(<WeekView agenda={week("2026-11-08", TODAY, "2026-11-12")} />);
 
     const switcher = screen.getByRole("navigation", {
       name: "Visão da agenda",
@@ -144,7 +144,7 @@ describe("WeekView", () => {
 // SPEC-50, CA10: os itens da semana continuam sem Editar e Excluir.
 describe("WeekView sem edição", () => {
   it("não mostra botões nos eventos", () => {
-    render(<WeekView agenda={week("2026-11-09")} />);
+    render(<WeekView agenda={week("2026-11-08")} />);
 
     expect(screen.getAllByText("Viagem").length).toBeGreaterThan(0);
     expect(
@@ -157,7 +157,7 @@ describe("WeekView sem edição", () => {
 
   // SPEC-93, CA4: a seção de hoje tem o texto "Hoje" e o fio em --rule; as outras, não.
   it("marca o dia de hoje com o fio em --rule", () => {
-    render(<WeekView agenda={week("2026-11-09")} />);
+    render(<WeekView agenda={week("2026-11-08")} />);
 
     const today = screen.getByRole("region", { name: "ter., 10 de nov." });
     expect(within(today).getByText("Hoje")).toBeInTheDocument();
@@ -170,7 +170,7 @@ describe("WeekView sem edição", () => {
 // SPEC-142, CA6: o cartão da semana mostra a duração do evento com hora, montada no servidor.
 describe("WeekView com a duração", () => {
   it("mostra a duração total do evento com hora, e nada no de dia inteiro", () => {
-    const start = "2026-11-09";
+    const start = "2026-11-08";
     render(
       <WeekView
         agenda={{
@@ -179,7 +179,7 @@ describe("WeekView com a duração", () => {
           start,
           days: buildDays(
             start,
-            "2026-11-15",
+            "2026-11-14",
             [
               someEvent({
                 id: "e2",
@@ -222,7 +222,7 @@ describe("WeekView com a duração", () => {
 // #158, CA9: o contador de concluídas hoje fica só na visão do dia.
 describe("WeekView sem as concluídas hoje", () => {
   it("mostra o progresso do dia, mas não o contador de concluídas hoje", () => {
-    const start = "2026-11-09";
+    const start = "2026-11-08";
     render(
       <WeekView
         agenda={{
@@ -231,7 +231,7 @@ describe("WeekView sem as concluídas hoje", () => {
           start,
           days: buildDays(
             start,
-            "2026-11-15",
+            "2026-11-14",
             [],
             [
               someTask({

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
-// Visão do mês (F8, SPEC-52): as semanas de segunda a domingo que contêm o mês de ?dia=.
+// Visão do mês (F8, SPEC-52): as semanas de domingo a sábado que contêm o mês de ?dia=.
 export default function MonthPage({
   searchParams,
 }: {

@@ -30,31 +30,32 @@ describe("MonthView", () => {
       "font-extrabold",
       "tracking-[-0.025em]",
     );
-    for (const weekday of [
-      "seg.",
-      "ter.",
-      "qua.",
-      "qui.",
-      "sex.",
-      "sáb.",
-      "dom.",
-    ])
-      expect(screen.getByText(weekday)).toBeInTheDocument();
+    const weekdays = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."];
+    const header = screen.getByText("dom.").parentElement!;
+    expect(Array.from(header.children, (item) => item.textContent)).toEqual(
+      weekdays,
+    );
 
-    // 26/10 a 06/12: 6 semanas, 42 dias.
+    // 01/11 a 05/12: 5 semanas, 35 dias.
     const days = within(
       screen.getByRole("list", { name: "Dias do mês" }),
     ).getAllByRole("link");
-    expect(days).toHaveLength(42);
-    expect(days[0]).toHaveAttribute("href", "/?dia=2026-10-26");
-    expect(days[41]).toHaveAttribute("href", "/?dia=2026-12-06");
+    expect(days).toHaveLength(35);
+    expect(days[0]).toHaveAttribute("href", "/?dia=2026-11-01");
+    expect(days[34]).toHaveAttribute("href", "/?dia=2026-12-05");
+    // #231: cada data fica na coluna do seu dia da semana.
+    days.forEach((day, index) =>
+      expect(day.getAttribute("aria-label")).toContain(
+        `${weekdays[index % 7]}, `,
+      ),
+    );
   });
 
   it("esmaece os dias dos meses vizinhos e destaca hoje", () => {
     render(<MonthView agenda={someMonthAgenda("2026-11-17", TODAY)} />);
 
-    expect(cell("seg., 26 de out.")).toHaveAttribute("data-outside", "true");
-    expect(cell("seg., 26 de out.")).toHaveClass("opacity-60");
+    expect(cell("ter., 1 de dez.")).toHaveAttribute("data-outside", "true");
+    expect(cell("ter., 1 de dez.")).toHaveClass("opacity-60");
     expect(cell("dom., 1 de nov.")).not.toHaveAttribute("data-outside");
 
     // SPEC-93, CA4: hoje com contorno em --rule e número em peso 700, sem fundo tingido.

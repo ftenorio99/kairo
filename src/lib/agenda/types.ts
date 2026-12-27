@@ -35,7 +35,7 @@ export type DayAgenda = {
   // Tarefas concluídas hoje, pela data da conclusão e com qualquer vencimento (#158).
   // 0 quando o dia não é hoje.
   completedToday: number;
-  // Tarefas concluídas na semana de hoje (segunda a domingo), pela data da conclusão (#187).
+  // Tarefas concluídas na semana de hoje (domingo a sábado), pela data da conclusão (#187).
   // 0 quando o dia não é hoje; a tela só mostra o texto em hoje.
   completedThisWeek: number;
 };
@@ -47,9 +47,9 @@ export type MonthAgenda = {
   focusDate: string;
   // Dia 1 do mês mostrado.
   month: string;
-  // Segunda-feira da primeira semana da grade.
+  // Domingo da primeira semana da grade.
   start: string;
-  // Todos os dias da grade, de start ao domingo da última semana.
+  // Todos os dias da grade, de start ao sábado da última semana.
   days: AgendaDay[];
 };
 
@@ -58,7 +58,7 @@ export type WeekAgenda = {
   // Data em foco (o `?dia=` validado, ou hoje quando ausente/inválida), preservada pelo
   // seletor de visão (#219).
   focusDate: string;
-  // Segunda-feira da semana.
+  // Domingo da semana.
   start: string;
   days: AgendaDay[];
 };

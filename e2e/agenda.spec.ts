@@ -100,7 +100,7 @@ test("um evento de 3 dias aparece em cada um dos 3 dias da semana", async ({
 
   await page.goto("/semana?dia=2099-05-20");
   await expect(
-    page.getByRole("heading", { level: 1, name: "18 a 24 de mai. de 2099" }),
+    page.getByRole("heading", { level: 1, name: "17 a 23 de mai. de 2099" }),
   ).toBeVisible();
   for (const day of [
     "qua., 20 de mai. de 2099",
