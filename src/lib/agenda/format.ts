@@ -47,15 +47,15 @@ export function formatMonthTitle(month: string): string {
   return monthYear.format(new Date(`${month}T00:00:00Z`));
 }
 
-// Cabeçalho das colunas da grade do mês, de segunda a domingo.
+// Cabeçalho das colunas da grade do mês, de domingo a sábado.
 export const WEEKDAY_LABELS = [
+  "dom.",
   "seg.",
   "ter.",
   "qua.",
   "qui.",
   "sex.",
   "sáb.",
-  "dom.",
 ] as const;
 
 // Nome acessível da célula de um dia: "sex., 13 de nov., 3 itens"; sem itens, só a data.

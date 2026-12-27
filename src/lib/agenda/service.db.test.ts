@@ -121,13 +121,13 @@ describe("serviço da agenda", () => {
       return agenda.completedThisWeek;
     }
 
-    // CA4: a semana de TODAY (terça 2026-11-10) vai da segunda 2026-11-09 ao domingo 2026-11-15.
-    it("segue as bordas da semana em São Paulo, de segunda a domingo", async () => {
+    // CA4: a semana de TODAY (terça 2026-11-10) vai do domingo 2026-11-08 ao sábado 2026-11-14.
+    it("segue as bordas da semana em São Paulo, de domingo a sábado", async () => {
       const instants = [
-        "2026-11-09T03:00:00Z", // segunda 00:00: conta
-        "2026-11-16T02:59:59Z", // domingo 15 23:59:59: conta
-        "2026-11-09T02:59:59Z", // domingo anterior 23:59:59: não
-        "2026-11-16T03:00:00Z", // segunda seguinte 00:00: não
+        "2026-11-08T03:00:00Z", // domingo 00:00: conta
+        "2026-11-15T02:59:59Z", // sábado 14 23:59:59: conta
+        "2026-11-08T02:59:59Z", // sábado anterior 23:59:59: não
+        "2026-11-15T03:00:00Z", // domingo seguinte 00:00: não
       ];
       for (const instant of instants) {
         const item = await createTask(OWNER, { title: instant });
@@ -302,7 +302,7 @@ describe("serviço da agenda", () => {
   });
 
   describe("getWeekAgenda", () => {
-    it("devolve a semana de segunda a domingo com um evento de 3 dias em cada dia", async () => {
+    it("devolve a semana de domingo a sábado com um evento de 3 dias em cada dia", async () => {
       await createEvent(OWNER, {
         title: "Viagem",
         allDay: true,
@@ -311,10 +311,10 @@ describe("serviço da agenda", () => {
         endDate: "2026-11-14",
         endTime: null,
       });
-      await createTask(OWNER, { title: "Domingo", dueDate: "2026-11-15" });
+      await createTask(OWNER, { title: "Domingo", dueDate: "2026-11-08" });
       await createTask(OWNER, {
         title: "Semana seguinte",
-        dueDate: "2026-11-16",
+        dueDate: "2026-11-15",
       });
 
       const week = await getWeekAgenda(OWNER, {
@@ -323,24 +323,24 @@ describe("serviço da agenda", () => {
       });
 
       expect(week.focusDate).toBe("2026-11-13");
-      expect(week.start).toBe("2026-11-09");
+      expect(week.start).toBe("2026-11-08");
       expect(week.days.map((day) => day.date)).toEqual([
+        "2026-11-08",
         "2026-11-09",
         "2026-11-10",
         "2026-11-11",
         "2026-11-12",
         "2026-11-13",
         "2026-11-14",
-        "2026-11-15",
       ]);
       expect(week.days.map((day) => titles(day.items))).toEqual([
-        [],
-        [],
-        [],
-        ["Viagem"],
-        ["Viagem"],
-        ["Viagem"],
         ["Domingo"],
+        [],
+        [],
+        [],
+        ["Viagem"],
+        ["Viagem"],
+        ["Viagem"],
       ]);
     });
   });
@@ -422,13 +422,13 @@ describe("serviço da agenda", () => {
       expect(week.days.map((day) => titles(day.items))).toEqual([
         [],
         [],
+        [],
         ["Feira"],
         [],
         [],
         [],
-        [],
       ]);
-      expect(week.days[2].date).toBe("2026-11-11");
+      expect(week.days[3].date).toBe("2026-11-11");
     });
 
     it("responde a semana com 50 séries diárias de um ano em menos de 1 s", async () => {
@@ -462,13 +462,13 @@ describe("serviço da agenda", () => {
     }
 
     it("devolve a grade com os itens de cada dia na ordem da SPEC-17", async () => {
-      // Atravessa a virada de outubro para novembro.
+      // Atravessa a virada de novembro para dezembro.
       await createEvent(OWNER, {
         title: "Viagem",
         allDay: true,
-        startDate: "2026-10-31",
+        startDate: "2026-11-29",
         startTime: null,
-        endDate: "2026-11-02",
+        endDate: "2026-12-01",
         endTime: null,
       });
       await createEvent(OWNER, {
@@ -503,11 +503,11 @@ describe("serviço da agenda", () => {
         today: TODAY,
         focusDate: "2026-11-17",
         month: "2026-11-01",
-        start: "2026-10-26",
+        start: "2026-11-01",
       });
-      expect(agenda.days).toHaveLength(42);
-      expect(agenda.days.at(-1)!.date).toBe("2026-12-06");
-      for (const date of ["2026-10-31", "2026-11-01", "2026-11-02"])
+      expect(agenda.days).toHaveLength(35);
+      expect(agenda.days.at(-1)!.date).toBe("2026-12-05");
+      for (const date of ["2026-11-29", "2026-11-30", "2026-12-01"])
         expect(itemsOf(agenda, date)).toContain("Viagem");
       // As abertas antes das concluídas (SPEC-128).
       expect(itemsOf(agenda, "2026-11-13")).toEqual(["Aberta", "Feita"]);
@@ -518,7 +518,6 @@ describe("serviço da agenda", () => {
         titles(day.items).includes("Feira"),
       );
       expect(wednesdays.map((day) => day.date)).toEqual([
-        "2026-10-28",
         "2026-11-04",
         "2026-11-11",
         "2026-11-18",

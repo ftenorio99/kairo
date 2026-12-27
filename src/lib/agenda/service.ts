@@ -29,7 +29,7 @@ export async function getDayAgenda(
       isToday ? listOverdueTasks(userId, today) : Promise.resolve([]),
       // As concluídas hoje também (#158): fora de hoje, nem roda a contagem.
       isToday ? countTasksCompletedOn(userId, today) : Promise.resolve(0),
-      // E as da semana de hoje, de segunda a domingo (#187).
+      // E as da semana de hoje, de domingo a sábado (#187, #231).
       isToday
         ? countTasksCompletedBetween(
             userId,

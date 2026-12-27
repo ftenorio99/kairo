@@ -17,11 +17,9 @@ export function addDays(date: string, days: number): string {
   return toString(value);
 }
 
-// Segunda-feira da semana da data: a semana vai de segunda a domingo (triagem da #17).
+// Domingo da semana da data: a semana vai de domingo a sábado (#231).
 export function weekStart(date: string): string {
-  const weekday = toDate(date).getUTCDay(); // 0 = domingo
-  const sinceMonday = (weekday + 6) % 7;
-  return addDays(date, -sinceMonday);
+  return addDays(date, -toDate(date).getUTCDay()); // getUTCDay: 0 = domingo
 }
 
 // Todas as datas de `from` a `to`, inclusive.
@@ -53,7 +51,7 @@ export function addMonths(date: string, months: number): string {
   return toString(value);
 }
 
-// Grade do mês (SPEC-52): o dia 1, a segunda-feira da primeira semana e o domingo da
+// Grade do mês (SPEC-52): o dia 1, o domingo da primeira semana e o sábado da
 // última, com as semanas completas que contêm algum dia do mês (de 4 a 6).
 export function monthGrid(date: string): {
   month: string;

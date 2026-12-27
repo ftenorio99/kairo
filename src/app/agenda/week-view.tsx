@@ -13,7 +13,7 @@ import { dayHref, weekHref } from "./routes";
 
 const NAV_LINK = buttonVariants({ variant: "outline", size: "sm" });
 
-// Visão da semana (SPEC-17): segunda a domingo, um bloco por dia, sem as atrasadas.
+// Visão da semana (SPEC-17): domingo a sábado, um bloco por dia, sem as atrasadas.
 export function WeekView({ agenda }: { agenda: WeekAgenda }) {
   const { today, focusDate, start, days } = agenda;
 

@@ -71,8 +71,8 @@ describe("getDayAgenda: concluídas nesta semana (#187)", () => {
     vi.mocked(countTasksCompletedBetween).mockResolvedValue(5);
   });
 
-  it("em hoje, conta da segunda até a segunda seguinte", async () => {
-    // 2026-11-10 é terça: a semana vai de 2026-11-09 a 2026-11-16 (exclusive).
+  it("em hoje, conta do domingo até o domingo seguinte", async () => {
+    // 2026-11-10 é terça: a semana vai de 2026-11-08 a 2026-11-15 (exclusive).
     const agenda = await getDayAgenda(USER_ID, {
       date: TODAY,
       today: TODAY,
@@ -81,8 +81,8 @@ describe("getDayAgenda: concluídas nesta semana (#187)", () => {
 
     expect(countTasksCompletedBetween).toHaveBeenCalledExactlyOnceWith(
       USER_ID,
-      "2026-11-09",
-      "2026-11-16",
+      "2026-11-08",
+      "2026-11-15",
     );
     expect(agenda.completedThisWeek).toBe(5);
   });
